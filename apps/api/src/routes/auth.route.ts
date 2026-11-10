@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { AuthController } from "../controllers/auth.controller.js";
 import { validate } from "../middlewares/validationMiddleware.js";
-import { authenticate } from "../middlewares/authMiddleware.js";
+import { authenticate, requireOrgRole } from "../middlewares/authMiddleware.js";
 
 import {
   loginSchema,
@@ -11,6 +11,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
 } from "../schema/auth.schema.js";
+import { OrganizationRole } from "../generated/prisma/enums.js";
 
 const authRouter = Router();
 const authController = new AuthController();
@@ -38,6 +39,7 @@ authRouter.post(
   validate(registerMemberSchema),
   authController.registerMember,
 );
+
 authRouter.post(
   "/change-password",
   authenticate,

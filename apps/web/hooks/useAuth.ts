@@ -4,19 +4,21 @@ import { authService } from "../services/authService";
 import {
   ChangePasswordPayload,
   ForgotPasswordPayload,
+  LoginApiResponse,
   LoginPayload,
   RegisterMemberPayload,
   ResetPasswordPayload,
 } from "../types/authTypes";
 import toast from "react-hot-toast";
 import { clearAuthData } from "../lib/axios";
+import { deleteCookie } from "@/lib/authStorage";
 
 export function useLogin() {
   const router = useRouter();
 
   return useMutation({
     mutationFn: (payload: LoginPayload) => authService.login(payload),
-    onSuccess: (res, variables) => {
+    onSuccess: (res: LoginApiResponse, variables) => {
       const responseData = res?.data || res;
       const accessToken = responseData?.accessToken;
       const user = responseData?.user;
@@ -25,6 +27,12 @@ export function useLogin() {
         toast.error("Gagal mendapatkan Access Token dari server");
         return;
       }
+
+      const primaryOrg = user?.organizations?.[0];
+      const primaryBranch = user?.branches?.[0];
+
+      const orgRole = primaryOrg?.role;
+      const branchRole = primaryBranch?.role;
 
       const remember = variables.rememberMe ?? false;
       const storage = remember ? localStorage : sessionStorage;
@@ -37,11 +45,57 @@ export function useLogin() {
       storage.setItem("accessToken", accessToken);
       storage.setItem("user", JSON.stringify(user));
 
-      const maxAgeSec = remember ? 30 * 24 * 60 * 60 : 7 * 24 * 60 * 60;
-      document.cookie = `isLoggedIn=true; path=/; max-age=${maxAgeSec}; SameSite=Lax`;
+      const cookieOptions = remember
+        ? `; path=/; max-age=${30 * 24 * 60 * 60}; SameSite=Lax`
+        : `; path=/; SameSite=Lax`;
+
+      const slimUser = {
+        id: user?.id,
+        name: user?.name,
+        email: user?.email,
+        organizations: user?.organizations?.map((o) => ({
+          id: o.id,
+          role: o.role,
+          organization: o.organization,
+        })),
+        branches: user?.branches?.map((b) => ({
+          id: b.id,
+          role: b.role,
+          branch: b.branch,
+        })),
+      };
+
+      document.cookie = `isLoggedIn=true${cookieOptions}`;
+      document.cookie = `accessToken=${accessToken}${cookieOptions}`;
+      document.cookie = `userInfo=${encodeURIComponent(
+        JSON.stringify(slimUser),
+      )}${cookieOptions}`;
+
+      if (orgRole) {
+        document.cookie = `orgRole=${orgRole}${cookieOptions}`;
+      } else {
+        deleteCookie("orgRole");
+      }
+
+      if (branchRole) {
+        document.cookie = `branchRole=${branchRole}${cookieOptions}`;
+      } else {
+        deleteCookie("branchRole");
+      }
+
+      window.dispatchEvent(new Event("user-state-change"));
 
       toast.success(res?.message || "Login berhasil!");
-      router.push("/dashboard");
+
+      if (orgRole === "OWNER" || orgRole === "ADMIN") {
+        router.push("/admin/dashboard");
+      } else if (branchRole === "BRANCH_MANAGER") {
+        router.push("/manager/dashboard");
+      } else if (branchRole === "CASHIER") {
+        router.push("/cashier/pos");
+      } else {
+        router.push("/dashboard");
+      }
     },
     onError: (error: unknown) => {
       const responseMessage = (
@@ -80,8 +134,7 @@ export function useLogout() {
     },
     onSettled: () => {
       clearAuthData();
-      document.cookie =
-        "isLoggedIn=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+
       toast.success("Berhasil keluar.");
       router.push("/auth/sign-in");
     },

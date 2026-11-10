@@ -90,3 +90,13 @@ export interface RegisterMemberApiResponse extends GenericApiResponse {
     email: string;
   };
 }
+
+export interface OrganizationRole {
+  OWNER: "OWNER";
+  ADMIN: "ADMIN";
+}
+
+export interface BranchRole {
+  BRANCH_MANAGER: "BRANCH_MANAGER";
+  CASHIER: "CASHIER";
+}

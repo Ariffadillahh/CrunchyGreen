@@ -37,18 +37,47 @@ export class AuthService {
       branchRole?: BranchRole;
     },
   ) {
-    const creatorMember = await this.authRepo.checkOrgMemberRole(
+    const creatorOrgMember = await this.authRepo.checkOrgMemberRole(
       creatorUserId,
       payload.organizationId,
     );
 
-    if (
-      !creatorMember ||
-      (creatorMember.role !== "OWNER" && creatorMember.role !== "ADMIN")
-    ) {
+    const isOrgAdminOrOwner =
+      creatorOrgMember &&
+      (creatorOrgMember.role === "OWNER" || creatorOrgMember.role === "ADMIN");
+
+    if (payload.orgRole || payload.branchRole === "BRANCH_MANAGER") {
+      if (!isOrgAdminOrOwner) {
+        throw new AppError(
+          "Hanya OWNER atau ADMIN organisasi yang dapat membuat Admin atau Branch Manager",
+          403,
+        );
+      }
+    } else if (payload.branchRole === "CASHIER") {
+      if (!payload.branchId) {
+        throw new AppError("branchId wajib diisi untuk pembuatan Kasir", 400);
+      }
+
+      if (!isOrgAdminOrOwner) {
+        const creatorBranchMember = await this.authRepo.checkBranchMemberRole(
+          creatorUserId,
+          payload.branchId,
+        );
+
+        if (
+          !creatorBranchMember ||
+          creatorBranchMember.role !== "BRANCH_MANAGER"
+        ) {
+          throw new AppError(
+            "Anda tidak memiliki izin untuk menambahkan Kasir di cabang ini",
+            403,
+          );
+        }
+      }
+    } else {
       throw new AppError(
-        "Hanya OWNER atau ADMIN yang dapat menambah member",
-        403,
+        "Role member (orgRole atau branchRole) harus diisi",
+        400,
       );
     }
 

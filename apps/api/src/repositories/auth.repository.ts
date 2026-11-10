@@ -160,4 +160,13 @@ export class AuthRepository {
       where: { refreshTokenHash: hashedToken },
     });
   }
+
+  async checkBranchMemberRole(userId: string, branchId: string) {
+    return await prisma.branchMember.findFirst({
+      where: {
+        userId,
+        branchId,
+      },
+    });
+  }
 }

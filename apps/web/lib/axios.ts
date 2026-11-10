@@ -126,14 +126,15 @@ export function clearAuthData() {
 
   localStorage.removeItem("accessToken");
   localStorage.removeItem("user");
+  localStorage.removeItem("refreshToken");
+
   sessionStorage.removeItem("accessToken");
   sessionStorage.removeItem("user");
-
-  localStorage.removeItem("refreshToken");
   sessionStorage.removeItem("refreshToken");
 
-  document.cookie =
-    "isLoggedIn=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
-
-  window.location.href = "/auth/sign-in";
+  const expiredDate = "path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+  document.cookie = `isLoggedIn=; ${expiredDate}`;
+  document.cookie = `accessToken=; ${expiredDate}`;
+  document.cookie = `orgRole=; ${expiredDate}`;
+  document.cookie = `branchRole=; ${expiredDate}`;
 }
