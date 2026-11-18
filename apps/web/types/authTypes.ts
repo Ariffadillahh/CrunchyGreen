@@ -1,18 +1,11 @@
-export interface OrganizationRole {
-  OWNER: "OWNER";
-  ADMIN: "ADMIN";
-}
-
-export interface BranchRole {
-  BRANCH_MANAGER: "BRANCH_MANAGER";
-  CASHIER: "CASHIER";
-}
+export type OrganizationRoleType = "OWNER" | "ADMIN";
+export type BranchRoleType = "BRANCH_MANAGER" | "CASHIER";
 
 export interface OrganizationMembership {
   id: string;
   userId: string;
   organizationId: string;
-  role: "OWNER" | "ADMIN";
+  role: OrganizationRoleType;
   organization?: {
     id: string;
     name: string;
@@ -24,9 +17,10 @@ export interface BranchMembership {
   id: string;
   userId: string;
   branchId: string;
-  role: "BRANCH_MANAGER" | "CASHIER";
+  role: BranchRoleType;
   branch?: {
     id: string;
+    organizationId?: string;
     name: string;
     code: string;
   };
@@ -36,6 +30,9 @@ export interface User {
   id: string;
   name?: string;
   email: string;
+  isActive?: boolean;
+  organizationMemberships?: OrganizationMembership[];
+  branchMemberships?: BranchMembership[];
   organizations?: OrganizationMembership[];
   branches?: BranchMembership[];
 }
@@ -50,10 +47,9 @@ export interface RegisterMemberPayload {
   name: string;
   email: string;
   password: string;
-  organizationId: string;
-  orgRole?: "OWNER" | "ADMIN";
+  organizationRole?: OrganizationRoleType;
   branchId?: string;
-  branchRole?: "BRANCH_MANAGER" | "CASHIER";
+  branchRole?: BranchRoleType;
 }
 
 export interface ForgotPasswordPayload {
@@ -71,8 +67,10 @@ export interface ChangePasswordPayload {
 }
 
 export interface GenericApiResponse {
-  status: "success" | "fail" | "error";
-  message: string;
+  success?: boolean;
+  status?: "success" | "fail" | "error";
+  message?: string;
+  resetToken?: string;
   devResetToken?: string;
 }
 
@@ -88,15 +86,9 @@ export interface RegisterMemberApiResponse extends GenericApiResponse {
     id: string;
     name: string;
     email: string;
+    isActive: boolean;
+    createdAt: string;
+    organizationMemberships: OrganizationMembership[];
+    branchMemberships: BranchMembership[];
   };
-}
-
-export interface OrganizationRole {
-  OWNER: "OWNER";
-  ADMIN: "ADMIN";
-}
-
-export interface BranchRole {
-  BRANCH_MANAGER: "BRANCH_MANAGER";
-  CASHIER: "CASHIER";
 }

@@ -1,310 +1,207 @@
+import crypto from "crypto";
 import argon2 from "argon2";
 import jwt from "jsonwebtoken";
-import crypto from "crypto";
-import { AuthRepository } from "../repositories/auth.repository.js";
-import { AppError } from "../middlewares/errorHandlerMiddleware.js";
-import { BranchRole, OrganizationRole } from "../generated/prisma/enums.js";
 import { redis } from "../lib/redis.js";
+import * as authRepo from "../repositories/auth.repository.js";
+import {
+  ChangePasswordDTO,
+  ForgotPasswordDTO,
+  LoginDTO,
+  RefreshTokenDTO,
+  RegisterMemberDTO,
+  ResetPasswordDTO,
+} from "../schema/auth.schema.js";
 
-export class AuthService {
-  private authRepo: AuthRepository;
+const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || "access-secret";
+const ACCESS_TOKEN_EXPIRES_IN = "15m";
+const REFRESH_TOKEN_DAYS_DEFAULT = 7;
+const REFRESH_TOKEN_DAYS_REMEMBER = 30;
 
-  constructor() {
-    this.authRepo = new AuthRepository();
-  }
-
-  private getAccessSecret(): string {
-    return (
-      process.env.JWT_ACCESS_SECRET ||
-      process.env.JWT_SECRET ||
-      "default_access_secret_key_123"
-    );
-  }
-
-  private getRefreshSecret(): string {
-    return process.env.JWT_REFRESH_SECRET || "default_refresh_secret_key_123";
-  }
-
-  async registerMember(
-    creatorUserId: string,
-    payload: {
-      name: string;
-      email: string;
-      password: string;
-      organizationId: string;
-      orgRole?: OrganizationRole;
-      branchId?: string;
-      branchRole?: BranchRole;
-    },
-  ) {
-    const creatorOrgMember = await this.authRepo.checkOrgMemberRole(
-      creatorUserId,
-      payload.organizationId,
-    );
-
-    const isOrgAdminOrOwner =
-      creatorOrgMember &&
-      (creatorOrgMember.role === "OWNER" || creatorOrgMember.role === "ADMIN");
-
-    if (payload.orgRole || payload.branchRole === "BRANCH_MANAGER") {
-      if (!isOrgAdminOrOwner) {
-        throw new AppError(
-          "Hanya OWNER atau ADMIN organisasi yang dapat membuat Admin atau Branch Manager",
-          403,
-        );
-      }
-    } else if (payload.branchRole === "CASHIER") {
-      if (!payload.branchId) {
-        throw new AppError("branchId wajib diisi untuk pembuatan Kasir", 400);
-      }
-
-      if (!isOrgAdminOrOwner) {
-        const creatorBranchMember = await this.authRepo.checkBranchMemberRole(
-          creatorUserId,
-          payload.branchId,
-        );
-
-        if (
-          !creatorBranchMember ||
-          creatorBranchMember.role !== "BRANCH_MANAGER"
-        ) {
-          throw new AppError(
-            "Anda tidak memiliki izin untuk menambahkan Kasir di cabang ini",
-            403,
-          );
-        }
-      }
-    } else {
-      throw new AppError(
-        "Role member (orgRole atau branchRole) harus diisi",
-        400,
-      );
-    }
-
-    const existingUser = await this.authRepo.findUserByEmail(payload.email);
-    if (existingUser) {
-      throw new AppError("Email sudah terdaftar", 400);
-    }
-
-    const hashedPassword = await argon2.hash(payload.password);
-
-    const newUser = await this.authRepo.createUserWithRoles({
-      name: payload.name,
-      email: payload.email,
-      passwordHash: hashedPassword,
-      organizationId: payload.organizationId,
-      orgRole: payload.orgRole,
-      branchId: payload.branchId,
-      branchRole: payload.branchRole,
-    });
-
-    return {
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-    };
-  }
-
-  async login(
-    email: string,
-    passwordInput: string,
-    rememberMe: boolean = false,
-  ) {
-    const user = await this.authRepo.findUserByEmail(email);
-    if (!user || !user.isActive) {
-      throw new AppError("Email atau password salah", 401);
-    }
-
-    const isPasswordValid = await argon2.verify(user.password, passwordInput);
-    if (!isPasswordValid) {
-      throw new AppError("Email atau password salah", 401);
-    }
-
-    const payload = { id: user.id, email: user.email };
-
-    const refreshExpiresIn = rememberMe
-      ? "30d"
-      : process.env.JWT_REFRESH_EXPIRES_IN || "7d";
-    const accessExpiresIn = rememberMe
-      ? "1d"
-      : process.env.JWT_ACCESS_EXPIRES_IN ||
-        process.env.JWT_EXPIRES_IN ||
-        "15m";
-
-    const accessToken = jwt.sign(payload, this.getAccessSecret(), {
-      expiresIn: accessExpiresIn as any,
-    });
-
-    const refreshToken = jwt.sign(payload, this.getRefreshSecret(), {
-      expiresIn: refreshExpiresIn as any,
-    });
-
-    const daysToExpire = rememberMe ? 30 : 7;
-    const expiresAt = new Date(Date.now() + daysToExpire * 24 * 60 * 60 * 1000);
-
-    await this.authRepo.saveRefreshToken(user.id, refreshToken, expiresAt);
-
-    return {
-      accessToken,
-      refreshToken,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        organizations: user.organizationMemberships,
-        branches: user.branchMemberships,
-      },
-    };
-  }
-
-  async refreshAccessToken(refreshToken: string) {
-    if (!refreshToken) {
-      throw new AppError("Refresh token wajib dikirim", 400);
-    }
-
-    const tokenRecord = await this.authRepo.findRefreshToken(refreshToken);
-    if (!tokenRecord || tokenRecord.revokedAt) {
-      throw new AppError("Refresh token tidak valid atau telah dicabut", 401);
-    }
-
-    const now = new Date();
-    if (now > tokenRecord.expiresAt) {
-      await this.authRepo.deleteRefreshToken(refreshToken);
-      throw new AppError(
-        "Refresh token kedaluwarsa, silakan login kembali",
-        401,
-      );
-    }
-
-    let decoded: { id: string; email: string; iat: number; exp: number };
-    try {
-      decoded = jwt.verify(
-        refreshToken,
-        this.getRefreshSecret(),
-      ) as typeof decoded;
-    } catch {
-      await this.authRepo.deleteRefreshToken(refreshToken);
-      throw new AppError("Refresh token kedaluwarsa atau tidak valid", 401);
-    }
-
-    const accessToken = jwt.sign(
-      { id: decoded.id, email: decoded.email },
-      this.getAccessSecret(),
-      {
-        expiresIn: (process.env.JWT_ACCESS_EXPIRES_IN ||
-          process.env.JWT_EXPIRES_IN ||
-          "15m") as any,
-      },
-    );
-
-    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-    const timeRemaining = tokenRecord.expiresAt.getTime() - now.getTime();
-
-    if (timeRemaining >= ONE_DAY_MS) {
-      return {
-        accessToken,
-        refreshToken,
-        isSlidingExtended: false,
-        maxAgeMs: 0,
-      };
-    }
-
-    const lifetimeSec = decoded.exp - decoded.iat;
-    const newRefreshToken = jwt.sign(
-      { id: decoded.id, email: decoded.email },
-      this.getRefreshSecret(),
-      { expiresIn: lifetimeSec },
-    );
-    const newExpiresAt = new Date(Date.now() + lifetimeSec * 1000);
-
-    await this.authRepo.saveRefreshToken(
-      decoded.id,
-      newRefreshToken,
-      newExpiresAt,
-    );
-    await this.authRepo.deleteRefreshToken(refreshToken);
-
-    return {
-      accessToken,
-      refreshToken: newRefreshToken,
-      isSlidingExtended: true,
-      maxAgeMs: lifetimeSec * 1000,
-    };
-  }
-
-  async logout(refreshToken?: string, accessToken?: string) {
-    if (
-      !refreshToken ||
-      typeof refreshToken !== "string" ||
-      refreshToken.trim() === ""
-    ) {
-      throw new AppError("Refresh token wajib dikirim untuk logout", 400);
-    }
-
-    await this.authRepo.deleteRefreshToken(refreshToken);
-
-    if (accessToken) {
-      try {
-        const decoded = jwt.decode(accessToken) as { exp?: number };
-        if (decoded && decoded.exp) {
-          const currentTime = Math.floor(Date.now() / 1000);
-          const ttl = decoded.exp - currentTime;
-
-          if (ttl > 0) {
-            await redis.set(`bl_${accessToken}`, "true", "EX", ttl);
-          }
-        }
-      } catch (error) {
-        console.error(
-          "Gagal memasukkan access token ke blacklist Redis:",
-          error,
-        );
-      }
-    }
-
-    return { message: "Logout berhasil" };
-  }
-
-  async changePassword(userId: string, oldPass: string, newPass: string) {
-    const user = await this.authRepo.findUserById(userId);
-    if (!user) {
-      throw new AppError("User tidak ditemukan", 404);
-    }
-
-    const isOldPasswordValid = await argon2.verify(user.password, oldPass);
-    if (!isOldPasswordValid) {
-      throw new AppError("Password lama salah", 400);
-    }
-
-    const hashedNewPassword = await argon2.hash(newPass);
-    await this.authRepo.updateUserPassword(userId, hashedNewPassword);
-  }
-
-  async forgotPassword(email: string) {
-    const user = await this.authRepo.findUserByEmail(email);
-    if (!user) {
-      return null;
-    }
-
-    const resetToken = crypto.randomBytes(32).toString("hex");
-    const expiry = new Date(Date.now() + 15 * 60 * 1000);
-
-    await this.authRepo.saveResetToken(email, resetToken, expiry);
-
-    return resetToken;
-  }
-
-  async resetPassword(token: string, newPass: string) {
-    const user = await this.authRepo.findUserByResetToken(token);
-    if (!user) {
-      throw new AppError(
-        "Token reset password tidak valid atau sudah kedaluwarsa",
-        400,
-      );
-    }
-
-    const hashedPassword = await argon2.hash(newPass);
-    await this.authRepo.updateUserPassword(user.id, hashedPassword);
-    await this.authRepo.clearResetToken(user.id);
+class AppError extends Error {
+  statusCode: number;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.statusCode = statusCode;
   }
 }
+
+const hashToken = (token: string): string => {
+  return crypto.createHash("sha256").update(token).digest("hex");
+};
+
+const generateTokens = async (
+  user: {
+    id: string;
+    email: string;
+    organizationMemberships: { organizationId: string; role: string }[];
+    branchMemberships: {
+      branchId: string;
+      role: string;
+      branch: { organizationId: string };
+    }[];
+  },
+  rememberMe: boolean = false,
+) => {
+  const orgMember = user.organizationMemberships[0];
+  const branchMember = user.branchMemberships[0];
+
+  const organizationId =
+    orgMember?.organizationId || branchMember?.branch.organizationId;
+  const role = orgMember?.role || branchMember?.role;
+  const branchId = branchMember?.branchId;
+
+  const accessToken = jwt.sign(
+    {
+      id: user.id,
+      email: user.email,
+      organizationId,
+      branchId,
+      role,
+    },
+    ACCESS_TOKEN_SECRET,
+    { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
+  );
+
+  const rawRefreshToken = crypto.randomBytes(40).toString("hex");
+  const refreshTokenHash = hashToken(rawRefreshToken);
+  const refreshDays = rememberMe
+    ? REFRESH_TOKEN_DAYS_REMEMBER
+    : REFRESH_TOKEN_DAYS_DEFAULT;
+  const expiresAt = new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000);
+
+  await authRepo.createSession(user.id, refreshTokenHash, expiresAt);
+
+  return { accessToken, refreshToken: rawRefreshToken };
+};
+
+export const login = async (data: LoginDTO) => {
+  const user = await authRepo.findUserByEmail(data.email);
+  if (!user) throw new AppError("Email atau password salah", 401);
+  if (!user.isActive) throw new AppError("Akun Anda dinonaktifkan", 403);
+
+  const isPasswordValid = await argon2.verify(user.password, data.password);
+  if (!isPasswordValid) throw new AppError("Email atau password salah", 401);
+
+  const tokens = await generateTokens(user, data.rememberMe);
+
+  const {
+    password: _,
+    resetToken: __,
+    resetTokenExpiry: ___,
+    ...safeUser
+  } = user;
+  return { user: safeUser, ...tokens };
+};
+
+export const refreshToken = async (data: RefreshTokenDTO) => {
+  const tokenHash = hashToken(data.refreshToken);
+  const session = await authRepo.findSessionByTokenHash(tokenHash);
+
+  if (!session || session.revokedAt || session.expiresAt < new Date()) {
+    throw new AppError("Refresh token tidak valid atau sudah kedaluwarsa", 401);
+  }
+
+  if (!session.user.isActive) {
+    throw new AppError("Akun Anda dinonaktifkan", 403);
+  }
+
+  await authRepo.revokeSession(session.id);
+  return generateTokens(session.user);
+};
+
+export const forgotPassword = async (data: ForgotPasswordDTO) => {
+  const user = await authRepo.findUserByEmail(data.email);
+  if (!user)
+    return {
+      message: "Jika email terdaftar, instruksi reset password telah dikirim",
+    };
+
+  const rawResetToken = crypto.randomBytes(32).toString("hex");
+  const hashedResetToken = hashToken(rawResetToken);
+  const expiry = new Date(Date.now() + 60 * 60 * 1000);
+
+  await authRepo.setResetToken(user.id, hashedResetToken, expiry);
+
+  return {
+    message: "Jika email terdaftar, instruksi reset password telah dikirim",
+    ...(process.env.NODE_ENV === "development" && {
+      resetToken: rawResetToken,
+    }),
+  };
+};
+
+export const resetPassword = async (data: ResetPasswordDTO) => {
+  const hashedToken = hashToken(data.token);
+  const user = await authRepo.findUserByResetToken(hashedToken);
+
+  if (!user) {
+    throw new AppError(
+      "Token reset password tidak valid atau sudah kedaluwarsa",
+      400,
+    );
+  }
+
+  const hashedPassword = await argon2.hash(data.newPassword);
+  await authRepo.resetPasswordAndRevokeSessions(user.id, hashedPassword);
+};
+
+export const registerMember = async (
+  organizationId: string,
+  data: RegisterMemberDTO,
+) => {
+  const existing = await authRepo.findUserByEmail(data.email);
+  if (existing) throw new AppError("Email sudah terdaftar", 409);
+
+  if (data.branchId) {
+    const branch = await authRepo.findBranchById(organizationId, data.branchId);
+    if (!branch)
+      throw new AppError("Cabang tidak ditemukan di organisasi ini", 404);
+  }
+
+  const hashedPassword = await argon2.hash(data.password);
+
+  return authRepo.createMemberWithRoles({
+    name: data.name,
+    email: data.email,
+    password: hashedPassword,
+    organizationId,
+    organizationRole: data.organizationRole,
+    branchId: data.branchId,
+    branchRole: data.branchRole,
+  });
+};
+
+export const changePassword = async (
+  userId: string,
+  data: ChangePasswordDTO,
+) => {
+  const user = await authRepo.findUserById(userId);
+  if (!user) throw new AppError("User tidak ditemukan", 404);
+
+  const isOldValid = await argon2.verify(user.password, data.oldPassword);
+  if (!isOldValid) throw new AppError("Password lama tidak sesuai", 400);
+
+  const hashedPassword = await argon2.hash(data.newPassword);
+  await authRepo.updatePassword(userId, hashedPassword);
+  await authRepo.revokeAllUserSessions(userId);
+};
+
+export const logout = async (refreshToken?: string, accessToken?: string) => {
+  if (refreshToken) {
+    const tokenHash = hashToken(refreshToken);
+    const session = await authRepo.findSessionByTokenHash(tokenHash);
+    if (session && !session.revokedAt) {
+      await authRepo.revokeSession(session.id);
+    }
+  }
+
+  if (accessToken) {
+    const decoded = jwt.decode(accessToken) as { exp?: number } | null;
+    if (decoded?.exp) {
+      const ttl = decoded.exp - Math.floor(Date.now() / 1000);
+      if (ttl > 0) {
+        await redis.set(`blacklist:token:${accessToken}`, "1", "EX", ttl);
+      }
+    }
+  }
+};

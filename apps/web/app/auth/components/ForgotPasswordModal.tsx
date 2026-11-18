@@ -1,4 +1,4 @@
-import { BaseModal } from "@/app/components/BaseModal";
+import { BaseModal } from "@/app/components/ui/BaseModal";
 import { useForgotPassword } from "@/hooks/useAuth";
 import React, { useState } from "react";
 

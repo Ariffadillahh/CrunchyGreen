@@ -181,6 +181,7 @@ model Product {
     categoryId     String?
     name           String
     sku            String
+    barcode        String?
     description    String?
     image          String?
     status         ProductStatus @default(ACTIVE)
@@ -193,6 +194,7 @@ model Product {
     transactionItems TransactionItem[]
 
     @@unique([organizationId, sku])
+    @@unique([organizationId, barcode])
     @@index([organizationId])
     @@index([categoryId])
 }

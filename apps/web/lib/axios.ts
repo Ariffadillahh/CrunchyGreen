@@ -111,6 +111,14 @@ axiosInstance.interceptors.response.use(
         console.error("Proses Refresh Token gagal:", refreshError);
         processQueue(refreshError, null);
         clearAuthData();
+
+        if (
+          typeof window !== "undefined" &&
+          !window.location.pathname.startsWith("/auth")
+        ) {
+          window.location.href = "/auth/sign-in";
+        }
+
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;
@@ -132,9 +140,12 @@ export function clearAuthData() {
   sessionStorage.removeItem("user");
   sessionStorage.removeItem("refreshToken");
 
-  const expiredDate = "path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT;";
+  const expiredDate =
+    "path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax";
+
   document.cookie = `isLoggedIn=; ${expiredDate}`;
-  document.cookie = `accessToken=; ${expiredDate}`;
   document.cookie = `orgRole=; ${expiredDate}`;
   document.cookie = `branchRole=; ${expiredDate}`;
+
+  window.dispatchEvent(new Event("user-state-change"));
 }

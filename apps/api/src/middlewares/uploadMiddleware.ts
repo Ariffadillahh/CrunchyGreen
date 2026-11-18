@@ -37,9 +37,40 @@ const fileFilter = (
   }
 };
 
+const imageOnlyFilter = (
+  req: any,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback,
+) => {
+  const allowedMimeTypes = [
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/webp",
+  ];
+
+  if (allowedMimeTypes.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    cb(
+      new AppError(
+        "Format gambar tidak didukung! Hanya JPG, PNG, dan WEBP yang diperbolehkan.",
+        400,
+      ) as any,
+      false,
+    );
+  }
+};
+
 export const upload = multer({
   storage,
   fileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+export const uploadImageOnly = multer({
+  storage,
+  fileFilter: imageOnlyFilter,
   limits: { fileSize: 5 * 1024 * 1024 },
 });
 
@@ -52,7 +83,7 @@ const compressImage = async (buffer: Buffer): Promise<Buffer> => {
 
 export const uploadToCloudinary = async (
   fileBuffer: Buffer,
-  folder: string = "portfolio",
+  folder: string = "products",
   mimeType: string = "image/jpeg",
 ): Promise<{ imageUrl: string; publicId: string }> => {
   const isPdf = mimeType === "application/pdf";
@@ -85,4 +116,14 @@ export const deleteFromCloudinary = async (
   resourceType: "image" | "raw" = "image",
 ): Promise<void> => {
   await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
+};
+
+export const extractPublicIdFromUrl = (url: string): string | null => {
+  try {
+    const regex = /\/upload\/(?:v\d+\/)?(.+)\.[a-zA-Z0-9]+$/;
+    const match = url.match(regex);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
 };

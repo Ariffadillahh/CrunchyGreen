@@ -55,8 +55,9 @@ export const authService = {
   isAuthenticated: (): boolean => {
     if (typeof window === "undefined") return false;
     return Boolean(
-      localStorage.getItem("accessToken") ||
-      sessionStorage.getItem("accessToken"),
+      localStorage.getItem("user") ||
+      sessionStorage.getItem("user") ||
+      document.cookie.includes("isLoggedIn=true"),
     );
   },
 

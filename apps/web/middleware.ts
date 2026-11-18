@@ -5,16 +5,28 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isLoggedIn = request.cookies.get("isLoggedIn")?.value === "true";
-  const refreshToken = request.cookies.get("refreshToken")?.value;
   const orgRole = request.cookies.get("orgRole")?.value;
   const branchRole = request.cookies.get("branchRole")?.value;
 
-  const isAuthenticated = Boolean(isLoggedIn || refreshToken);
+  const hasValidRole = Boolean(orgRole || branchRole);
+  const isAuthenticated = isLoggedIn && hasValidRole;
 
   const isPublicRoute =
     pathname.startsWith("/auth") ||
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password");
+
+  // Jika cookie isLoggedIn ada tapi role kosong/korup, bersihkan cookie agar tidak infinite loop
+  if (!isAuthenticated && (isLoggedIn || orgRole || branchRole)) {
+    const response = isPublicRoute
+      ? NextResponse.next()
+      : NextResponse.redirect(new URL("/auth/sign-in", request.url));
+
+    response.cookies.delete("isLoggedIn");
+    response.cookies.delete("orgRole");
+    response.cookies.delete("branchRole");
+    return response;
+  }
 
   if (!isAuthenticated && !isPublicRoute) {
     const loginUrl = new URL("/auth/sign-in", request.url);
@@ -74,7 +86,11 @@ function redirectByRole(
     return NextResponse.redirect(new URL("/cashier/pos", baseUrl));
   }
 
-  return NextResponse.redirect(new URL("/auth/sign-in", baseUrl));
+  const response = NextResponse.redirect(new URL("/auth/sign-in", baseUrl));
+  response.cookies.delete("isLoggedIn");
+  response.cookies.delete("orgRole");
+  response.cookies.delete("branchRole");
+  return response;
 }
 
 export const config = {
@@ -86,5 +102,7 @@ export const config = {
     "/pos/:path*",
     "/dashboard/:path*",
     "/auth/:path*",
+    "/forgot-password",
+    "/reset-password",
   ],
 };

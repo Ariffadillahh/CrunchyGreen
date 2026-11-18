@@ -1,12 +1,13 @@
+import "dotenv/config";
 import express, { Application, Request, Response } from "express";
 import cors, { CorsOptions } from "cors";
-import dotenv from "dotenv";
 import cookieParser from "cookie-parser";
 import { errorHandler } from "./middlewares/errorHandlerMiddleware.js";
 import { redis } from "./lib/redis.js";
 
-dotenv.config();
 import authRoutes from "./routes/auth.route.js";
+import productRoutes from "./routes/product.routes.js";
+import categoryRoutes from "./routes/category.routes.js";
 import { apiLimiter } from "./middlewares/rateLimiterMiddleware.js";
 
 const app: Application = express();
@@ -37,11 +38,14 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
+app.use("/api/products", productRoutes);
+app.use("/api/categories", categoryRoutes);
 
 app.get("/health", (req: Request, res: Response) => {
   res.status(200).json({
     status: "OK",
     message: "Server Express berjalan lancar",
+    redisStatus: redis.status,
     timestamp: new Date().toISOString(),
   });
 });
@@ -55,16 +59,17 @@ app.use(errorHandler);
 const startServer = async () => {
   try {
     await redis.ping();
-
     console.log("Redis connection verified");
-
-    app.listen(PORT, () => {
-      console.log(`🚀 Server active on http://localhost:${PORT}`);
-    });
   } catch (error) {
-    console.error("Failed to start server:", error);
-    process.exit(1);
+    console.warn(
+      "⚠️ Redis tidak terhubung saat startup, server tetap berjalan:",
+      (error as Error).message,
+    );
   }
+
+  app.listen(PORT, () => {
+    console.log(`🚀 Server active on http://localhost:${PORT}`);
+  });
 };
 
 startServer();
