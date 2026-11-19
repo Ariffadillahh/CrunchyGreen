@@ -145,32 +145,6 @@ export const resetPassword = async (data: ResetPasswordDTO) => {
   await authRepo.resetPasswordAndRevokeSessions(user.id, hashedPassword);
 };
 
-export const registerMember = async (
-  organizationId: string,
-  data: RegisterMemberDTO,
-) => {
-  const existing = await authRepo.findUserByEmail(data.email);
-  if (existing) throw new AppError("Email sudah terdaftar", 409);
-
-  if (data.branchId) {
-    const branch = await authRepo.findBranchById(organizationId, data.branchId);
-    if (!branch)
-      throw new AppError("Cabang tidak ditemukan di organisasi ini", 404);
-  }
-
-  const hashedPassword = await argon2.hash(data.password);
-
-  return authRepo.createMemberWithRoles({
-    name: data.name,
-    email: data.email,
-    password: hashedPassword,
-    organizationId,
-    organizationRole: data.organizationRole,
-    branchId: data.branchId,
-    branchRole: data.branchRole,
-  });
-};
-
 export const changePassword = async (
   userId: string,
   data: ChangePasswordDTO,
@@ -204,4 +178,104 @@ export const logout = async (refreshToken?: string, accessToken?: string) => {
       }
     }
   }
+};
+
+export const registerMember = async (
+  requester: {
+    organizationId: string;
+    branchId?: string;
+    role: string;
+  },
+  data: RegisterMemberDTO,
+) => {
+  const existing = await authRepo.findUserByEmail(data.email);
+  if (existing) throw new AppError("Email sudah terdaftar", 409);
+
+  // Jika requester adalah BRANCH_MANAGER, paksa hanya boleh buat CASHIER di cabangnya sendiri
+  if (requester.role === "BRANCH_MANAGER") {
+    if (!requester.branchId) {
+      throw new AppError("Anda tidak terhubung ke cabang manapun", 403);
+    }
+    if (data.organizationRole) {
+      throw new AppError(
+        "Branch Manager tidak memiliki izin menetapkan role organisasi",
+        403,
+      );
+    }
+    if (data.branchRole && data.branchRole !== "CASHIER") {
+      throw new AppError(
+        "Branch Manager hanya dapat menambahkan akun Cashier",
+        403,
+      );
+    }
+
+    data.branchId = requester.branchId;
+    data.branchRole = "CASHIER";
+  }
+
+  if (data.branchId) {
+    const branch = await authRepo.findBranchById(
+      requester.organizationId,
+      data.branchId,
+    );
+    if (!branch)
+      throw new AppError("Cabang tidak ditemukan di organisasi ini", 404);
+  }
+
+  const hashedPassword = await argon2.hash(data.password);
+
+  return authRepo.createMemberWithRoles({
+    name: data.name,
+    email: data.email,
+    password: hashedPassword,
+    organizationId: requester.organizationId,
+    organizationRole: data.organizationRole,
+    branchId: data.branchId,
+    branchRole: data.branchRole,
+  });
+};
+
+export const getBranchMembers = async (
+  userId: string,
+  organizationId: string,
+  branchId?: string,
+) => {
+  let targetBranchId = branchId;
+
+  if (!targetBranchId) {
+    const user = await authRepo.findUserById(userId);
+    targetBranchId = user?.branchMemberships?.[0]?.branchId;
+  }
+
+  if (!targetBranchId) {
+    throw new AppError("Branch ID tidak ditemukan pada akun Anda", 400);
+  }
+
+  return authRepo.findBranchMembers(organizationId, targetBranchId);
+};
+
+export const getBranchAuthLogs = async (
+  userId: string,
+  organizationId: string,
+  branchId?: string,
+  page = 1,
+  limit = 10,
+) => {
+  let targetBranchId = branchId;
+
+  if (!targetBranchId) {
+    const user = await authRepo.findUserById(userId);
+    targetBranchId = user?.branchMemberships?.[0]?.branchId;
+  }
+
+  if (!targetBranchId) {
+    throw new AppError("Branch ID tidak ditemukan pada akun Anda", 400);
+  }
+
+  return authRepo.findBranchAuthLogs(
+    organizationId,
+    targetBranchId,
+    page,
+    limit,
+  );
 };

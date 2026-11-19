@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { X, LogOut, Leaf } from "lucide-react";
 import { useLogout } from "@/hooks/useAuth";
 import { SIDEBAR_MENU } from "@/lib/sidebarMenu";
-import { NotificationItem, UserState } from "@/types/navigation";
+import { NotificationItem, UserState } from "@/types/navigationTypes";
 import Header from "./Header";
 import SearchModal from "./SearchModal";
 import NotificationDrawer from "./NotificationDrawer";
@@ -51,7 +51,16 @@ export default function Sidebar() {
   const pathname = usePathname();
   const logoutMutation = useLogout();
 
+  const isPosRoute = useMemo(
+    () =>
+      pathname === "/pos" ||
+      pathname.endsWith("/pos") ||
+      pathname.includes("/pos/"),
+    [pathname],
+  );
+
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(isPosRoute);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>(
@@ -60,6 +69,10 @@ export default function Sidebar() {
 
   const [user, setUser] = useState<UserState | null>(null);
   const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    setIsCollapsed(isPosRoute);
+  }, [isPosRoute]);
 
   useEffect(() => {
     const sync = () => {
@@ -130,33 +143,47 @@ export default function Sidebar() {
     );
   };
 
-  const renderSidebarContent = () => (
-    <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-100 select-none">
-      <div className="flex items-center justify-between px-6 h-20 shrink-0">
+  const renderSidebarContent = (collapsed: boolean) => (
+    <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-200/70 select-none">
+      {/* Brand Logo */}
+      <div
+        className={`flex items-center h-20 shrink-0 ${
+          collapsed ? "justify-center px-3" : "justify-between px-6"
+        }`}
+      >
         <Link
           href="/"
-          className="flex items-center gap-3 group"
+          className="flex items-center gap-3 group min-w-0"
           onClick={() => setIsMobileOpen(false)}
+          title="Crunchy Green"
         >
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-blue-600 text-white shadow-sm shadow-blue-600/25 transition-transform duration-150 group-hover:scale-105">
+          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#222222] text-white shadow-xs shrink-0 transition-transform duration-150 group-hover:scale-105">
             <Leaf className="w-5 h-5 stroke-[2.2]" />
           </div>
 
-          <span className="font-bold text-slate-900 text-lg tracking-tight">
-            Crunchy Green
-          </span>
+          {!collapsed && (
+            <span className="font-bold text-neutral-900 text-lg tracking-tight truncate">
+              Crunchy Green
+            </span>
+          )}
         </Link>
 
+        {/* Tombol Tutup di Mobile */}
         <button
           onClick={() => setIsMobileOpen(false)}
-          className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 md:hidden"
+          className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-neutral-900 md:hidden"
           aria-label="Tutup Sidebar"
         >
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <nav className="flex-1 px-4 py-2 space-y-1.5 overflow-y-auto custom-scrollbar">
+      {/* Navigation List */}
+      <nav
+        className={`flex-1 py-2 space-y-1.5 overflow-y-auto custom-scrollbar ${
+          collapsed ? "px-3" : "px-4"
+        }`}
+      >
         {!isReady ? (
           <div className="space-y-2.5 animate-pulse px-1">
             {[1, 2, 3, 4, 5].map((i) => (
@@ -164,9 +191,11 @@ export default function Sidebar() {
             ))}
           </div>
         ) : filteredMenu.length === 0 ? (
-          <div className="px-3 py-4 text-xs text-slate-400 text-center">
-            Menu tidak tersedia untuk role ini
-          </div>
+          !collapsed && (
+            <div className="px-3 py-4 text-xs text-slate-400 text-center">
+              Menu tidak tersedia untuk role ini
+            </div>
+          )
         ) : (
           filteredMenu.map((menu) => {
             const Icon = menu.icon;
@@ -178,42 +207,58 @@ export default function Sidebar() {
                 key={menu.href}
                 href={menu.href}
                 onClick={() => setIsMobileOpen(false)}
-                className={`relative group flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm transition-all duration-150 ${
+                title={collapsed ? menu.title : undefined}
+                className={`relative group flex items-center rounded-xl text-sm transition-all duration-150 ${
+                  collapsed
+                    ? "justify-center w-12 h-11 mx-auto px-0"
+                    : "gap-3.5 px-4 py-3"
+                } ${
                   isActive
-                    ? "bg-[#F3F5F9] text-slate-900 font-semibold"
-                    : "text-slate-500 font-medium hover:bg-slate-50 hover:text-slate-900"
+                    ? "bg-neutral-100 text-neutral-900 font-semibold"
+                    : "text-slate-500 font-medium hover:bg-slate-50 hover:text-neutral-900"
                 }`}
               >
                 {isActive && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-blue-600 rounded-r-full" />
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#222222] rounded-r-full" />
                 )}
 
                 <Icon
                   className={`w-[18px] h-[18px] shrink-0 transition-colors duration-150 ${
                     isActive
-                      ? "text-blue-600"
-                      : "text-slate-400 group-hover:text-slate-700"
+                      ? "text-neutral-900"
+                      : "text-slate-400 group-hover:text-neutral-900"
                   }`}
                 />
 
-                <span className="truncate">{menu.title}</span>
+                {!collapsed && <span className="truncate">{menu.title}</span>}
               </Link>
             );
           })
         )}
       </nav>
 
-      <div className="p-4 mt-auto shrink-0">
+      <div
+        className={`mt-auto shrink-0 border-t border-slate-100 ${
+          collapsed ? "p-3" : "p-4"
+        }`}
+      >
         <button
           onClick={() => {
             setIsMobileOpen(false);
             logoutMutation.mutate();
           }}
           disabled={logoutMutation.isPending}
-          className="flex items-center gap-3.5 w-full px-4 py-3 rounded-xl text-sm font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50"
+          title={collapsed ? "Log out" : undefined}
+          className={`flex items-center rounded-xl text-sm font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50 cursor-pointer ${
+            collapsed
+              ? "justify-center w-12 h-11 mx-auto px-0"
+              : "gap-3.5 w-full px-4 py-3"
+          }`}
         >
-          <LogOut className="w-[18px] h-[18px] text-slate-400" />
-          <span>{logoutMutation.isPending ? "Keluar..." : "Log out"}</span>
+          <LogOut className="w-[18px] h-[18px] shrink-0" />
+          {!collapsed && (
+            <span>{logoutMutation.isPending ? "Keluar..." : "Log out"}</span>
+          )}
         </button>
       </div>
     </div>
@@ -221,12 +266,16 @@ export default function Sidebar() {
 
   return (
     <>
-      <aside className="hidden md:flex flex-col w-64 h-full shrink-0">
-        {renderSidebarContent()}
+      <aside
+        className={`hidden md:flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
+          isCollapsed ? "w-20" : "w-64"
+        }`}
+      >
+        {renderSidebarContent(isCollapsed)}
       </aside>
 
       <div
-        className={`fixed inset-0 bg-slate-900/30 backdrop-blur-xs z-50 md:hidden transition-opacity duration-300 ${
+        className={`fixed inset-0 bg-black/40 backdrop-blur-xs z-50 md:hidden transition-opacity duration-300 ${
           isMobileOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={() => setIsMobileOpen(false)}
@@ -237,7 +286,7 @@ export default function Sidebar() {
           isMobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {renderSidebarContent()}
+        {renderSidebarContent(false)}
       </div>
 
       <Header
@@ -245,6 +294,8 @@ export default function Sidebar() {
         user={user}
         displayRole={displayRole}
         unreadCount={unreadCount}
+        isSidebarCollapsed={isCollapsed}
+        onToggleSidebarCollapse={() => setIsCollapsed((prev) => !prev)}
         onOpenMobileSidebar={() => setIsMobileOpen(true)}
         onOpenSearch={() => setIsSearchModalOpen(true)}
         onOpenNotif={() => setIsNotifOpen(true)}

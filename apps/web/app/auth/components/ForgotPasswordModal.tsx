@@ -1,3 +1,5 @@
+"use client";
+
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import { useForgotPassword } from "@/hooks/useAuth";
 import React, { useState } from "react";
@@ -28,40 +30,38 @@ export const ForgotPasswordModal: React.FC<ForgotPasswordModalProps> = ({
   };
 
   return (
-    <BaseModal isOpen={isOpen} onClose={onClose} title="Reset Password">
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <p className="text-sm text-gray-600 dark:text-gray-300">
-          Masukkan email terdaftar untuk menerima token reset password.
+    <BaseModal isOpen={isOpen} onClose={onClose} title="Forgot Password">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Masukkan email terdaftar Anda untuk menerima instruksi dan token reset
+          password.
         </p>
 
         <div>
-          <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-            Email
-          </label>
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="nama@email.com"
+            placeholder="Email Address"
             required
-            className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+            className="w-full py-2.5 text-sm text-slate-900 placeholder-slate-400 bg-transparent border-b border-slate-200 focus:outline-none focus:border-neutral-900 transition-colors"
           />
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium text-gray-600 border rounded-lg hover:bg-gray-50 dark:text-gray-300 dark:border-gray-600 dark:hover:bg-gray-700"
+            className="px-4 py-2.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-sm hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={isPending}
-            className="px-4 py-2 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+            className="px-5 py-2.5 text-xs font-medium text-white bg-[#222222] hover:bg-black rounded-sm transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {isPending ? "Sending..." : "Kirim Token"}
+            {isPending ? "Mengirim..." : "Kirim Token"}
           </button>
         </div>
       </form>

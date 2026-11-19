@@ -1,7 +1,10 @@
 import { Router } from "express";
 import * as categoryController from "../controllers/category.controller.js";
+import { authenticate } from "../middlewares/authMiddleware.js";
 
 const router = Router();
+
+router.use(authenticate);
 
 router.get("/", categoryController.getCategories);
 router.get("/:id", categoryController.getCategoryDetail);

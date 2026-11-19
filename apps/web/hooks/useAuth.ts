@@ -6,7 +6,6 @@ import {
   ForgotPasswordPayload,
   LoginApiResponse,
   LoginPayload,
-  RegisterMemberPayload,
   ResetPasswordPayload,
 } from "../types/authTypes";
 import toast from "react-hot-toast";
@@ -99,25 +98,6 @@ export function useLogin() {
       toast.error(
         responseMessage || "Login gagal, periksa email dan password.",
       );
-    },
-  });
-}
-
-export function useRegisterMember() {
-  return useMutation({
-    mutationFn: (payload: RegisterMemberPayload) =>
-      authService.registerMember(payload),
-
-    onSuccess: (res) => {
-      toast.success(res.message || "Berhasil menambahkan member baru!");
-    },
-
-    onError: (error: unknown) => {
-      const responseMessage = (
-        error as { response?: { data?: { message?: string } } }
-      )?.response?.data?.message;
-
-      toast.error(responseMessage || "Gagal menambahkan member baru.");
     },
   });
 }

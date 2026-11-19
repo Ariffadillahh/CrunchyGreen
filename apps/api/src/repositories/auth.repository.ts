@@ -182,3 +182,124 @@ export const createMemberWithRoles = (data: {
     });
   });
 };
+
+export const findBranchMembers = async (
+  organizationId: string,
+  branchId: string,
+) => {
+  const users = await prisma.user.findMany({
+    where: {
+      branchMemberships: {
+        some: { branchId },
+      },
+      organizationMemberships: {
+        none: {
+          organizationId,
+          role: { in: ["OWNER", "ADMIN"] },
+        },
+      },
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      isActive: true,
+      createdAt: true,
+      branchMemberships: {
+        where: { branchId },
+        select: {
+          id: true,
+          role: true,
+          branch: {
+            select: { id: true, name: true, code: true },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const userIds = users.map((u) => u.id);
+  const latestSessions = await prisma.authentication.findMany({
+    where: { userId: { in: userIds } },
+    orderBy: { createdAt: "desc" },
+    distinct: ["userId"],
+    select: {
+      id: true,
+      userId: true,
+      createdAt: true,
+      revokedAt: true,
+      expiresAt: true,
+    },
+  });
+
+  const sessionMap = new Map(latestSessions.map((s) => [s.userId, s]));
+
+  return users.map((u) => {
+    const lastSession = sessionMap.get(u.id);
+    return {
+      ...u,
+      authentications: lastSession ? [lastSession] : [],
+    };
+  });
+};
+
+export const findBranchAuthLogs = async (
+  organizationId: string,
+  branchId: string,
+  page = 1,
+  limit = 10,
+) => {
+  const skip = (page - 1) * limit;
+
+  const whereClause = {
+    user: {
+      branchMemberships: {
+        some: { branchId },
+      },
+      organizationMemberships: {
+        none: {
+          organizationId,
+          role: { in: ["OWNER" as const, "ADMIN" as const] },
+        },
+      },
+    },
+  };
+
+  const [logs, total] = await prisma.$transaction([
+    prisma.authentication.findMany({
+      where: whereClause,
+      select: {
+        id: true,
+        createdAt: true,
+        revokedAt: true,
+        expiresAt: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            branchMemberships: {
+              where: { branchId },
+              select: { role: true },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.authentication.count({ where: whereClause }),
+  ]);
+
+  return {
+    logs,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+  };
+};

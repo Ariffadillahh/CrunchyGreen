@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { redis } from "../lib/redis.js";
 import { Prisma, ProductStatus } from "../generated/prisma/client.js";
 import * as productRepo from "../repositories/product.repository.js";
@@ -11,12 +12,107 @@ import {
 import {
   BranchPriceInput,
   CreateProductDTO,
+  CreateStockTransferDTO,
   GetProductsQueryDTO,
+  UpdateBranchStockDTO,
   UpdateProductDTO,
   UpsertBranchProductDTO,
 } from "../schema/product.schema.js";
+import prisma from "../lib/prisma.js";
 
 const CACHE_TTL = 3600;
+
+export interface UserSessionContext {
+  id: string;
+  activeOrganizationId?: string;
+  organizationRole?: string;
+  activeBranchId?: string;
+  branchRole?: string;
+}
+
+const resolveTargetBranchId = async (
+  user: UserSessionContext | undefined,
+  branchId: string,
+): Promise<string> => {
+  if (!branchId || branchId === "me" || branchId === "current") {
+    if (user?.activeBranchId) return user.activeBranchId;
+    if (user?.id) {
+      const memberBranchId = await productRepo.findBranchIdByUserId(user.id);
+      if (memberBranchId) return memberBranchId;
+    }
+    throw new AppError("Cabang aktif tidak ditemukan pada sesi pengguna", 400);
+  }
+  return branchId;
+};
+
+const resolveOrganizationId = async (
+  user?: UserSessionContext,
+): Promise<string> => {
+  if (user?.activeOrganizationId) {
+    return user.activeOrganizationId;
+  }
+
+  if (user?.activeBranchId) {
+    const orgId = await productRepo.findOrganizationIdByBranchId(
+      user.activeBranchId,
+    );
+    if (orgId) return orgId;
+  }
+
+  if (user?.id) {
+    const orgId = await productRepo.findOrganizationIdByUserId(user.id);
+    if (orgId) return orgId;
+  }
+
+  throw new AppError("Organization ID tidak ditemukan pada sesi pengguna", 401);
+};
+
+const generateUniqueSku = async (
+  organizationId: string,
+  productName: string,
+): Promise<string> => {
+  const prefix =
+    productName
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, 3)
+      .padEnd(3, "X") || "PRD";
+
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const num = randomInt(10000, 99999);
+    const candidate = `${prefix}-${num}`;
+    const exists = await productRepo.findProductBySku(
+      organizationId,
+      candidate,
+    );
+    if (!exists) return candidate;
+  }
+
+  return `${prefix}-${Date.now().toString().slice(-6)}`;
+};
+
+const generateUniqueEan13Barcode = async (
+  organizationId: string,
+): Promise<string> => {
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const body = `899${randomInt(100000000, 999999999)}`;
+    let sum = 0;
+    for (let i = 0; i < 12; i++) {
+      const digit = Number(body[i]);
+      sum += i % 2 === 0 ? digit : digit * 3;
+    }
+    const checkDigit = (10 - (sum % 10)) % 10;
+    const candidate = `${body}${checkDigit}`;
+
+    const exists = await productRepo.findProductByBarcode(
+      organizationId,
+      candidate,
+    );
+    if (!exists) return candidate;
+  }
+
+  throw new AppError("Gagal membuat barcode unik, silakan coba lagi", 500);
+};
 
 const invalidateCache = async (organizationId: string): Promise<void> => {
   const [prodKeys, catKeys] = await Promise.all([
@@ -30,41 +126,52 @@ const invalidateCache = async (organizationId: string): Promise<void> => {
 };
 
 export const createProduct = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   payload: CreateProductDTO,
   file?: Express.Multer.File,
 ) => {
-  const { branchPrices, ...productData } = payload;
+  const organizationId = await resolveOrganizationId(user);
+  const { branchPrices, ...restData } = payload;
 
-  if (productData.categoryId === "") productData.categoryId = null;
-  if (productData.barcode === "") productData.barcode = null;
+  const categoryId =
+    restData.categoryId === "" || !restData.categoryId
+      ? null
+      : restData.categoryId;
 
-  if (productData.categoryId) {
-    const category = await categoryRepo.findById(
-      organizationId,
-      productData.categoryId,
-    );
+  if (categoryId) {
+    const category = await categoryRepo.findById(organizationId, categoryId);
     if (!category) throw new AppError("Kategori tidak ditemukan", 404);
   }
 
-  const existingSku = await productRepo.findProductBySku(
-    organizationId,
-    productData.sku,
-  );
-  if (existingSku) {
-    throw new AppError(`SKU '${productData.sku}' sudah digunakan`, 409);
+  let sku = restData.sku?.trim() || "";
+  if (sku) {
+    const existingSku = await productRepo.findProductBySku(organizationId, sku);
+    if (existingSku) {
+      throw new AppError(`SKU '${sku}' sudah digunakan`, 409);
+    }
+  } else {
+    sku = await generateUniqueSku(organizationId, restData.name);
   }
 
-  if (productData.barcode) {
+  let barcode = restData.barcode?.trim() || "";
+  if (barcode) {
     const existingBarcode = await productRepo.findProductByBarcode(
       organizationId,
-      productData.barcode,
+      barcode,
     );
     if (existingBarcode) {
-      throw new AppError(
-        `Barcode '${productData.barcode}' sudah digunakan`,
-        409,
-      );
+      throw new AppError(`Barcode '${barcode}' sudah digunakan`, 409);
+    }
+  } else {
+    barcode = await generateUniqueEan13Barcode(organizationId);
+  }
+
+  let parsedBranchPrices = branchPrices;
+  if (typeof parsedBranchPrices === "string") {
+    try {
+      parsedBranchPrices = JSON.parse(parsedBranchPrices);
+    } catch {
+      parsedBranchPrices = undefined;
     }
   }
 
@@ -81,10 +188,15 @@ export const createProduct = async (
     const product = await productRepo.createProductWithBranches(
       organizationId,
       {
-        ...productData,
+        name: restData.name,
+        sku,
+        barcode,
+        categoryId,
+        description: restData.description || null,
+        status: restData.status || "ACTIVE",
         ...(uploadedImage && { image: uploadedImage.imageUrl }),
       },
-      branchPrices,
+      parsedBranchPrices,
     );
 
     await invalidateCache(organizationId);
@@ -98,20 +210,27 @@ export const createProduct = async (
 };
 
 export const getProducts = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   query: GetProductsQueryDTO,
 ) => {
-  const page = Number(query.page) || 1;
-  const limit = Number(query.limit) || 20;
-  const { search, categoryId, status, branchId } = query;
+  const organizationId = await resolveOrganizationId(user);
+  const limit = Number(query.limit) || 12;
+  const cursor = query.cursor || undefined;
+  const { search, categoryId, status } = query;
 
-  const cacheKey = `org:${organizationId}:products:list:${JSON.stringify({
-    page,
+  // Jika user adalah role cabang (bukan OWNER/ADMIN), otomatis ambil branchProducts khusus cabangnya
+  const isOrgAdmin =
+    user?.organizationRole === "OWNER" || user?.organizationRole === "ADMIN";
+  const targetBranchId =
+    query.branchId || (!isOrgAdmin ? user?.activeBranchId : undefined);
+
+  const cacheKey = `org:${organizationId}:products:infinite:${JSON.stringify({
+    cursor: cursor || "initial",
     limit,
-    search,
-    categoryId,
-    status,
-    branchId,
+    search: search || "",
+    categoryId: categoryId || "",
+    status: status || "",
+    branchId: targetBranchId || "",
   })}`;
 
   const cached = await redis.get(cacheKey);
@@ -121,7 +240,6 @@ export const getProducts = async (
     organizationId,
     ...(categoryId && { categoryId }),
     ...(status && { status }),
-    ...(branchId && { branchProducts: { some: { branchId } } }),
     ...(search && {
       OR: [
         { name: { contains: search, mode: "insensitive" } },
@@ -131,16 +249,22 @@ export const getProducts = async (
     }),
   };
 
-  const { total, items } = await productRepo.findProductsPaginated(
-    where,
-    (page - 1) * limit,
-    limit,
-    branchId,
-  );
+  const { total, items, nextCursor, hasNextPage } =
+    await productRepo.findProductsInfinite(
+      where,
+      limit,
+      cursor,
+      targetBranchId,
+    );
 
   const result = {
     data: items,
-    meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    meta: {
+      total,
+      limit,
+      nextCursor,
+      hasNextPage,
+    },
   };
 
   await redis.set(cacheKey, JSON.stringify(result), "EX", CACHE_TTL);
@@ -148,9 +272,10 @@ export const getProducts = async (
 };
 
 export const getProductDetail = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   identifier: string,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
   const cacheKey = `org:${organizationId}:products:detail:${identifier}`;
   const cached = await redis.get(cacheKey);
   if (cached) return JSON.parse(cached);
@@ -166,11 +291,13 @@ export const getProductDetail = async (
 };
 
 export const updateProduct = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   productId: string,
   data: UpdateProductDTO,
   file?: Express.Multer.File,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
+
   if (!file && Object.keys(data).length === 0) {
     throw new AppError("Tidak ada data yang diubah", 400);
   }
@@ -240,10 +367,11 @@ export const updateProduct = async (
 };
 
 export const updateProductImage = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   productId: string,
   file?: Express.Multer.File,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
   if (!file) throw new AppError("File gambar wajib diunggah", 400);
 
   const existing = await productRepo.findProductById(organizationId, productId);
@@ -276,9 +404,10 @@ export const updateProductImage = async (
 };
 
 export const deleteProductImage = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   productId: string,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
   const existing = await productRepo.findProductById(organizationId, productId);
   if (!existing) throw new AppError("Produk tidak ditemukan", 404);
 
@@ -295,10 +424,11 @@ export const deleteProductImage = async (
 };
 
 export const updateProductStatus = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   productId: string,
   status: ProductStatus,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
   const existing = await productRepo.findProductById(organizationId, productId);
   if (!existing) throw new AppError("Produk tidak ditemukan", 404);
 
@@ -311,14 +441,17 @@ export const updateProductStatus = async (
 };
 
 export const setBranchProductPricing = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   branchId: string,
   productId: string,
   data: UpsertBranchProductDTO,
 ) => {
+  const organizationId = await resolveOrganizationId(user);
+  const targetBranchId = await resolveTargetBranchId(user, branchId);
+
   const [product, branch] = await Promise.all([
     productRepo.findProductById(organizationId, productId),
-    productRepo.findBranchById(organizationId, branchId),
+    productRepo.findBranchById(organizationId, targetBranchId),
   ]);
 
   if (!product) throw new AppError("Produk tidak ditemukan", 404);
@@ -328,10 +461,11 @@ export const setBranchProductPricing = async (
     product.status === "INACTIVE" ? false : (data.isAvailable ?? true);
 
   const branchProduct = await productRepo.upsertBranchProduct(
-    branchId,
+    targetBranchId,
     productId,
     data.price,
     isAvailable,
+    data.stock,
   );
 
   await invalidateCache(organizationId);
@@ -339,10 +473,11 @@ export const setBranchProductPricing = async (
 };
 
 export const bulkSetBranchProductPricing = async (
-  organizationId: string,
+  user: UserSessionContext | undefined,
   productId: string,
   branchesPayload: BranchPriceInput[],
 ) => {
+  const organizationId = await resolveOrganizationId(user);
   const product = await productRepo.findProductById(organizationId, productId);
   if (!product) throw new AppError("Produk tidak ditemukan", 404);
 
@@ -354,4 +489,107 @@ export const bulkSetBranchProductPricing = async (
 
   await invalidateCache(organizationId);
   return results;
+};
+
+export const deleteProduct = async (
+  user: UserSessionContext | undefined,
+  productId: string,
+) => {
+  const organizationId = await resolveOrganizationId(user);
+  const existing = await productRepo.findProductById(organizationId, productId);
+  if (!existing) throw new AppError("Produk tidak ditemukan", 404);
+
+  const txCount = await productRepo.countProductTransactions(productId);
+  if (txCount > 0) {
+    throw new AppError(
+      "Produk sudah memiliki riwayat transaksi, silakan nonaktifkan (INACTIVE) saja",
+      400,
+    );
+  }
+
+  await productRepo.deleteProduct(productId);
+
+  if (existing.image) {
+    const oldPublicId = extractPublicIdFromUrl(existing.image);
+    if (oldPublicId) {
+      await deleteFromCloudinary(oldPublicId).catch(() => {});
+    }
+  }
+
+  await invalidateCache(organizationId);
+};
+
+export const updateBranchProductStock = async (
+  user: UserSessionContext | undefined,
+  branchId: string,
+  productId: string,
+  data: UpdateBranchStockDTO,
+) => {
+  const organizationId = await resolveOrganizationId(user);
+  const targetBranchId = await resolveTargetBranchId(user, branchId);
+
+  const [product, branch] = await Promise.all([
+    productRepo.findProductById(organizationId, productId),
+    productRepo.findBranchById(organizationId, targetBranchId),
+  ]);
+
+  if (!product) throw new AppError("Produk tidak ditemukan", 404);
+  if (!branch) throw new AppError("Cabang tidak ditemukan", 404);
+
+  try {
+    const updated = await prisma.$transaction((tx) =>
+      productRepo.updateBranchProductStockTx(
+        tx,
+        targetBranchId,
+        productId,
+        data.mode ?? "SET",
+        data.quantity,
+      ),
+    );
+    await invalidateCache(organizationId);
+    return updated;
+  } catch (err: any) {
+    if (err?.message === "INSUFFICIENT_STOCK") {
+      throw new AppError("Stok cabang tidak mencukupi", 400);
+    }
+    throw err;
+  }
+};
+
+export const createStockTransfer = async (
+  user: UserSessionContext | undefined,
+  payload: CreateStockTransferDTO,
+) => {
+  const organizationId = await resolveOrganizationId(user);
+
+  try {
+    const result = await productRepo.createStockTransferTx(
+      organizationId,
+      user?.id,
+      payload,
+    );
+    await invalidateCache(organizationId);
+    return result;
+  } catch (err: any) {
+    if (err?.message === "INSUFFICIENT_STOCK") {
+      throw new AppError(
+        "Stok cabang asal tidak mencukupi untuk transfer",
+        400,
+      );
+    }
+    if (err?.message === "BRANCH_NOT_FOUND") {
+      throw new AppError("Cabang asal atau tujuan tidak ditemukan", 404);
+    }
+    if (err?.message === "PRODUCT_NOT_FOUND") {
+      throw new AppError("Produk tidak ditemukan", 404);
+    }
+    throw err;
+  }
+};
+
+export const getStockTransfers = async (
+  user: UserSessionContext | undefined,
+) => {
+  const organizationId = await resolveOrganizationId(user);
+  return productRepo.findStockTransfers(organizationId);
 };

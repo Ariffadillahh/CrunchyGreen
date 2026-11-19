@@ -54,7 +54,7 @@ export default function SearchModal({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari halaman atau menu..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-blue-500/50 focus:ring-2 focus:ring-blue-500/10 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900 transition-all"
           />
         </div>
 
@@ -85,14 +85,14 @@ export default function SearchModal({
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-colors cursor-pointer ${
                       isActive
-                        ? "bg-[#F3F5F9] text-slate-900 font-semibold"
-                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        ? "bg-neutral-100 text-neutral-900 font-semibold"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-neutral-900"
                     }`}
                   >
                     <span className="flex items-center gap-3">
                       <Icon
                         className={`w-4 h-4 ${
-                          isActive ? "text-blue-600" : "text-slate-400"
+                          isActive ? "text-neutral-900" : "text-slate-400"
                         }`}
                       />
                       <span>{menu.title}</span>

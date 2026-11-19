@@ -41,4 +41,11 @@ authRouter.post(
 );
 authRouter.post("/logout", AuthController.logout);
 
+authRouter.get(
+  "/branch-members",
+  authenticate,
+  AuthController.getBranchMembers,
+);
+authRouter.get("/branch-logs", authenticate, AuthController.getBranchAuthLogs);
+
 export default authRouter;

@@ -43,15 +43,6 @@ export interface LoginPayload {
   rememberMe?: boolean;
 }
 
-export interface RegisterMemberPayload {
-  name: string;
-  email: string;
-  password: string;
-  organizationRole?: OrganizationRoleType;
-  branchId?: string;
-  branchRole?: BranchRoleType;
-}
-
 export interface ForgotPasswordPayload {
   email: string;
 }

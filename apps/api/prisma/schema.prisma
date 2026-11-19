@@ -62,6 +62,11 @@ enum RefundMethod {
     TRANSFER
 }
 
+enum StockTransferStatus {
+    COMPLETED
+    CANCELLED
+}
+
 model User {
     id               String    @id @default(uuid())
     name             String
@@ -87,14 +92,15 @@ model Organization {
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
 
-    members      OrganizationMember[]
-    branches     Branch[]
-    categories   ProductCategory[]
-    products     Product[]
-    discounts    Discount[]
-    taxes        Tax[]
-    vouchers     Voucher[]
-    transactions Transaction[]
+    members        OrganizationMember[]
+    branches       Branch[]
+    categories     ProductCategory[]
+    products       Product[]
+    discounts      Discount[]
+    taxes          Tax[]
+    vouchers       Voucher[]
+    transactions   Transaction[]
+    stockTransfers StockTransfer[]
 }
 
 model Branch {
@@ -111,8 +117,10 @@ model Branch {
     organization Organization   @relation(fields: [organizationId], references: [id])
     members      BranchMember[]
 
-    branchProducts BranchProduct[]
-    transactions   Transaction[]
+    branchProducts    BranchProduct[]
+    transactions      Transaction[]
+    outgoingTransfers StockTransfer[] @relation("TransferSourceBranch")
+    incomingTransfers StockTransfer[] @relation("TransferTargetBranch")
 
     @@unique([organizationId, code])
     @@index([organizationId])
@@ -192,6 +200,7 @@ model Product {
     category         ProductCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
     branchProducts   BranchProduct[]
     transactionItems TransactionItem[]
+    stockTransfers   StockTransfer[]
 
     @@unique([organizationId, sku])
     @@unique([organizationId, barcode])
@@ -204,6 +213,7 @@ model BranchProduct {
     branchId    String
     productId   String
     price       Decimal  @db.Decimal(12, 2)
+    stock       Int      @default(0)
     isAvailable Boolean  @default(true)
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
@@ -286,6 +296,29 @@ model TransactionItem {
     product     Product?    @relation(fields: [productId], references: [id], onDelete: SetNull)
 
     @@index([transactionId])
+    @@index([productId])
+}
+
+model StockTransfer {
+    id             String              @id @default(uuid())
+    organizationId String
+    fromBranchId   String
+    toBranchId     String
+    productId      String
+    quantity       Int
+    notes          String?
+    status         StockTransferStatus @default(COMPLETED)
+    createdById    String?
+    createdAt      DateTime            @default(now())
+
+    organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+    fromBranch   Branch       @relation("TransferSourceBranch", fields: [fromBranchId], references: [id])
+    toBranch     Branch       @relation("TransferTargetBranch", fields: [toBranchId], references: [id])
+    product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+    @@index([organizationId, createdAt])
+    @@index([fromBranchId])
+    @@index([toBranchId])
     @@index([productId])
 }
 

@@ -118,7 +118,11 @@ export const registerMember = async (
 ): Promise<void> => {
   try {
     const result = await authService.registerMember(
-      req.user!.organizationId,
+      {
+        organizationId: req.user!.organizationId,
+        branchId: req.user!.branchId,
+        role: req.user!.role,
+      },
       req.body,
     );
     res.status(201).json({ success: true, data: result });
@@ -162,6 +166,47 @@ export const logout = async (
     res.json({ success: true, message: "Logout berhasil" });
   } catch (err) {
     clearRefreshTokenCookie(res);
+    next(err);
+  }
+};
+
+export const getBranchMembers = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const branchId = (req.query.branchId as string) || req.user!.branchId;
+    const result = await authService.getBranchMembers(
+      req.user!.id,
+      req.user!.organizationId,
+      branchId,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getBranchAuthLogs = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const branchId = (req.query.branchId as string) || req.user!.branchId;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.max(1, Number(req.query.limit) || 10);
+
+    const result = await authService.getBranchAuthLogs(
+      req.user!.id,
+      req.user!.organizationId,
+      branchId,
+      page,
+      limit,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
     next(err);
   }
 };

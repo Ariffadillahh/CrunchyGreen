@@ -3,8 +3,45 @@ import { Prisma, ProductStatus } from "../generated/prisma/client.js";
 import {
   BranchPriceInput,
   CreateProductDTO,
+  CreateStockTransferDTO,
   UpdateProductDTO,
 } from "../schema/product.schema.js";
+
+export const findOrganizationIdByBranchId = async (
+  branchId: string,
+): Promise<string | null> => {
+  const branch = await prisma.branch.findUnique({
+    where: { id: branchId },
+    select: { organizationId: true },
+  });
+  return branch?.organizationId ?? null;
+};
+
+export const findOrganizationIdByUserId = async (
+  userId: string,
+): Promise<string | null> => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      organizationMemberships: {
+        select: { organizationId: true },
+        take: 1,
+      },
+      branchMemberships: {
+        select: {
+          branch: { select: { organizationId: true } },
+        },
+        take: 1,
+      },
+    },
+  });
+
+  return (
+    user?.organizationMemberships[0]?.organizationId ??
+    user?.branchMemberships[0]?.branch?.organizationId ??
+    null
+  );
+};
 
 export const findProductById = (organizationId: string, id: string) => {
   return prisma.product.findFirst({
@@ -45,13 +82,13 @@ export const findProductDetailByIdentifier = (
   });
 };
 
-export const findProductsPaginated = async (
+export const findProductsInfinite = async (
   where: Prisma.ProductWhereInput,
-  skip: number,
-  take: number,
+  limit: number,
+  cursor?: string,
   branchId?: string,
 ) => {
-  const [total, items] = await Promise.all([
+  const [total, rawItems] = await Promise.all([
     prisma.product.count({ where }),
     prisma.product.findMany({
       where,
@@ -63,23 +100,31 @@ export const findProductsPaginated = async (
             id: true,
             branchId: true,
             price: true,
+            stock: true,
             isAvailable: true,
             branch: { select: { name: true, code: true } },
           },
         },
       },
-      skip,
-      take,
-      orderBy: { createdAt: "desc" },
+      take: limit + 1,
+      ...(cursor && {
+        cursor: { id: cursor },
+        skip: 1,
+      }),
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     }),
   ]);
 
-  return { total, items };
+  const hasNextPage = rawItems.length > limit;
+  const items = hasNextPage ? rawItems.slice(0, limit) : rawItems;
+  const nextCursor = hasNextPage ? items[items.length - 1].id : null;
+
+  return { total, items, nextCursor, hasNextPage };
 };
 
 export const createProductWithBranches = (
   organizationId: string,
-  productData: Omit<CreateProductDTO, "branchPrices">,
+  productData: Omit<CreateProductDTO, "branchPrices" | "sku"> & { sku: string },
   branchPrices?: BranchPriceInput[],
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -88,7 +133,18 @@ export const createProductWithBranches = (
         ...productData,
         organizationId,
       },
-      include: { category: true },
+      include: {
+        category: true,
+        branchProducts: {
+          select: {
+            id: true,
+            branchId: true,
+            price: true,
+            isAvailable: true,
+            branch: { select: { name: true, code: true } },
+          },
+        },
+      },
     });
 
     if (branchPrices && branchPrices.length > 0) {
@@ -160,15 +216,184 @@ export const upsertBranchProduct = (
   productId: string,
   price: number,
   isAvailable: boolean,
+  stock?: number,
 ) => {
   return prisma.branchProduct.upsert({
     where: { branchId_productId: { branchId, productId } },
-    update: { price, isAvailable },
-    create: { branchId, productId, price, isAvailable },
+    update: {
+      price,
+      isAvailable,
+      ...(stock !== undefined && { stock }),
+    },
+    create: {
+      branchId,
+      productId,
+      price,
+      stock: stock ?? 0,
+      isAvailable,
+    },
     include: {
       branch: { select: { id: true, name: true, code: true } },
       product: { select: { id: true, name: true, sku: true } },
     },
+  });
+};
+
+export const updateBranchProductStockTx = async (
+  tx: Prisma.TransactionClient,
+  branchId: string,
+  productId: string,
+  mode: "SET" | "ADD" | "SUBTRACT",
+  quantity: number,
+  fallbackPrice = 0,
+) => {
+  const existing = await tx.branchProduct.findUnique({
+    where: { branchId_productId: { branchId, productId } },
+  });
+
+  const currentStock = existing?.stock ?? 0;
+  let nextStock = currentStock;
+
+  if (mode === "SET") nextStock = quantity;
+  if (mode === "ADD") nextStock = currentStock + quantity;
+  if (mode === "SUBTRACT") nextStock = currentStock - quantity;
+
+  if (nextStock < 0) {
+    throw new Error("INSUFFICIENT_STOCK");
+  }
+
+  if (existing) {
+    return tx.branchProduct.update({
+      where: { branchId_productId: { branchId, productId } },
+      data: {
+        stock: nextStock,
+        ...(nextStock === 0 && { isAvailable: false }),
+      },
+    });
+  }
+
+  return tx.branchProduct.create({
+    data: {
+      branchId,
+      productId,
+      price: fallbackPrice,
+      stock: nextStock,
+      isAvailable: nextStock > 0,
+    },
+  });
+};
+
+export const createStockTransferTx = async (
+  organizationId: string,
+  userId: string | undefined,
+  data: CreateStockTransferDTO,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const [sourceBranch, targetBranch, product] = await Promise.all([
+      tx.branch.findFirst({
+        where: { id: data.fromBranchId, organizationId },
+      }),
+      tx.branch.findFirst({
+        where: { id: data.toBranchId, organizationId },
+      }),
+      tx.product.findFirst({
+        where: { id: data.productId, organizationId },
+      }),
+    ]);
+
+    if (!sourceBranch || !targetBranch) {
+      throw new Error("BRANCH_NOT_FOUND");
+    }
+    if (!product) {
+      throw new Error("PRODUCT_NOT_FOUND");
+    }
+
+    const sourceBp = await tx.branchProduct.findUnique({
+      where: {
+        branchId_productId: {
+          branchId: data.fromBranchId,
+          productId: data.productId,
+        },
+      },
+    });
+
+    if (!sourceBp || sourceBp.stock < data.quantity) {
+      throw new Error("INSUFFICIENT_STOCK");
+    }
+
+    const updatedSource = await tx.branchProduct.update({
+      where: {
+        branchId_productId: {
+          branchId: data.fromBranchId,
+          productId: data.productId,
+        },
+      },
+      data: {
+        stock: sourceBp.stock - data.quantity,
+        ...(sourceBp.stock - data.quantity === 0 && { isAvailable: false }),
+      },
+    });
+
+    const targetBp = await tx.branchProduct.findUnique({
+      where: {
+        branchId_productId: {
+          branchId: data.toBranchId,
+          productId: data.productId,
+        },
+      },
+    });
+
+    const updatedTarget = await tx.branchProduct.upsert({
+      where: {
+        branchId_productId: {
+          branchId: data.toBranchId,
+          productId: data.productId,
+        },
+      },
+      update: {
+        stock: { increment: data.quantity },
+        ...(product.status === "ACTIVE" && { isAvailable: true }),
+      },
+      create: {
+        branchId: data.toBranchId,
+        productId: data.productId,
+        price: targetBp?.price ?? sourceBp.price,
+        stock: data.quantity,
+        isAvailable: product.status === "ACTIVE",
+      },
+    });
+
+    const transfer = await tx.stockTransfer.create({
+      data: {
+        organizationId,
+        fromBranchId: data.fromBranchId,
+        toBranchId: data.toBranchId,
+        productId: data.productId,
+        quantity: data.quantity,
+        notes: data.notes ?? null,
+        createdById: userId ?? null,
+      },
+      include: {
+        fromBranch: { select: { id: true, name: true, code: true } },
+        toBranch: { select: { id: true, name: true, code: true } },
+        product: { select: { id: true, name: true, sku: true } },
+      },
+    });
+
+    return { transfer, updatedSource, updatedTarget };
+  });
+};
+
+export const findStockTransfers = (organizationId: string, limit = 20) => {
+  return prisma.stockTransfer.findMany({
+    where: { organizationId },
+    include: {
+      fromBranch: { select: { id: true, name: true, code: true } },
+      toBranch: { select: { id: true, name: true, code: true } },
+      product: { select: { id: true, name: true, sku: true } },
+    },
+    orderBy: { createdAt: "desc" },
+    take: limit,
   });
 };
 
@@ -194,4 +419,26 @@ export const bulkUpsertBranchProducts = (
     });
     return Promise.all(ops);
   });
+};
+
+export const countProductTransactions = (productId: string) => {
+  return prisma.transactionItem.count({
+    where: { productId },
+  });
+};
+
+export const deleteProduct = (id: string) => {
+  return prisma.product.delete({
+    where: { id },
+  });
+};
+
+export const findBranchIdByUserId = async (
+  userId: string,
+): Promise<string | null> => {
+  const membership = await prisma.branchMember.findFirst({
+    where: { userId },
+    select: { branchId: true },
+  });
+  return membership?.branchId ?? null;
 };

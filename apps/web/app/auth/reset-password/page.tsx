@@ -1,16 +1,19 @@
 "use client";
 
 import React, { useState, Suspense } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Eye, EyeOff, ArrowLeft } from "lucide-react";
 import { useResetPassword } from "@/hooks/useAuth";
+import { AuthSplitLayout } from "../components/AuthSplitLayout";
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
-  const urlToken = searchParams.get("token") || "";
-
-  const [token, setToken] = useState(urlToken);
+  const [token] = useState(() => searchParams.get("token") || "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
 
   const { mutate: resetPassword, isPending } = useResetPassword();
@@ -18,6 +21,13 @@ function ResetPasswordForm() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError("");
+
+    if (!token) {
+      setPasswordError(
+        "Token reset password tidak ditemukan atau tautan tidak valid.",
+      );
+      return;
+    }
 
     if (newPassword.length < 6) {
       setPasswordError("Password minimal 6 karakter");
@@ -33,72 +43,109 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-      <div className="w-full max-w-sm p-6 bg-white rounded-xl shadow-md border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-        <h1 className="text-xl font-bold text-center text-gray-900 dark:text-white mb-2">
+    <AuthSplitLayout>
+      <div className="mb-9 text-center">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
           Reset Password
         </h1>
-        <p className="text-xs text-center text-gray-500 dark:text-gray-400 mb-6">
-          Masukkan token reset dan password baru Anda.
+        <p className="text-xs text-slate-400 mt-1.5">
+          Buat password baru untuk akun Anda
         </p>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-              Token Reset
-            </label>
-            <input
-              type="text"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              placeholder="Masukkan token"
-              required
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-            />
+      {!token ? (
+        <div className="text-center space-y-5">
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-100 text-xs text-rose-600 leading-relaxed">
+            Tautan reset password tidak valid atau token sudah kedaluwarsa.
+            Silakan ajukan permintaan reset password ulang.
           </div>
 
-          <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-              Password Baru
-            </label>
+          <Link
+            href="/auth/sign-in"
+            className="inline-flex items-center justify-center gap-2 w-full py-3 text-sm font-medium text-white bg-[#222222] hover:bg-black rounded-sm transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Kembali ke Login</span>
+          </Link>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="relative">
             <input
-              type="password"
+              type={showNewPassword ? "text" : "password"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Password Baru"
               required
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              className="w-full py-2.5 pr-9 text-sm text-slate-900 placeholder-slate-400 bg-transparent border-b border-slate-200 focus:outline-none focus:border-neutral-900 transition-colors"
             />
+            <button
+              type="button"
+              onClick={() => setShowNewPassword((prev) => !prev)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              aria-label={
+                showNewPassword ? "Sembunyikan password" : "Tampilkan password"
+              }
+            >
+              {showNewPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
-          <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-              Konfirmasi Password Baru
-            </label>
+          <div className="relative">
             <input
-              type="password"
+              type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
+              placeholder="Konfirmasi Password Baru"
               required
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              className="w-full py-2.5 pr-9 text-sm text-slate-900 placeholder-slate-400 bg-transparent border-b border-slate-200 focus:outline-none focus:border-neutral-900 transition-colors"
             />
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((prev) => !prev)}
+              className="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              aria-label={
+                showConfirmPassword
+                  ? "Sembunyikan konfirmasi password"
+                  : "Tampilkan konfirmasi password"
+              }
+            >
+              {showConfirmPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
           {passwordError && (
-            <p className="text-xs text-red-500 font-medium">{passwordError}</p>
+            <p className="text-xs text-rose-600 font-medium">{passwordError}</p>
           )}
 
           <button
             type="submit"
             disabled={isPending}
-            className="w-full py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+            className="w-full py-3 mt-2 text-sm font-medium text-white bg-[#222222] hover:bg-black rounded-sm transition-colors disabled:opacity-50 cursor-pointer"
           >
             {isPending ? "Memproses..." : "Reset Password"}
           </button>
+
+          <div className="pt-2 text-center">
+            <Link
+              href="/auth/sign-in"
+              className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-neutral-900 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Kembali ke Login</span>
+            </Link>
+          </div>
         </form>
-      </div>
-    </div>
+      )}
+    </AuthSplitLayout>
   );
 }
 
@@ -106,8 +153,8 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          Loading...
+        <div className="flex min-h-screen items-center justify-center bg-white text-sm text-slate-500">
+          Memuat halaman...
         </div>
       }
     >

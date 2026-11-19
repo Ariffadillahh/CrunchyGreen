@@ -1,15 +1,7 @@
-import { Request, Response, NextFunction } from "express";
+import { Response, NextFunction } from "express";
+import { AuthenticatedRequest } from "../middlewares/authMiddleware.js";
 import * as productService from "../services/product.service.js";
 import { GetProductsQueryDTO } from "../schema/product.schema.js";
-
-interface AuthenticatedRequest extends Request {
-  user?: {
-    id: string;
-    organizationId: string;
-    branchId?: string;
-    role: string;
-  };
-}
 
 export const createProduct = async (
   req: AuthenticatedRequest,
@@ -18,7 +10,7 @@ export const createProduct = async (
 ): Promise<void> => {
   try {
     const result = await productService.createProduct(
-      req.user!.organizationId,
+      req.user,
       req.body,
       req.file,
     );
@@ -35,10 +27,7 @@ export const getProducts = async (
 ): Promise<void> => {
   try {
     const query = req.query as unknown as GetProductsQueryDTO;
-    const result = await productService.getProducts(
-      req.user!.organizationId,
-      query,
-    );
+    const result = await productService.getProducts(req.user, query);
     res.json({ success: true, ...result });
   } catch (err) {
     next(err);
@@ -52,7 +41,7 @@ export const getProductDetail = async (
 ): Promise<void> => {
   try {
     const result = await productService.getProductDetail(
-      req.user!.organizationId,
+      req.user,
       req.params.identifier as string,
     );
     res.json({ success: true, data: result });
@@ -68,7 +57,7 @@ export const updateProduct = async (
 ): Promise<void> => {
   try {
     const result = await productService.updateProduct(
-      req.user!.organizationId,
+      req.user,
       req.params.id as string,
       req.body,
       req.file,
@@ -86,7 +75,7 @@ export const updateProductImage = async (
 ): Promise<void> => {
   try {
     const result = await productService.updateProductImage(
-      req.user!.organizationId,
+      req.user,
       req.params.id as string,
       req.file,
     );
@@ -103,7 +92,7 @@ export const deleteProductImage = async (
 ): Promise<void> => {
   try {
     const result = await productService.deleteProductImage(
-      req.user!.organizationId,
+      req.user,
       req.params.id as string,
     );
     res.json({ success: true, data: result });
@@ -119,7 +108,7 @@ export const updateProductStatus = async (
 ): Promise<void> => {
   try {
     const result = await productService.updateProductStatus(
-      req.user!.organizationId,
+      req.user,
       req.params.id as string,
       req.body.status,
     );
@@ -137,7 +126,7 @@ export const setBranchProductPricing = async (
   try {
     const { branchId, productId } = req.params;
     const result = await productService.setBranchProductPricing(
-      req.user!.organizationId,
+      req.user,
       branchId as string,
       productId as string,
       req.body,
@@ -155,10 +144,68 @@ export const bulkSetBranchPricing = async (
 ): Promise<void> => {
   try {
     const result = await productService.bulkSetBranchProductPricing(
-      req.user!.organizationId,
+      req.user,
       req.params.productId as string,
       req.body.branches,
     );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteProduct = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await productService.deleteProduct(req.user, req.params.id as string);
+    res.json({ success: true, message: "Produk berhasil dihapus" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateBranchProductStock = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { branchId, productId } = req.params;
+    const result = await productService.updateBranchProductStock(
+      req.user,
+      branchId as string,
+      productId as string,
+      req.body,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createStockTransfer = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await productService.createStockTransfer(req.user, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getStockTransfers = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await productService.getStockTransfers(req.user);
     res.json({ success: true, data: result });
   } catch (err) {
     next(err);

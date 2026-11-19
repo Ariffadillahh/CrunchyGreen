@@ -2,11 +2,14 @@
 
 import { useLogin } from "@/hooks/useAuth";
 import React, { useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { ForgotPasswordModal } from "../components/ForgotPasswordModal";
+import { AuthSplitLayout } from "../components/AuthSplitLayout";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
 
@@ -18,75 +21,86 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-50 dark:bg-gray-900 p-4">
-      <div className="w-full max-w-sm p-6 bg-white rounded-xl shadow-md border border-gray-100 dark:bg-gray-800 dark:border-gray-700">
-        <h1 className="text-xl font-bold text-center text-gray-900 dark:text-white mb-6">
-          Sign In
+    <AuthSplitLayout>
+      <div className="mb-9 text-center">
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          Login
         </h1>
+        <p className="text-xs text-slate-400 mt-1.5">
+          Masuk ke akun Anda untuk melanjutkan
+        </p>
+      </div>
 
-        <form onSubmit={handleLogin} className="space-y-4">
-          <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-              Email
-            </label>
+      <form onSubmit={handleLogin} className="space-y-6">
+        <div>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email Address"
+            required
+            className="w-full py-2.5 text-sm text-slate-900 placeholder-slate-400 bg-transparent border-b border-slate-200 focus:outline-none focus:border-neutral-900 transition-colors"
+          />
+        </div>
+
+        <div className="relative">
+          <input
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            required
+            className="w-full py-2.5 pr-9 text-sm text-slate-900 placeholder-slate-400 bg-transparent border-b border-slate-200 focus:outline-none focus:border-neutral-900 transition-colors"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((prev) => !prev)}
+            className="absolute right-1 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+            aria-label={
+              showPassword ? "Sembunyikan password" : "Tampilkan password"
+            }
+          >
+            {showPassword ? (
+              <EyeOff className="w-4 h-4" />
+            ) : (
+              <Eye className="w-4 h-4" />
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between text-xs pt-1">
+          <label className="flex items-center gap-2 cursor-pointer text-slate-500 hover:text-slate-800">
             <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="nama@email.com"
-              required
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="w-3.5 h-3.5 rounded-xs border-slate-300 text-neutral-900 focus:ring-neutral-900/20 cursor-pointer"
             />
-          </div>
-
-          <div>
-            <label className="block mb-1 text-xs font-medium text-gray-700 dark:text-gray-300">
-              Password
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              className="w-full px-3 py-2 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-            />
-          </div>
-
-          <div className="flex items-center justify-between text-xs">
-            <label className="flex items-center space-x-2 cursor-pointer text-gray-600 dark:text-gray-400">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-              />
-              <span>Remember Me</span>
-            </label>
-
-            <button
-              type="button"
-              onClick={() => setIsForgotModalOpen(true)}
-              className="text-blue-600 hover:underline font-medium dark:text-blue-400"
-            >
-              Lupa Password?
-            </button>
-          </div>
+            <span>Remember Me</span>
+          </label>
 
           <button
-            type="submit"
-            disabled={isPending}
-            className="w-full py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50"
+            type="button"
+            onClick={() => setIsForgotModalOpen(true)}
+            className="text-slate-500 hover:text-neutral-900 underline underline-offset-4 transition-colors cursor-pointer"
           >
-            {isPending ? "Logging in..." : "Login"}
+            Forgot Password
           </button>
-        </form>
-      </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isPending}
+          className="w-full py-3 mt-2 text-sm font-medium text-white bg-[#222222] hover:bg-black rounded-sm transition-colors disabled:opacity-50 cursor-pointer"
+        >
+          {isPending ? "Logging in..." : "Login"}
+        </button>
+      </form>
 
       <ForgotPasswordModal
         isOpen={isForgotModalOpen}
         onClose={() => setIsForgotModalOpen(false)}
       />
-    </div>
+    </AuthSplitLayout>
   );
 }
