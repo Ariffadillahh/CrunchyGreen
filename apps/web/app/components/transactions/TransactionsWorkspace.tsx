@@ -8,6 +8,7 @@ import {
   BarChart3,
   Store,
   Calendar,
+  TicketPercent,
 } from "lucide-react";
 import { UserState } from "@/types/navigationTypes";
 import {
@@ -19,9 +20,10 @@ import { PaymentMethod, TransactionStatus } from "@/types/transactionTypes";
 import TransactionTable from "./TransactionTable";
 import TransactionDetailModal from "./TransactionDetailModal";
 import SalesReportPanel from "./SalesReportPanel";
+import PromotionsPanel from "./PromotionsPanel";
 import ReceiptModal from "@/app/components/pos/ReceiptModal";
 
-type ActiveTab = "history" | "report";
+type ActiveTab = "history" | "report" | "promotions";
 
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
@@ -157,10 +159,25 @@ export default function TransactionsWorkspace() {
               <BarChart3 className="w-3.5 h-3.5" />
               <span>Laporan Penjualan</span>
             </button>
+            {isOrgLevel && (
+              <button
+                type="button"
+                onClick={() => setActiveTab("promotions")}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === "promotions"
+                    ? "bg-[#222222] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-neutral-900"
+                }`}
+              >
+                <TicketPercent className="w-3.5 h-3.5" />
+                <span>Diskon &amp; Pajak</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+        {activeTab !== "promotions" && (
+          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
           {activeTab === "history" && (
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
@@ -281,7 +298,8 @@ export default function TransactionsWorkspace() {
             />
             <span>Refresh</span>
           </button>
-        </div>
+          </div>
+        )}
       </div>
 
       {activeTab === "history" ? (
@@ -295,8 +313,10 @@ export default function TransactionsWorkspace() {
           onOpenDetail={setDetailTransactionId}
           onOpenReceipt={setReceiptTransactionId}
         />
-      ) : (
+      ) : activeTab === "report" ? (
         <SalesReportPanel report={salesReport} isLoading={isLoadingReport} />
+      ) : (
+        <PromotionsPanel />
       )}
 
       <TransactionDetailModal

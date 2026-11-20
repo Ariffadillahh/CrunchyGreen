@@ -3,8 +3,11 @@ import { transactionService } from "@/services/transactionService";
 import {
   AddPaymentPayload,
   CancelTransactionPayload,
+  CreateDiscountPayload,
   CreateRefundPayload,
+  CreateTaxPayload,
   CreateTransactionPayload,
+  CreateVoucherPayload,
   GetSalesReportParams,
   GetTransactionsParams,
   UpdatePaymentStatusPayload,
@@ -174,4 +177,85 @@ export const useSalesReport = (params: GetSalesReportParams) => {
     queryKey: ["sales-report", params],
     queryFn: () => transactionService.getSalesReport(params),
   });
+};
+
+export const usePromotions = (enabled = true) => {
+  return useQuery({
+    queryKey: ["promotions"],
+    queryFn: () => transactionService.getPromotions(),
+    enabled,
+  });
+};
+
+export const usePromotionMutations = () => {
+  const queryClient = useQueryClient();
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ["promotions"] });
+    queryClient.invalidateQueries({
+      queryKey: ["transactions", "pos-options"],
+    });
+  };
+
+  const createDiscount = useMutation({
+    mutationFn: (payload: CreateDiscountPayload) =>
+      transactionService.createDiscount(payload),
+    onSuccess: invalidate,
+  });
+
+  const toggleDiscount = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      transactionService.toggleDiscount(id, isActive),
+    onSuccess: invalidate,
+  });
+
+  const deleteDiscount = useMutation({
+    mutationFn: (id: string) => transactionService.deleteDiscount(id),
+    onSuccess: invalidate,
+  });
+
+  const createTax = useMutation({
+    mutationFn: (payload: CreateTaxPayload) =>
+      transactionService.createTax(payload),
+    onSuccess: invalidate,
+  });
+
+  const toggleTax = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      transactionService.toggleTax(id, isActive),
+    onSuccess: invalidate,
+  });
+
+  const deleteTax = useMutation({
+    mutationFn: (id: string) => transactionService.deleteTax(id),
+    onSuccess: invalidate,
+  });
+
+  const createVoucher = useMutation({
+    mutationFn: (payload: CreateVoucherPayload) =>
+      transactionService.createVoucher(payload),
+    onSuccess: invalidate,
+  });
+
+  const toggleVoucher = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      transactionService.toggleVoucher(id, isActive),
+    onSuccess: invalidate,
+  });
+
+  const deleteVoucher = useMutation({
+    mutationFn: (id: string) => transactionService.deleteVoucher(id),
+    onSuccess: invalidate,
+  });
+
+  return {
+    createDiscount,
+    toggleDiscount,
+    deleteDiscount,
+    createTax,
+    toggleTax,
+    deleteTax,
+    createVoucher,
+    toggleVoucher,
+    deleteVoucher,
+  };
 };

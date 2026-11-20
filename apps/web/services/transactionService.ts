@@ -3,19 +3,26 @@ import { axiosInstance } from "@/lib/axios";
 import {
   AddPaymentPayload,
   CancelTransactionPayload,
+  CreateDiscountPayload,
   CreateRefundPayload,
+  CreateTaxPayload,
   CreateTransactionPayload,
+  CreateVoucherPayload,
+  DiscountRecord,
   GetSalesReportParams,
   GetTransactionsParams,
   PaginatedTransactionsResponse,
   PosOptionsResponse,
+  PromotionsResponse,
   ReceiptData,
   RefundRecord,
   SalesReportData,
+  TaxRecord,
   TransactionDetail,
   UpdatePaymentStatusPayload,
   UpdateRefundStatusPayload,
   ValidatedVoucher,
+  VoucherRecord,
 } from "@/types/transactionTypes";
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
@@ -214,6 +221,138 @@ export const transactionService = {
       return response.data.data;
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal memuat laporan penjualan"));
+      throw error;
+    }
+  },
+
+  getPromotions: async (): Promise<PromotionsResponse> => {
+    try {
+      const response = await axiosInstance.get("/transactions/promotions");
+      return response.data.data;
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal memuat data diskon, pajak & voucher"),
+      );
+      throw error;
+    }
+  },
+
+  createDiscount: async (
+    payload: CreateDiscountPayload,
+  ): Promise<DiscountRecord> => {
+    try {
+      const response = await axiosInstance.post(
+        "/transactions/discounts",
+        payload,
+      );
+      toast.success("Diskon berhasil ditambahkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menambahkan diskon"));
+      throw error;
+    }
+  },
+
+  toggleDiscount: async (
+    id: string,
+    isActive: boolean,
+  ): Promise<DiscountRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/discounts/${id}`,
+        { isActive },
+      );
+      toast.success(isActive ? "Diskon diaktifkan" : "Diskon dinonaktifkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah status diskon"));
+      throw error;
+    }
+  },
+
+  deleteDiscount: async (id: string): Promise<void> => {
+    try {
+      await axiosInstance.delete(`/transactions/discounts/${id}`);
+      toast.success("Diskon berhasil dihapus");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus diskon"));
+      throw error;
+    }
+  },
+
+  createTax: async (payload: CreateTaxPayload): Promise<TaxRecord> => {
+    try {
+      const response = await axiosInstance.post("/transactions/taxes", payload);
+      toast.success("Pajak berhasil ditambahkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menambahkan pajak"));
+      throw error;
+    }
+  },
+
+  toggleTax: async (id: string, isActive: boolean): Promise<TaxRecord> => {
+    try {
+      const response = await axiosInstance.patch(`/transactions/taxes/${id}`, {
+        isActive,
+      });
+      toast.success(isActive ? "Pajak diaktifkan" : "Pajak dinonaktifkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah status pajak"));
+      throw error;
+    }
+  },
+
+  deleteTax: async (id: string): Promise<void> => {
+    try {
+      await axiosInstance.delete(`/transactions/taxes/${id}`);
+      toast.success("Pajak berhasil dihapus");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus pajak"));
+      throw error;
+    }
+  },
+
+  createVoucher: async (
+    payload: CreateVoucherPayload,
+  ): Promise<VoucherRecord> => {
+    try {
+      const response = await axiosInstance.post(
+        "/transactions/vouchers",
+        payload,
+      );
+      toast.success("Voucher berhasil ditambahkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menambahkan voucher"));
+      throw error;
+    }
+  },
+
+  toggleVoucher: async (
+    id: string,
+    isActive: boolean,
+  ): Promise<VoucherRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/vouchers/${id}`,
+        { isActive },
+      );
+      toast.success(isActive ? "Voucher diaktifkan" : "Voucher dinonaktifkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal mengubah status voucher"));
+      throw error;
+    }
+  },
+
+  deleteVoucher: async (id: string): Promise<void> => {
+    try {
+      await axiosInstance.delete(`/transactions/vouchers/${id}`);
+      toast.success("Voucher berhasil dihapus");
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal menghapus voucher"));
       throw error;
     }
   },

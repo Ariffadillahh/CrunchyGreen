@@ -19,3 +19,15 @@ export {
   updateRefundStatus,
 } from "./transaction/transaction.lifecycle.service.js";
 export { getSalesReport } from "./transaction/transaction.report.service.js";
+export {
+  getPromotions,
+  createDiscount,
+  updateDiscount,
+  deleteDiscount,
+  createTax,
+  updateTax,
+  deleteTax,
+  createVoucher,
+  updateVoucher,
+  deleteVoucher,
+} from "./transaction/transaction.promotion.service.js";

@@ -43,6 +43,68 @@ export interface PosTaxOption {
   rate: number;
 }
 
+export interface DiscountRecord {
+  id: string;
+  name: string;
+  type: DiscountType;
+  value: number;
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface TaxRecord {
+  id: string;
+  name: string;
+  rate: number;
+  isActive: boolean;
+}
+
+export interface VoucherRecord {
+  id: string;
+  code: string;
+  name: string | null;
+  type: DiscountType;
+  value: number;
+  minimumPurchase: number | null;
+  maxDiscountAmount: number | null;
+  usageLimit: number | null;
+  usedCount: number;
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+}
+
+export interface PromotionsResponse {
+  discounts: DiscountRecord[];
+  taxes: TaxRecord[];
+  vouchers: VoucherRecord[];
+}
+
+export interface CreateDiscountPayload {
+  name: string;
+  type: DiscountType;
+  value: number;
+  isActive?: boolean;
+}
+
+export interface CreateTaxPayload {
+  name: string;
+  rate: number;
+  isActive?: boolean;
+}
+
+export interface CreateVoucherPayload {
+  code: string;
+  name?: string | null;
+  type: DiscountType;
+  value: number;
+  minimumPurchase?: number | null;
+  maxDiscountAmount?: number | null;
+  usageLimit?: number | null;
+  isActive?: boolean;
+}
+
 export interface PosOptionsResponse {
   branches: PosBranchOption[];
   discounts: PosDiscountOption[];

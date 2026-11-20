@@ -193,3 +193,151 @@ export const updateRefundStatus = async (
     next(err);
   }
 };
+
+export const getPromotions = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.getPromotions(req.user);
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createDiscount = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.createDiscount(req.user, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateDiscount = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.updateDiscount(
+      req.user,
+      req.params.discountId as string,
+      req.body,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteDiscount = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await transactionService.deleteDiscount(
+      req.user,
+      req.params.discountId as string,
+    );
+    res.json({ success: true, message: "Diskon berhasil dihapus" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createTax = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.createTax(req.user, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateTax = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.updateTax(
+      req.user,
+      req.params.taxId as string,
+      req.body,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteTax = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await transactionService.deleteTax(req.user, req.params.taxId as string);
+    res.json({ success: true, message: "Pajak berhasil dihapus" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const createVoucher = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.createVoucher(req.user, req.body);
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateVoucher = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.updateVoucher(
+      req.user,
+      req.params.voucherId as string,
+      req.body,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteVoucher = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await transactionService.deleteVoucher(
+      req.user,
+      req.params.voucherId as string,
+    );
+    res.json({ success: true, message: "Voucher berhasil dihapus" });
+  } catch (err) {
+    next(err);
+  }
+};

@@ -1,5 +1,6 @@
 import Joi from "joi";
 import {
+  DiscountType,
   PaymentMethod,
   PaymentStatus,
   RefundMethod,
@@ -9,6 +10,7 @@ import {
 
 const paymentMethods = Object.values(PaymentMethod);
 const refundMethods = Object.values(RefundMethod);
+const discountTypes = Object.values(DiscountType);
 
 export interface TransactionItemInputDTO {
   productId: string;
@@ -183,4 +185,124 @@ export const validateVoucherSchema = Joi.object({
     "string.empty": "Kode voucher wajib diisi",
   }),
   subtotal: Joi.number().min(0).required(),
+});
+
+export interface CreateDiscountDTO {
+  name: string;
+  type: DiscountType;
+  value: number;
+  isActive?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}
+
+export interface UpdateDiscountDTO {
+  name?: string;
+  type?: DiscountType;
+  value?: number;
+  isActive?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}
+
+export interface CreateTaxDTO {
+  name: string;
+  rate: number;
+  isActive?: boolean;
+}
+
+export interface UpdateTaxDTO {
+  name?: string;
+  rate?: number;
+  isActive?: boolean;
+}
+
+export interface CreateVoucherDTO {
+  code: string;
+  name?: string | null;
+  type: DiscountType;
+  value: number;
+  minimumPurchase?: number | null;
+  maxDiscountAmount?: number | null;
+  usageLimit?: number | null;
+  isActive?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}
+
+export interface UpdateVoucherDTO {
+  code?: string;
+  name?: string | null;
+  type?: DiscountType;
+  value?: number;
+  minimumPurchase?: number | null;
+  maxDiscountAmount?: number | null;
+  usageLimit?: number | null;
+  isActive?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}
+
+export const createDiscountSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(120).required(),
+  type: Joi.string()
+    .valid(...discountTypes)
+    .required(),
+  value: Joi.number().positive().required(),
+  isActive: Joi.boolean().optional(),
+  startsAt: Joi.date().iso().allow(null, "").optional(),
+  endsAt: Joi.date().iso().allow(null, "").optional(),
+});
+
+export const updateDiscountSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(120).optional(),
+  type: Joi.string()
+    .valid(...discountTypes)
+    .optional(),
+  value: Joi.number().positive().optional(),
+  isActive: Joi.boolean().optional(),
+  startsAt: Joi.date().iso().allow(null, "").optional(),
+  endsAt: Joi.date().iso().allow(null, "").optional(),
+});
+
+export const createTaxSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).required(),
+  rate: Joi.number().min(0).max(100).required(),
+  isActive: Joi.boolean().optional(),
+});
+
+export const updateTaxSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).optional(),
+  rate: Joi.number().min(0).max(100).optional(),
+  isActive: Joi.boolean().optional(),
+});
+
+export const createVoucherSchema = Joi.object({
+  code: Joi.string().trim().min(2).max(50).required(),
+  name: Joi.string().trim().max(120).allow(null, "").optional(),
+  type: Joi.string()
+    .valid(...discountTypes)
+    .required(),
+  value: Joi.number().positive().required(),
+  minimumPurchase: Joi.number().min(0).allow(null).optional(),
+  maxDiscountAmount: Joi.number().min(0).allow(null).optional(),
+  usageLimit: Joi.number().integer().min(1).allow(null).optional(),
+  isActive: Joi.boolean().optional(),
+  startsAt: Joi.date().iso().allow(null, "").optional(),
+  endsAt: Joi.date().iso().allow(null, "").optional(),
+});
+
+export const updateVoucherSchema = Joi.object({
+  code: Joi.string().trim().min(2).max(50).optional(),
+  name: Joi.string().trim().max(120).allow(null, "").optional(),
+  type: Joi.string()
+    .valid(...discountTypes)
+    .optional(),
+  value: Joi.number().positive().optional(),
+  minimumPurchase: Joi.number().min(0).allow(null).optional(),
+  maxDiscountAmount: Joi.number().min(0).allow(null).optional(),
+  usageLimit: Joi.number().integer().min(1).allow(null).optional(),
+  isActive: Joi.boolean().optional(),
+  startsAt: Joi.date().iso().allow(null, "").optional(),
+  endsAt: Joi.date().iso().allow(null, "").optional(),
 });

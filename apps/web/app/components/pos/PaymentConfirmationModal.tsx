@@ -69,9 +69,12 @@ export default function PaymentConfirmationModal({
   const [appliedVoucher, setAppliedVoucher] = useState<ValidatedVoucher | null>(
     null,
   );
-  const [payments, setPayments] = useState<PaymentLine[]>(() => [
-    createDefaultPaymentLine(subtotal),
-  ]);
+  const [payments, setPayments] = useState<PaymentLine[]>(() => {
+    const initialTax = taxes[0]
+      ? Math.round((subtotal * taxes[0].rate) / 100)
+      : 0;
+    return [createDefaultPaymentLine(subtotal + initialTax)];
+  });
 
   const validateVoucherMutation = useValidateVoucher();
 

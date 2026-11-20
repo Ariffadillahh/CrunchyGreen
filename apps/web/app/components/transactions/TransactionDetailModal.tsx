@@ -124,9 +124,14 @@ export default function TransactionDetailModal({
     setShowVoidForm(false);
   };
 
+  const refundExceeded =
+    Boolean(refundAmount) && Number(refundAmount) > maxRefundable;
+
   const handleCreateRefund = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tx || !refundAmount) return;
+    if (!tx || !refundAmount || refundExceeded || Number(refundAmount) <= 0) {
+      return;
+    }
     await createRefundMutation.mutateAsync({
       transactionId: tx.id,
       payload: {
@@ -454,6 +459,21 @@ export default function TransactionDetailModal({
                           (r.status === "PENDING" ||
                             r.status === "APPROVED") && (
                             <div className="flex items-center gap-1">
+                              {r.status === "PENDING" && (
+                                <button
+                                  type="button"
+                                  disabled={updateRefundMutation.isPending}
+                                  onClick={() =>
+                                    updateRefundMutation.mutate({
+                                      refundId: r.id,
+                                      payload: { status: "APPROVED" },
+                                    })
+                                  }
+                                  className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold hover:bg-blue-100 cursor-pointer"
+                                >
+                                  Setujui
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 disabled={updateRefundMutation.isPending}
@@ -538,6 +558,11 @@ export default function TransactionDetailModal({
                       <span>Langsung selesaikan refund</span>
                     </label>
                   )}
+                  {refundExceeded && (
+                    <p className="text-[11px] text-rose-600 font-medium">
+                      Nominal melebihi batas maksimal refund.
+                    </p>
+                  )}
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
@@ -548,8 +573,12 @@ export default function TransactionDetailModal({
                     </button>
                     <button
                       type="submit"
-                      disabled={createRefundMutation.isPending}
-                      className="px-3 py-1.5 rounded-lg bg-[#222222] text-white font-semibold cursor-pointer inline-flex items-center gap-1"
+                      disabled={
+                        createRefundMutation.isPending ||
+                        refundExceeded ||
+                        Number(refundAmount) <= 0
+                      }
+                      className="px-3 py-1.5 rounded-lg bg-[#222222] text-white font-semibold cursor-pointer inline-flex items-center gap-1 disabled:opacity-40"
                     >
                       {createRefundMutation.isPending && (
                         <Loader2 className="w-3 h-3 animate-spin" />
