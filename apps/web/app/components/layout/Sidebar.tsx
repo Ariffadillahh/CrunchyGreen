@@ -3,45 +3,39 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { X, LogOut, Leaf } from "lucide-react";
+import { X, LogOut, Leaf, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLogout } from "@/hooks/useAuth";
+import { useTransactions } from "@/hooks/useTransactions";
 import { SIDEBAR_MENU } from "@/lib/sidebarMenu";
 import { NotificationItem, UserState } from "@/types/navigationTypes";
+import {
+  TRANSACTION_STATUS_META,
+  formatDateTime,
+  formatRupiah,
+} from "@/types/transactionTypes";
 import Header from "./Header";
 import SearchModal from "./SearchModal";
 import NotificationDrawer from "./NotificationDrawer";
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "1",
-    title: "Stok Bahan Menipis",
-    description: "Stok kemasan cup ukuran L tersisa 15 pcs di cabang utama.",
-    time: "5 menit lalu",
-    isUnread: true,
-  },
-  {
-    id: "2",
-    title: "Transaksi Baru #TRX-1042",
-    description: "Pembayaran QRIS sebesar Rp 85.000 berhasil dikonfirmasi.",
-    time: "24 menit lalu",
-    isUnread: true,
-  },
-  {
-    id: "3",
-    title: "Laporan Harian Siap",
-    description: "Rekap penjualan shift pagi telah tersedia untuk ditinjau.",
-    time: "2 jam lalu",
-    isUnread: false,
-  },
-];
+const SIDEBAR_STORAGE_KEY = "sidebar:collapsed";
+const READ_NOTIF_STORAGE_KEY = "notifications:readIds";
+
+function getStoredReadIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(READ_NOTIF_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
 
   try {
     const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (!raw) return null;
-    return JSON.parse(raw) as UserState;
+    return raw ? (JSON.parse(raw) as UserState) : null;
   } catch {
     return null;
   }
@@ -60,19 +54,39 @@ export default function Sidebar() {
   );
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(isPosRoute);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS,
-  );
+  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
 
   const [user, setUser] = useState<UserState | null>(null);
   const [isReady, setIsReady] = useState(false);
 
+  const { data: recentTransactionsData } = useTransactions(
+    { page: 1, limit: 8 },
+    isReady && Boolean(user),
+  );
+
   useEffect(() => {
-    setIsCollapsed(isPosRoute);
+    setReadNotifIds(getStoredReadIds());
+  }, []);
+
+  useEffect(() => {
+    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+    if (saved !== null) {
+      setIsCollapsed(saved === "true");
+    } else {
+      setIsCollapsed(isPosRoute);
+    }
   }, [isPosRoute]);
+
+  const handleToggleCollapse = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      return next;
+    });
+  };
 
   useEffect(() => {
     const sync = () => {
@@ -128,48 +142,66 @@ export default function Sidebar() {
     return current?.title || "Dashboard";
   }, [filteredMenu, pathname]);
 
+  const notifications = useMemo<NotificationItem[]>(() => {
+    const txs = recentTransactionsData?.data ?? [];
+    return txs.map((tx) => {
+      const statusLabel = TRANSACTION_STATUS_META[tx.status]?.label ?? tx.status;
+      return {
+        id: tx.id,
+        title: `Transaksi ${tx.transactionNumber} • ${statusLabel}`,
+        description: `${tx.branch.name} • Total ${formatRupiah(tx.totalAmount)} oleh ${tx.createdBy.name}`,
+        time: formatDateTime(tx.createdAt),
+        isUnread: !readNotifIds.includes(tx.id),
+      };
+    });
+  }, [recentTransactionsData, readNotifIds]);
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.isUnread).length,
     [notifications],
   );
 
   const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
+    const allIds = Array.from(
+      new Set([...readNotifIds, ...notifications.map((n) => n.id)]),
+    );
+    setReadNotifIds(allIds);
+    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(allIds));
   };
 
   const markSingleAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isUnread: false } : n)),
-    );
+    if (readNotifIds.includes(id)) return;
+    const next = [...readNotifIds, id];
+    setReadNotifIds(next);
+    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(next));
   };
 
   const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-200/70 select-none">
-      {/* Brand Logo */}
       <div
-        className={`flex items-center h-20 shrink-0 ${
-          collapsed ? "justify-center px-3" : "justify-between px-6"
+        className={`flex items-center h-16 shrink-0 border-b border-slate-100 ${
+          collapsed ? "justify-center px-3" : "justify-between px-5"
         }`}
       >
         <Link
           href="/"
-          className="flex items-center gap-3 group min-w-0"
+          className="flex items-center gap-2.5 group min-w-0"
           onClick={() => setIsMobileOpen(false)}
           title="Crunchy Green"
         >
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-[#222222] text-white shadow-xs shrink-0 transition-transform duration-150 group-hover:scale-105">
-            <Leaf className="w-5 h-5 stroke-[2.2]" />
+          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-[#222222] text-white shadow-xs shrink-0 transition-transform duration-150 group-hover:scale-105">
+            <Leaf className="w-4 h-4 stroke-[2.2]" />
           </div>
 
           {!collapsed && (
-            <span className="font-bold text-neutral-900 text-lg tracking-tight truncate">
+            <span className="font-bold text-neutral-900 text-base tracking-tight truncate">
               Crunchy Green
             </span>
           )}
         </Link>
 
-        {/* Tombol Tutup di Mobile */}
         <button
+          type="button"
           onClick={() => setIsMobileOpen(false)}
           className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-neutral-900 md:hidden"
           aria-label="Tutup Sidebar"
@@ -178,16 +210,15 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {/* Navigation List */}
       <nav
-        className={`flex-1 py-2 space-y-1.5 overflow-y-auto custom-scrollbar ${
-          collapsed ? "px-3" : "px-4"
+        className={`flex-1 py-3 space-y-1 overflow-y-auto custom-scrollbar ${
+          collapsed ? "px-2.5" : "px-3.5"
         }`}
       >
         {!isReady ? (
-          <div className="space-y-2.5 animate-pulse px-1">
+          <div className="space-y-2 animate-pulse px-1">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="h-11 rounded-xl bg-slate-100" />
+              <div key={i} className="h-10 rounded-xl bg-slate-100" />
             ))}
           </div>
         ) : filteredMenu.length === 0 ? (
@@ -208,10 +239,10 @@ export default function Sidebar() {
                 href={menu.href}
                 onClick={() => setIsMobileOpen(false)}
                 title={collapsed ? menu.title : undefined}
-                className={`relative group flex items-center rounded-xl text-sm transition-all duration-150 ${
+                className={`relative group flex items-center rounded-xl text-[13px] transition-all duration-150 ${
                   collapsed
-                    ? "justify-center w-12 h-11 mx-auto px-0"
-                    : "gap-3.5 px-4 py-3"
+                    ? "justify-center w-11 h-10 mx-auto px-0"
+                    : "gap-3 px-3.5 py-2.5"
                 } ${
                   isActive
                     ? "bg-neutral-100 text-neutral-900 font-semibold"
@@ -219,11 +250,11 @@ export default function Sidebar() {
                 }`}
               >
                 {isActive && (
-                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-[#222222] rounded-r-full" />
+                  <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-[#222222] rounded-r-full" />
                 )}
 
                 <Icon
-                  className={`w-[18px] h-[18px] shrink-0 transition-colors duration-150 ${
+                  className={`w-[17px] h-[17px] shrink-0 transition-colors duration-150 ${
                     isActive
                       ? "text-neutral-900"
                       : "text-slate-400 group-hover:text-neutral-900"
@@ -239,23 +270,24 @@ export default function Sidebar() {
 
       <div
         className={`mt-auto shrink-0 border-t border-slate-100 ${
-          collapsed ? "p-3" : "p-4"
+          collapsed ? "p-2.5" : "p-3.5"
         }`}
       >
         <button
+          type="button"
           onClick={() => {
             setIsMobileOpen(false);
             logoutMutation.mutate();
           }}
           disabled={logoutMutation.isPending}
           title={collapsed ? "Log out" : undefined}
-          className={`flex items-center rounded-xl text-sm font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50 cursor-pointer ${
+          className={`flex items-center rounded-xl text-[13px] font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50 cursor-pointer ${
             collapsed
-              ? "justify-center w-12 h-11 mx-auto px-0"
-              : "gap-3.5 w-full px-4 py-3"
+              ? "justify-center w-11 h-10 mx-auto px-0"
+              : "gap-3 w-full px-3.5 py-2.5"
           }`}
         >
-          <LogOut className="w-[18px] h-[18px] shrink-0" />
+          <LogOut className="w-[17px] h-[17px] shrink-0" />
           {!collapsed && (
             <span>{logoutMutation.isPending ? "Keluar..." : "Log out"}</span>
           )}
@@ -267,11 +299,25 @@ export default function Sidebar() {
   return (
     <>
       <aside
-        className={`hidden md:flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
-          isCollapsed ? "w-20" : "w-64"
+        className={`relative hidden md:flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
+          isCollapsed ? "w-20" : "w-60"
         }`}
       >
         {renderSidebarContent(isCollapsed)}
+
+        <button
+          type="button"
+          onClick={handleToggleCollapse}
+          title={isCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"}
+          aria-label={isCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"}
+          className="hidden md:flex items-center justify-center absolute -right-3 top-[52px] z-40 w-6 h-6 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-neutral-900 hover:border-slate-300 shadow-xs transition-colors cursor-pointer"
+        >
+          {isCollapsed ? (
+            <ChevronRight className="w-3.5 h-3.5" />
+          ) : (
+            <ChevronLeft className="w-3.5 h-3.5" />
+          )}
+        </button>
       </aside>
 
       <div
@@ -282,7 +328,7 @@ export default function Sidebar() {
       />
 
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 transform md:hidden transition-transform duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 transform md:hidden transition-transform duration-300 ${
           isMobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -295,7 +341,6 @@ export default function Sidebar() {
         displayRole={displayRole}
         unreadCount={unreadCount}
         isSidebarCollapsed={isCollapsed}
-        onToggleSidebarCollapse={() => setIsCollapsed((prev) => !prev)}
         onOpenMobileSidebar={() => setIsMobileOpen(true)}
         onOpenSearch={() => setIsSearchModalOpen(true)}
         onOpenNotif={() => setIsNotifOpen(true)}

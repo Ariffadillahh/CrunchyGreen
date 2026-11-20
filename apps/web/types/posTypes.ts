@@ -1,38 +1,30 @@
-export type PosCategory =
-  | "All"
-  | "Beverages"
-  | "Main Course"
-  | "Dessert"
-  | "Appetizer";
+import { PaymentMethod, formatRupiah } from "./transactionTypes";
 
 export interface PosProduct {
   id: string;
   name: string;
-  category: Exclude<PosCategory, "All">;
+  sku: string;
+  barcode: string | null;
+  categoryId: string | null;
+  categoryName: string;
   price: number;
+  stock: number;
   isAvailable: boolean;
-  image: string;
+  image: string | null;
 }
 
 export interface CartItem {
   product: PosProduct;
   quantity: number;
-  notes: string;
-  size: "Small" | "Medium" | "Large";
 }
 
 export interface BranchOption {
   id: string;
   name: string;
+  code?: string;
 }
 
 export type OrderType = "Dine-in" | "Take Away";
-export type PaymentMethod = "QRIS" | "CASH" | "DEBIT_TRANSFER";
 
-export function formatRupiah(amount: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
-}
+export type { PaymentMethod };
+export { formatRupiah };
