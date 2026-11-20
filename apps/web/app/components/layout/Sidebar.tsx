@@ -5,37 +5,30 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, LogOut, Leaf, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLogout } from "@/hooks/useAuth";
+import { useTransactions } from "@/hooks/useTransactions";
 import { SIDEBAR_MENU } from "@/lib/sidebarMenu";
 import { NotificationItem, UserState } from "@/types/navigationTypes";
+import {
+  TRANSACTION_STATUS_META,
+  formatDateTime,
+  formatRupiah,
+} from "@/types/transactionTypes";
 import Header from "./Header";
 import SearchModal from "./SearchModal";
 import NotificationDrawer from "./NotificationDrawer";
 
 const SIDEBAR_STORAGE_KEY = "sidebar:collapsed";
+const READ_NOTIF_STORAGE_KEY = "notifications:readIds";
 
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: "1",
-    title: "Stok Bahan Menipis",
-    description: "Stok kemasan cup ukuran L tersisa 15 pcs di cabang utama.",
-    time: "5 menit lalu",
-    isUnread: true,
-  },
-  {
-    id: "2",
-    title: "Transaksi Baru #TRX-1042",
-    description: "Pembayaran QRIS sebesar Rp 85.000 berhasil dikonfirmasi.",
-    time: "24 menit lalu",
-    isUnread: true,
-  },
-  {
-    id: "3",
-    title: "Laporan Harian Siap",
-    description: "Rekap penjualan shift pagi telah tersedia untuk ditinjau.",
-    time: "2 jam lalu",
-    isUnread: false,
-  },
-];
+function getStoredReadIds(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(READ_NOTIF_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
@@ -64,12 +57,19 @@ export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(
-    INITIAL_NOTIFICATIONS,
-  );
+  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
 
   const [user, setUser] = useState<UserState | null>(null);
   const [isReady, setIsReady] = useState(false);
+
+  const { data: recentTransactionsData } = useTransactions(
+    { page: 1, limit: 8 },
+    isReady && Boolean(user),
+  );
+
+  useEffect(() => {
+    setReadNotifIds(getStoredReadIds());
+  }, []);
 
   useEffect(() => {
     const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
@@ -142,19 +142,38 @@ export default function Sidebar() {
     return current?.title || "Dashboard";
   }, [filteredMenu, pathname]);
 
+  const notifications = useMemo<NotificationItem[]>(() => {
+    const txs = recentTransactionsData?.data ?? [];
+    return txs.map((tx) => {
+      const statusLabel = TRANSACTION_STATUS_META[tx.status]?.label ?? tx.status;
+      return {
+        id: tx.id,
+        title: `Transaksi ${tx.transactionNumber} • ${statusLabel}`,
+        description: `${tx.branch.name} • Total ${formatRupiah(tx.totalAmount)} oleh ${tx.createdBy.name}`,
+        time: formatDateTime(tx.createdAt),
+        isUnread: !readNotifIds.includes(tx.id),
+      };
+    });
+  }, [recentTransactionsData, readNotifIds]);
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => n.isUnread).length,
     [notifications],
   );
 
   const markAllAsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, isUnread: false })));
+    const allIds = Array.from(
+      new Set([...readNotifIds, ...notifications.map((n) => n.id)]),
+    );
+    setReadNotifIds(allIds);
+    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(allIds));
   };
 
   const markSingleAsRead = (id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isUnread: false } : n)),
-    );
+    if (readNotifIds.includes(id)) return;
+    const next = [...readNotifIds, id];
+    setReadNotifIds(next);
+    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(next));
   };
 
   const renderSidebarContent = (collapsed: boolean) => (

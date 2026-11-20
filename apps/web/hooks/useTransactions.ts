@@ -43,10 +43,14 @@ export const useCreateTransaction = () => {
   });
 };
 
-export const useTransactions = (params: GetTransactionsParams) => {
+export const useTransactions = (
+  params: GetTransactionsParams,
+  enabled = true,
+) => {
   return useQuery({
     queryKey: ["transactions", "list", params],
     queryFn: () => transactionService.getTransactions(params),
+    enabled,
   });
 };
 
