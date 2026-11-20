@@ -18,6 +18,16 @@ export interface TransactionUserContext {
   branchRole?: BranchRole | string;
 }
 
+export interface ResolvedUserAccess {
+  userId: string;
+  organizationId: string;
+  organizationRole?: OrganizationRole | string;
+  branchId?: string;
+  branchRole?: BranchRole | string;
+  isOrgAdminOrOwner: boolean;
+  isManagerOrHigher: boolean;
+}
+
 export const roundMoney = (value: number): number =>
   Math.round(value * 100) / 100;
 
@@ -28,48 +38,68 @@ export const toNumber = (
   return Number(value);
 };
 
-export const isOrgAdminOrOwner = (user?: TransactionUserContext): boolean => {
-  return (
-    user?.organizationRole === OrganizationRole.OWNER ||
-    user?.organizationRole === OrganizationRole.ADMIN
-  );
-};
-
-export const isManagerOrHigher = (user?: TransactionUserContext): boolean => {
-  return (
-    isOrgAdminOrOwner(user) || user?.branchRole === BranchRole.BRANCH_MANAGER
-  );
-};
-
-export const resolveOrganizationId = async (
+export const resolveUserAccess = async (
   user?: TransactionUserContext,
-): Promise<string> => {
-  if (user?.activeOrganizationId) return user.activeOrganizationId;
-
-  if (user?.activeBranchId) {
-    const orgId = await transactionRepo.findOrganizationIdByBranchId(
-      user.activeBranchId,
-    );
-    if (orgId) return orgId;
+): Promise<ResolvedUserAccess> => {
+  if (!user?.id) {
+    throw new AppError("Pengguna tidak terautentikasi", 401);
   }
 
-  if (user?.id) {
-    const orgId = await transactionRepo.findOrganizationIdByUserId(user.id);
-    if (orgId) return orgId;
+  let organizationId = user.activeOrganizationId;
+  let organizationRole = user.organizationRole;
+  let branchId = user.activeBranchId;
+  let branchRole = user.branchRole;
+
+  if (!organizationId || (!organizationRole && !branchRole)) {
+    const dbUser = await transactionRepo.findUserAccessContext(user.id);
+    const orgMembership = dbUser?.organizationMemberships[0];
+    const branchMembership = dbUser?.branchMemberships[0];
+
+    organizationId =
+      organizationId ||
+      orgMembership?.organizationId ||
+      branchMembership?.branch.organizationId;
+    organizationRole = organizationRole || orgMembership?.role;
+    branchId = branchId || branchMembership?.branchId;
+    branchRole = branchRole || branchMembership?.role;
   }
 
-  throw new AppError("Organization ID tidak ditemukan pada sesi pengguna", 401);
+  if (!organizationId && branchId) {
+    organizationId =
+      (await transactionRepo.findOrganizationIdByBranchId(branchId)) ||
+      undefined;
+  }
+
+  if (!organizationId) {
+    throw new AppError("Organization ID tidak ditemukan pada sesi pengguna", 401);
+  }
+
+  const orgAdminOrOwner =
+    organizationRole === OrganizationRole.OWNER ||
+    organizationRole === OrganizationRole.ADMIN;
+
+  const managerOrHigher =
+    orgAdminOrOwner || branchRole === BranchRole.BRANCH_MANAGER;
+
+  return {
+    userId: user.id,
+    organizationId,
+    organizationRole,
+    branchId,
+    branchRole,
+    isOrgAdminOrOwner: orgAdminOrOwner,
+    isManagerOrHigher: managerOrHigher,
+  };
 };
 
 export const resolveBranchId = async (
-  user: TransactionUserContext | undefined,
-  organizationId: string,
+  access: ResolvedUserAccess,
   requestedBranchId?: string,
 ): Promise<string> => {
-  if (isOrgAdminOrOwner(user)) {
+  if (access.isOrgAdminOrOwner) {
     if (requestedBranchId) {
       const branch = await transactionRepo.findBranchById(
-        organizationId,
+        access.organizationId,
         requestedBranchId,
       );
       if (!branch) {
@@ -78,16 +108,17 @@ export const resolveBranchId = async (
       return branch.id;
     }
 
-    if (user?.activeBranchId) {
+    if (access.branchId) {
       const branch = await transactionRepo.findBranchById(
-        organizationId,
-        user.activeBranchId,
+        access.organizationId,
+        access.branchId,
       );
       if (branch) return branch.id;
     }
 
-    const branches =
-      await transactionRepo.findActiveBranchesByOrganization(organizationId);
+    const branches = await transactionRepo.findActiveBranchesByOrganization(
+      access.organizationId,
+    );
     if (branches.length > 0) {
       return branches[0].id;
     }
@@ -95,22 +126,18 @@ export const resolveBranchId = async (
     throw new AppError("Tidak ada cabang aktif yang tersedia", 400);
   }
 
-  const userBranchId =
-    user?.activeBranchId ||
-    (user?.id ? await transactionRepo.findBranchIdByUserId(user.id) : null);
-
-  if (!userBranchId) {
+  if (!access.branchId) {
     throw new AppError("Cabang aktif tidak ditemukan pada sesi pengguna", 400);
   }
 
-  if (requestedBranchId && requestedBranchId !== userBranchId) {
+  if (requestedBranchId && requestedBranchId !== access.branchId) {
     throw new AppError(
       "Anda tidak memiliki izin mengakses transaksi cabang lain",
       403,
     );
   }
 
-  return userBranchId;
+  return access.branchId;
 };
 
 const formatDateCode = (date: Date): string => {

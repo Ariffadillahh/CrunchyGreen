@@ -10,9 +10,8 @@ import { GetSalesReportQueryDTO } from "../../schema/transaction.schema.js";
 import {
   TransactionUserContext,
   buildDateRangeFilter,
-  isOrgAdminOrOwner,
   resolveBranchId,
-  resolveOrganizationId,
+  resolveUserAccess,
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
@@ -21,15 +20,17 @@ export const getSalesReport = async (
   user: TransactionUserContext | undefined,
   query: GetSalesReportQueryDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
-  const where: Prisma.TransactionWhereInput = { organizationId };
+  const access = await resolveUserAccess(user);
+  const where: Prisma.TransactionWhereInput = {
+    organizationId: access.organizationId,
+  };
 
-  if (isOrgAdminOrOwner(user)) {
+  if (access.isOrgAdminOrOwner) {
     if (query.branchId) {
       where.branchId = query.branchId;
     }
   } else {
-    where.branchId = await resolveBranchId(user, organizationId, query.branchId);
+    where.branchId = await resolveBranchId(access, query.branchId);
   }
 
   const dateFilter = buildDateRangeFilter(query.startDate, query.endDate);

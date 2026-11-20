@@ -11,6 +11,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { BaseModal } from "@/app/components/ui/BaseModal";
+import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import {
   useAddPayment,
   useCancelTransaction,
@@ -363,14 +364,12 @@ export default function TransactionDetailModal({
                     <option value="QRIS">QRIS</option>
                     <option value="TRANSFER">Transfer</option>
                   </select>
-                  <input
-                    type="number"
-                    min={1}
+                  <CurrencyInput
+                    size="sm"
                     required
                     value={payAmount}
-                    onChange={(e) => setPayAmount(e.target.value)}
-                    placeholder="Nominal..."
-                    className="px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
+                    onChange={setPayAmount}
+                    placeholder="0"
                   />
                 </div>
                 {payMethod !== "CASH" && (
@@ -501,15 +500,12 @@ export default function TransactionDetailModal({
                     </span>
                   </p>
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      min={1}
-                      max={maxRefundable}
+                    <CurrencyInput
+                      size="sm"
                       required
                       value={refundAmount}
-                      onChange={(e) => setRefundAmount(e.target.value)}
-                      placeholder="Nominal refund..."
-                      className="px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
+                      onChange={setRefundAmount}
+                      placeholder="0"
                     />
                     <select
                       value={refundMethod}

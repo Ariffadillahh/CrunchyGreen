@@ -13,7 +13,7 @@ import {
 import {
   TransactionUserContext,
   resolveBranchId,
-  resolveOrganizationId,
+  resolveUserAccess,
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
@@ -23,9 +23,9 @@ export const addPayment = async (
   transactionId: string,
   dto: AddPaymentDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const existing = await transactionRepo.findTransactionById(
-    organizationId,
+    access.organizationId,
     transactionId,
   );
 
@@ -33,7 +33,7 @@ export const addPayment = async (
     throw new AppError("Transaksi tidak ditemukan", 404);
   }
 
-  await resolveBranchId(user, organizationId, existing.branchId);
+  await resolveBranchId(access, existing.branchId);
 
   if (existing.status !== TransactionStatus.PENDING) {
     throw new AppError(
@@ -102,9 +102,9 @@ export const updatePaymentStatus = async (
   paymentId: string,
   dto: UpdatePaymentStatusDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const existing = await transactionRepo.findTransactionById(
-    organizationId,
+    access.organizationId,
     transactionId,
   );
 
@@ -112,7 +112,7 @@ export const updatePaymentStatus = async (
     throw new AppError("Transaksi tidak ditemukan", 404);
   }
 
-  await resolveBranchId(user, organizationId, existing.branchId);
+  await resolveBranchId(access, existing.branchId);
 
   if (existing.status === TransactionStatus.CANCELLED) {
     throw new AppError(

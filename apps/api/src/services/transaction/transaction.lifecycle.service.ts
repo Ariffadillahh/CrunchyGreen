@@ -16,9 +16,8 @@ import {
   TransactionUserContext,
   generateRefundNumber,
   invalidateProductCache,
-  isManagerOrHigher,
   resolveBranchId,
-  resolveOrganizationId,
+  resolveUserAccess,
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
@@ -28,14 +27,15 @@ export const cancelTransaction = async (
   id: string,
   dto: CancelTransactionDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
+  const organizationId = access.organizationId;
   const existing = await transactionRepo.findTransactionById(organizationId, id);
 
   if (!existing) {
     throw new AppError("Transaksi tidak ditemukan", 404);
   }
 
-  await resolveBranchId(user, organizationId, existing.branchId);
+  await resolveBranchId(access, existing.branchId);
 
   if (existing.status === TransactionStatus.CANCELLED) {
     throw new AppError("Transaksi sudah dibatalkan sebelumnya", 400);
@@ -176,9 +176,9 @@ export const createRefund = async (
   transactionId: string,
   dto: CreateRefundDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const existing = await transactionRepo.findTransactionById(
-    organizationId,
+    access.organizationId,
     transactionId,
   );
 
@@ -186,7 +186,7 @@ export const createRefund = async (
     throw new AppError("Transaksi tidak ditemukan", 404);
   }
 
-  await resolveBranchId(user, organizationId, existing.branchId);
+  await resolveBranchId(access, existing.branchId);
 
   if (
     existing.status !== TransactionStatus.COMPLETED &&
@@ -215,7 +215,7 @@ export const createRefund = async (
     );
   }
 
-  const canAutoComplete = Boolean(dto.autoComplete) && isManagerOrHigher(user);
+  const canAutoComplete = Boolean(dto.autoComplete) && access.isManagerOrHigher;
   const now = new Date();
 
   return prisma.$transaction(async (tx) => {
@@ -254,16 +254,16 @@ export const updateRefundStatus = async (
   refundId: string,
   dto: UpdateRefundStatusDTO,
 ) => {
-  if (!isManagerOrHigher(user)) {
+  const access = await resolveUserAccess(user);
+  if (!access.isManagerOrHigher) {
     throw new AppError(
       "Hanya Owner, Admin, atau Branch Manager yang dapat memproses status refund",
       403,
     );
   }
 
-  const organizationId = await resolveOrganizationId(user);
   const existingRefund = await transactionRepo.findRefundById(
-    organizationId,
+    access.organizationId,
     refundId,
   );
 
@@ -271,11 +271,7 @@ export const updateRefundStatus = async (
     throw new AppError("Data refund tidak ditemukan", 404);
   }
 
-  await resolveBranchId(
-    user,
-    organizationId,
-    existingRefund.transaction.branchId,
-  );
+  await resolveBranchId(access, existingRefund.transaction.branchId);
 
   if (
     existingRefund.status === RefundStatus.COMPLETED ||

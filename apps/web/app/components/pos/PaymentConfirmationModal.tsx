@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { BaseModal } from "@/app/components/ui/BaseModal";
+import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import { useValidateVoucher } from "@/hooks/useTransactions";
 import { OrderType, PaymentMethod, formatRupiah } from "@/types/posTypes";
 import {
@@ -422,16 +423,14 @@ export default function PaymentConfirmationModal({
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <input
-                    type="number"
-                    min={1}
+                  <CurrencyInput
+                    size="sm"
                     required
                     value={line.amount}
-                    onChange={(e) =>
-                      handleUpdateLine(line.id, { amount: e.target.value })
+                    onChange={(rawDigits) =>
+                      handleUpdateLine(line.id, { amount: rawDigits })
                     }
-                    placeholder="Nominal..."
-                    className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
+                    placeholder="0"
                   />
 
                   <select

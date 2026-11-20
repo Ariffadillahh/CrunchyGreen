@@ -5,9 +5,8 @@ import { GetTransactionsQueryDTO } from "../../schema/transaction.schema.js";
 import {
   TransactionUserContext,
   buildDateRangeFilter,
-  isOrgAdminOrOwner,
   resolveBranchId,
-  resolveOrganizationId,
+  resolveUserAccess,
   toNumber,
 } from "./transaction.helpers.js";
 
@@ -15,18 +14,20 @@ export const getTransactions = async (
   user: TransactionUserContext | undefined,
   query: GetTransactionsQueryDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
 
-  const where: Prisma.TransactionWhereInput = { organizationId };
+  const where: Prisma.TransactionWhereInput = {
+    organizationId: access.organizationId,
+  };
 
-  if (isOrgAdminOrOwner(user)) {
+  if (access.isOrgAdminOrOwner) {
     if (query.branchId) {
       where.branchId = query.branchId;
     }
   } else {
-    where.branchId = await resolveBranchId(user, organizationId, query.branchId);
+    where.branchId = await resolveBranchId(access, query.branchId);
   }
 
   if (query.status) {
@@ -87,9 +88,9 @@ export const getTransactionDetail = async (
   user: TransactionUserContext | undefined,
   id: string,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const transaction = await transactionRepo.findTransactionById(
-    organizationId,
+    access.organizationId,
     id,
   );
 
@@ -97,7 +98,7 @@ export const getTransactionDetail = async (
     throw new AppError("Transaksi tidak ditemukan", 404);
   }
 
-  await resolveBranchId(user, organizationId, transaction.branchId);
+  await resolveBranchId(access, transaction.branchId);
   return transaction;
 };
 

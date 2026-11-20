@@ -37,6 +37,27 @@ export const findOrganizationIdByUserId = async (
   );
 };
 
+export const findUserAccessContext = async (userId: string) => {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      organizationMemberships: {
+        select: { organizationId: true, role: true },
+        take: 1,
+      },
+      branchMemberships: {
+        select: {
+          branchId: true,
+          role: true,
+          branch: { select: { organizationId: true } },
+        },
+        take: 1,
+      },
+    },
+  });
+};
+
 export const findBranchIdByUserId = async (
   userId: string,
 ): Promise<string | null> => {

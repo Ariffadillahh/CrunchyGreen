@@ -4,30 +4,25 @@ import { ValidateVoucherDTO } from "../../schema/transaction.schema.js";
 import {
   TransactionUserContext,
   calculateDiscountValue,
-  isOrgAdminOrOwner,
-  resolveOrganizationId,
+  resolveUserAccess,
   toNumber,
 } from "./transaction.helpers.js";
 
 export const getPosOptions = async (user?: TransactionUserContext) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const now = new Date();
 
   const [discounts, taxes, allBranches] = await Promise.all([
-    transactionRepo.findActiveDiscounts(organizationId, now),
-    transactionRepo.findActiveTaxes(organizationId),
-    transactionRepo.findActiveBranchesByOrganization(organizationId),
+    transactionRepo.findActiveDiscounts(access.organizationId, now),
+    transactionRepo.findActiveTaxes(access.organizationId),
+    transactionRepo.findActiveBranchesByOrganization(access.organizationId),
   ]);
 
-  let branches = allBranches;
-  if (!isOrgAdminOrOwner(user)) {
-    const userBranchId =
-      user?.activeBranchId ||
-      (user?.id ? await transactionRepo.findBranchIdByUserId(user.id) : null);
-    branches = userBranchId
-      ? allBranches.filter((b) => b.id === userBranchId)
+  const branches = access.isOrgAdminOrOwner
+    ? allBranches
+    : access.branchId
+      ? allBranches.filter((b) => b.id === access.branchId)
       : [];
-  }
 
   return {
     branches,
@@ -51,9 +46,9 @@ export const validateVoucher = async (
   user: TransactionUserContext | undefined,
   dto: ValidateVoucherDTO,
 ) => {
-  const organizationId = await resolveOrganizationId(user);
+  const access = await resolveUserAccess(user);
   const voucher = await transactionRepo.findVoucherByCode(
-    organizationId,
+    access.organizationId,
     dto.code.trim(),
   );
 

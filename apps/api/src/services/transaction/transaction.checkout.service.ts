@@ -14,7 +14,7 @@ import {
   generateTransactionNumber,
   invalidateProductCache,
   resolveBranchId,
-  resolveOrganizationId,
+  resolveUserAccess,
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
@@ -23,12 +23,9 @@ export const createTransaction = async (
   user: TransactionUserContext | undefined,
   dto: CreateTransactionDTO,
 ) => {
-  if (!user?.id) {
-    throw new AppError("Pengguna tidak terautentikasi", 401);
-  }
-
-  const organizationId = await resolveOrganizationId(user);
-  const branchId = await resolveBranchId(user, organizationId, dto.branchId);
+  const access = await resolveUserAccess(user);
+  const organizationId = access.organizationId;
+  const branchId = await resolveBranchId(access, dto.branchId);
 
   const mergedItemsMap = new Map<string, number>();
   for (const item of dto.items) {
@@ -295,7 +292,7 @@ export const createTransaction = async (
       data: {
         organizationId,
         branchId: branch.id,
-        createdById: user.id,
+        createdById: access.userId,
         transactionNumber,
         discountId,
         taxId,
