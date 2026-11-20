@@ -1,13 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  Search,
-  Bell,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { Search, Bell } from "lucide-react";
 import { UserState } from "@/types/navigationTypes";
 import { RiMenu2Line } from "react-icons/ri";
 
@@ -17,7 +11,6 @@ interface HeaderProps {
   displayRole: string;
   unreadCount: number;
   isSidebarCollapsed?: boolean;
-  onToggleSidebarCollapse?: () => void;
   onOpenMobileSidebar: () => void;
   onOpenSearch: () => void;
   onOpenNotif: () => void;
@@ -29,7 +22,6 @@ export default function Header({
   displayRole,
   unreadCount,
   isSidebarCollapsed = false,
-  onToggleSidebarCollapse,
   onOpenMobileSidebar,
   onOpenSearch,
   onOpenNotif,
@@ -47,8 +39,8 @@ export default function Header({
 
   return (
     <header
-      className={`fixed top-0 right-0 left-0 h-20 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 z-30 border-b border-slate-200/70 transition-all duration-300 ease-in-out ${
-        isSidebarCollapsed ? "md:left-20" : "md:left-64"
+      className={`fixed top-0 right-0 left-0 h-16 bg-white px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 z-30 border-b border-slate-200/70 transition-all duration-300 ease-in-out ${
+        isSidebarCollapsed ? "md:left-20" : "md:left-60"
       }`}
     >
       <div className="flex items-center gap-1 md:gap-3 min-w-0">
@@ -59,22 +51,6 @@ export default function Header({
           aria-label="Buka Menu Sidebar"
         >
           <RiMenu2Line className="w-5 h-5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSidebarCollapse}
-          className="hidden md:flex items-center justify-center w-10 h-10 text-slate-500 hover:text-neutral-900 shrink-0 transition-colors cursor-pointer"
-          title={isSidebarCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"}
-          aria-label={
-            isSidebarCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"
-          }
-        >
-          {isSidebarCollapsed ? (
-            <PanelLeftOpen className="w-5 h-5" />
-          ) : (
-            <PanelLeftClose className="w-5 h-5" />
-          )}
         </button>
 
         <h2 className="text-lg sm:text-xl lg:text-2xl font-light text-neutral-900 tracking-tight truncate">

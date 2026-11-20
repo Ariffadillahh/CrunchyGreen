@@ -97,8 +97,8 @@ export default function ProductCatalog({
             </span>
           </div>
 
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Mode: {roleLabel}
+          <span className="text-[11px] font-medium text-slate-400">
+            {products.length} produk ditampilkan
           </span>
         </div>
 
@@ -133,6 +133,17 @@ export default function ProductCatalog({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <div className="relative flex-1 sm:w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Cari nama, SKU, barcode..."
+                className="w-full pl-8.5 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900 transition-all"
+              />
+            </div>
+
             <button
               type="button"
               onClick={onRefresh}
@@ -143,17 +154,6 @@ export default function ProductCatalog({
               />
               <span className="hidden sm:inline">Refresh</span>
             </button>
-
-            <div className="relative flex-1 sm:w-52">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Cari nama, SKU, barcode..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900 transition-all"
-              />
-            </div>
           </div>
         </div>
       </div>
@@ -186,7 +186,7 @@ export default function ProductCatalog({
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-3.5 content-start">
             {products.map((product) => {
               const qtyInCart = getProductQtyInCart(product.id);
               const isOutOfStock = !product.isAvailable || product.stock <= 0;
@@ -303,17 +303,19 @@ export default function ProductCatalog({
                   </div>
 
                   <div className="pt-2.5 pb-2.5 px-1 space-y-1">
-                    <h4
-                      title={product.name}
-                      className="text-xs sm:text-sm font-bold text-neutral-900 line-clamp-2 leading-snug"
-                    >
-                      {product.name}
-                    </h4>
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-xs font-semibold text-slate-600">
+                    <div className="flex items-start justify-between gap-2">
+                      <h4
+                        title={product.name}
+                        className="text-xs sm:text-sm font-bold text-neutral-900 line-clamp-2 leading-snug"
+                      >
+                        {product.name}
+                      </h4>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-neutral-900">
                         {formatRupiah(product.price)}
                       </p>
-                      <span className="text-[10px] text-slate-400 truncate">
+                      <span className="text-[10px] font-medium text-slate-400 bg-slate-50 px-1.5 py-0.5 rounded-md truncate">
                         {product.sku}
                       </span>
                     </div>

@@ -294,7 +294,7 @@ export default function PosWorkspace() {
   };
 
   return (
-    <div className="flex flex-col md:flex-row gap-4 lg:gap-5 w-full h-[calc(100vh-7.5rem)] min-h-[540px]">
+    <div className="flex flex-col md:flex-row gap-4 lg:gap-5 w-full h-[calc(100vh-6.5rem)] min-h-[540px]">
       <ProductCatalog
         products={filteredProducts}
         isLoading={isLoadingProducts}

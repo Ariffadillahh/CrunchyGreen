@@ -12,6 +12,8 @@ import {
   ShoppingBag,
   X,
   Loader2,
+  StickyNote,
+  Split,
 } from "lucide-react";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
@@ -39,7 +41,9 @@ interface PaymentConfirmationModalProps {
   discounts: PosDiscountOption[];
   taxes: PosTaxOption[];
   isSubmitting: boolean;
-  onConfirm: (payload: Omit<CreateTransactionPayload, "branchId" | "items">) => void;
+  onConfirm: (
+    payload: Omit<CreateTransactionPayload, "branchId" | "items">,
+  ) => void;
 }
 
 const createDefaultPaymentLine = (amount: number): PaymentLine => ({
@@ -75,6 +79,12 @@ export default function PaymentConfirmationModal({
       : 0;
     return [createDefaultPaymentLine(subtotal + initialTax)];
   });
+
+  const [showOrderOptions, setShowOrderOptions] = useState(false);
+  const [showPromoOptions, setShowPromoOptions] = useState(
+    discounts.length > 0 || taxes.length > 0,
+  );
+  const [isSplitMode, setIsSplitMode] = useState(false);
 
   const validateVoucherMutation = useValidateVoucher();
 
@@ -174,7 +184,8 @@ export default function PaymentConfirmationModal({
     );
   };
 
-  const handleAddPaymentLine = () => {
+  const handleEnableSplit = () => {
+    setIsSplitMode(true);
     setPayments((prev) => [
       ...prev,
       createDefaultPaymentLine(paymentSummary.remaining),
@@ -182,7 +193,13 @@ export default function PaymentConfirmationModal({
   };
 
   const handleRemovePaymentLine = (id: string) => {
-    setPayments((prev) => prev.filter((line) => line.id !== id));
+    setPayments((prev) => {
+      const next = prev.filter((line) => line.id !== id);
+      if (next.length <= 1) {
+        setIsSplitMode(false);
+      }
+      return next;
+    });
   };
 
   const handleFillExact = (id: string) => {
@@ -191,6 +208,16 @@ export default function PaymentConfirmationModal({
       .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
     const exact = Math.max(0, totalPayment - othersTotal);
     handleUpdateLine(id, { amount: String(Math.round(exact)) });
+  };
+
+  const handleSelectSingleMethod = (method: PaymentMethod) => {
+    const first = payments[0];
+    if (!first) return;
+    const nextPatch: Partial<Omit<PaymentLine, "id">> = { method };
+    if (method !== "CASH") {
+      nextPatch.amount = String(Math.round(totalPayment));
+    }
+    handleUpdateLine(first.id, nextPatch);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -215,176 +242,283 @@ export default function PaymentConfirmationModal({
     });
   };
 
+  const primaryLine = payments[0];
+
   return (
-    <BaseModal
-      isOpen={isOpen}
-      onClose={onClose}
-      title="Checkout & Pembayaran"
-    >
+    <BaseModal isOpen={isOpen} onClose={onClose} title="Pembayaran">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block mb-1.5 text-xs font-semibold text-slate-700">
-            Tipe Pesanan &amp; Catatan
-          </label>
-          <div className="grid grid-cols-2 gap-2 mb-2">
-            {(
-              [
-                { label: "Dine-in", icon: Utensils },
-                { label: "Take Away", icon: ShoppingBag },
-              ] as const
-            ).map(({ label, icon: Icon }) => {
-              const active = orderType === label;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => setOrderType(label)}
-                  className={`flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
-                    active
-                      ? "bg-[#222222] text-white border-[#222222]"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <input
-            type="text"
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Catatan transaksi (misal: Meja A-12, tanpa sambal...)"
-            className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
-          />
-        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowOrderOptions((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              showOrderOptions || notes.trim()
+                ? "bg-neutral-900 text-white border-neutral-900"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            <StickyNote className="w-3.5 h-3.5" />
+            <span>{orderType}</span>
+          </button>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div>
-            <label className="block mb-1.5 text-xs font-semibold text-slate-700">
-              Diskon
-            </label>
-            <select
-              value={selectedDiscountId}
-              onChange={(e) => setSelectedDiscountId(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900"
+          <button
+            type="button"
+            onClick={() => setShowPromoOptions((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              showPromoOptions ||
+              selectedDiscountId ||
+              selectedTaxId ||
+              appliedVoucher
+                ? "bg-neutral-900 text-white border-neutral-900"
+                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            <TicketPercent className="w-3.5 h-3.5" />
+            <span>Promo &amp; Pajak</span>
+          </button>
+
+          {!isSplitMode && (
+            <button
+              type="button"
+              onClick={handleEnableSplit}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold border bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 transition-colors cursor-pointer"
             >
-              <option value="">Tanpa Diskon</option>
-              {discounts.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} (
-                  {d.type === "PERCENTAGE"
-                    ? `${d.value}%`
-                    : formatRupiah(d.value)}
-                  )
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block mb-1.5 text-xs font-semibold text-slate-700">
-              Pajak
-            </label>
-            <select
-              value={selectedTaxId}
-              onChange={(e) => setSelectedTaxId(e.target.value)}
-              className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900"
-            >
-              <option value="">Tanpa Pajak</option>
-              {taxes.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name} ({t.rate}%)
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div>
-          <label className="block mb-1.5 text-xs font-semibold text-slate-700">
-            Kode Voucher
-          </label>
-          {appliedVoucher ? (
-            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <TicketPercent className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-bold text-emerald-800 truncate">
-                  {appliedVoucher.code}
-                </span>
-                <span className="text-emerald-700 shrink-0">
-                  (-{formatRupiah(voucherDiscountAmount)})
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setAppliedVoucher(null);
-                  setVoucherInput("");
-                }}
-                className="p-1 text-emerald-700 hover:text-rose-600 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={voucherInput}
-                onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
-                placeholder="Masukkan kode voucher..."
-                className="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
-              />
-              <button
-                type="button"
-                disabled={
-                  !voucherInput.trim() || validateVoucherMutation.isPending
-                }
-                onClick={handleApplyVoucher}
-                className="px-3.5 py-2 text-xs font-semibold text-white bg-[#222222] hover:bg-black rounded-xl disabled:opacity-40 cursor-pointer"
-              >
-                {validateVoucherMutation.isPending ? "..." : "Terapkan"}
-              </button>
-            </div>
+              <Split className="w-3.5 h-3.5" />
+              <span>Split / Pending</span>
+            </button>
           )}
         </div>
 
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-semibold text-slate-700">
-              Pembayaran ({payments.length} metode)
-            </label>
-            <button
-              type="button"
-              onClick={handleAddPaymentLine}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-900 hover:underline cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Split Payment</span>
-            </button>
+        {showOrderOptions && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { label: "Dine-in", icon: Utensils },
+                  { label: "Take Away", icon: ShoppingBag },
+                ] as const
+              ).map(({ label, icon: Icon }) => {
+                const active = orderType === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setOrderType(label)}
+                    className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#222222] text-white border-[#222222]"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Catatan (misal: Meja A-12, tanpa sambal...)"
+              className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400 focus:outline-none focus:border-neutral-900"
+            />
           </div>
+        )}
 
-          <div className="space-y-2.5 max-h-56 overflow-y-auto pr-0.5 custom-scrollbar">
-            {payments.map((line, index) => (
-              <div
-                key={line.id}
-                className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-bold text-slate-600">
-                    Pembayaran #{index + 1}
+        {showPromoOptions && (
+          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+            {(discounts.length > 0 || taxes.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {discounts.length > 0 && (
+                  <select
+                    value={selectedDiscountId}
+                    onChange={(e) => setSelectedDiscountId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
+                  >
+                    <option value="">Tanpa Diskon</option>
+                    {discounts.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} (
+                        {d.type === "PERCENTAGE"
+                          ? `${d.value}%`
+                          : formatRupiah(d.value)}
+                        )
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {taxes.length > 0 && (
+                  <select
+                    value={selectedTaxId}
+                    onChange={(e) => setSelectedTaxId(e.target.value)}
+                    className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
+                  >
+                    <option value="">Tanpa Pajak</option>
+                    {taxes.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name} ({t.rate}%)
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+
+            {appliedVoucher ? (
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <TicketPercent className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="font-bold text-emerald-800 truncate">
+                    {appliedVoucher.code}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleFillExact(line.id)}
-                      className="text-[11px] font-semibold text-neutral-800 underline cursor-pointer"
-                    >
-                      Nominal Pas
-                    </button>
-                    {payments.length > 1 && (
+                  <span className="text-emerald-700 shrink-0">
+                    (-{formatRupiah(voucherDiscountAmount)})
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedVoucher(null);
+                    setVoucherInput("");
+                  }}
+                  className="p-1 text-emerald-700 hover:text-rose-600 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={voucherInput}
+                  onChange={(e) =>
+                    setVoucherInput(e.target.value.toUpperCase())
+                  }
+                  placeholder="Kode voucher..."
+                  className="flex-1 px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400 focus:outline-none focus:border-neutral-900"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    !voucherInput.trim() || validateVoucherMutation.isPending
+                  }
+                  onClick={handleApplyVoucher}
+                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#222222] hover:bg-black rounded-lg disabled:opacity-40 cursor-pointer"
+                >
+                  {validateVoucherMutation.isPending ? "..." : "Pakai"}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {!isSplitMode && primaryLine ? (
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "CASH", label: "Tunai", icon: Banknote },
+                  { id: "QRIS", label: "QRIS", icon: QrCode },
+                  { id: "TRANSFER", label: "Transfer", icon: CreditCard },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => {
+                const active = primaryLine.method === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleSelectSingleMethod(id)}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                      active
+                        ? "bg-[#222222] text-white border-[#222222]"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {primaryLine.method === "CASH" ? (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700">
+                    Uang Diterima
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleFillExact(primaryLine.id)}
+                    className="text-[11px] font-semibold text-neutral-800 underline cursor-pointer"
+                  >
+                    Uang Pas
+                  </button>
+                </div>
+                <CurrencyInput
+                  required
+                  value={primaryLine.amount}
+                  onChange={(rawDigits) =>
+                    handleUpdateLine(primaryLine.id, { amount: rawDigits })
+                  }
+                  placeholder="0"
+                />
+              </div>
+            ) : (
+              <input
+                type="text"
+                value={primaryLine.reference}
+                onChange={(e) =>
+                  handleUpdateLine(primaryLine.id, {
+                    reference: e.target.value,
+                  })
+                }
+                placeholder="No. Referensi QRIS / Transfer (opsional)"
+                className="w-full px-3.5 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
+              />
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-700">
+                Pembayaran ({payments.length} metode)
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setPayments((prev) => [
+                    ...prev,
+                    createDefaultPaymentLine(paymentSummary.remaining),
+                  ])
+                }
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-900 hover:underline cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Metode</span>
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5 custom-scrollbar">
+              {payments.map((line, index) => (
+                <div
+                  key={line.id}
+                  className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-600">
+                      #{index + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleFillExact(line.id)}
+                        className="text-[11px] font-semibold text-neutral-800 underline cursor-pointer"
+                      >
+                        Nominal Pas
+                      </button>
                       <button
                         type="button"
                         onClick={() => handleRemovePaymentLine(line.id)}
@@ -392,79 +526,79 @@ export default function PaymentConfirmationModal({
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                    )}
+                    </div>
                   </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "CASH", label: "Tunai", icon: Banknote },
+                        { id: "QRIS", label: "QRIS", icon: QrCode },
+                        { id: "TRANSFER", label: "Transfer", icon: CreditCard },
+                      ] as const
+                    ).map(({ id, label, icon: Icon }) => {
+                      const active = line.method === id;
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() =>
+                            handleUpdateLine(line.id, { method: id })
+                          }
+                          className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                            active
+                              ? "bg-[#222222] text-white border-[#222222]"
+                              : "bg-white text-slate-600 border-slate-200"
+                          }`}
+                        >
+                          <Icon className="w-3 h-3" />
+                          <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <CurrencyInput
+                      size="sm"
+                      required
+                      value={line.amount}
+                      onChange={(rawDigits) =>
+                        handleUpdateLine(line.id, { amount: rawDigits })
+                      }
+                      placeholder="0"
+                    />
+
+                    <select
+                      value={line.status}
+                      onChange={(e) =>
+                        handleUpdateLine(line.id, {
+                          status: e.target.value as "SUCCESS" | "PENDING",
+                        })
+                      }
+                      className="w-full px-3 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-neutral-900"
+                    >
+                      <option value="SUCCESS">Status: Berhasil</option>
+                      <option value="PENDING">Status: Pending</option>
+                    </select>
+                  </div>
+
+                  {line.method !== "CASH" && (
+                    <input
+                      type="text"
+                      value={line.reference}
+                      onChange={(e) =>
+                        handleUpdateLine(line.id, { reference: e.target.value })
+                      }
+                      placeholder="No. Referensi (opsional)"
+                      className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400"
+                    />
+                  )}
                 </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      { id: "CASH", label: "Tunai", icon: Banknote },
-                      { id: "QRIS", label: "QRIS", icon: QrCode },
-                      { id: "TRANSFER", label: "Transfer", icon: CreditCard },
-                    ] as const
-                  ).map(({ id, label, icon: Icon }) => {
-                    const active = line.method === id;
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() =>
-                          handleUpdateLine(line.id, { method: id })
-                        }
-                        className={`flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-                          active
-                            ? "bg-[#222222] text-white border-[#222222]"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <CurrencyInput
-                    size="sm"
-                    required
-                    value={line.amount}
-                    onChange={(rawDigits) =>
-                      handleUpdateLine(line.id, { amount: rawDigits })
-                    }
-                    placeholder="0"
-                  />
-
-                  <select
-                    value={line.status}
-                    onChange={(e) =>
-                      handleUpdateLine(line.id, {
-                        status: e.target.value as "SUCCESS" | "PENDING",
-                      })
-                    }
-                    className="w-full px-3 py-2 text-xs font-semibold bg-white border border-slate-200 rounded-lg text-neutral-900 focus:outline-none focus:border-neutral-900"
-                  >
-                    <option value="SUCCESS">Status: Berhasil</option>
-                    <option value="PENDING">Status: Pending</option>
-                  </select>
-                </div>
-
-                {line.method !== "CASH" && (
-                  <input
-                    type="text"
-                    value={line.reference}
-                    onChange={(e) =>
-                      handleUpdateLine(line.id, { reference: e.target.value })
-                    }
-                    placeholder="No. Referensi QRIS / Transfer (opsional)"
-                    className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400 focus:outline-none focus:border-neutral-900"
-                  />
-                )}
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="p-3.5 rounded-xl bg-neutral-50 border border-slate-200/80 space-y-1.5 text-xs">
           <div className="flex justify-between text-slate-500">
@@ -503,15 +637,9 @@ export default function PaymentConfirmationModal({
             <span>Total Tagihan</span>
             <span>{formatRupiah(totalPayment)}</span>
           </div>
-          <div className="flex justify-between text-slate-500 pt-1">
-            <span>Dibayar (Berhasil)</span>
-            <span className="font-semibold text-neutral-900">
-              {formatRupiah(paymentSummary.totalSuccess)}
-            </span>
-          </div>
           {paymentSummary.remaining > 0 ? (
             <div className="flex justify-between text-amber-700 font-semibold">
-              <span>Sisa Tagihan (Status Pending)</span>
+              <span>Sisa Tagihan (Pending)</span>
               <span>{formatRupiah(paymentSummary.remaining)}</span>
             </div>
           ) : (

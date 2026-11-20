@@ -18,97 +18,57 @@ export interface MenuItem {
   roles: RoleType[];
 }
 
-export const SIDEBAR_MENU: MenuItem[] = [
-  {
-    title: "Dashboard",
-    href: "/admin/dashboard",
-    icon: LayoutDashboard,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Manajemen Cabang",
-    href: "/admin/branches",
-    icon: Store,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Manajemen Pengguna",
-    href: "/admin/members",
-    icon: Users,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Manajemen Produk",
-    href: "/admin/products",
-    icon: CakeSlice,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Kasir",
-    href: "/admin/pos",
-    icon: ShoppingCart,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Transaksi",
-    href: "/admin/transactions",
-    icon: Receipt,
-    roles: ["OWNER", "ADMIN"],
-  },
-  {
-    title: "Pengaturan",
-    href: "/admin/settings",
-    icon: Settings,
-    roles: ["OWNER", "ADMIN"],
-  },
+interface RoleGroupConfig {
+  prefix: string;
+  roles: RoleType[];
+  items: Array<{
+    title: string;
+    path: string;
+    icon: LucideIcon;
+  }>;
+}
 
+const ROLE_MENU_GROUPS: RoleGroupConfig[] = [
   {
-    title: "Dashboard",
-    href: "/manager/dashboard",
-    icon: LayoutDashboard,
-    roles: ["BRANCH_MANAGER"],
+    prefix: "/admin",
+    roles: ["OWNER", "ADMIN"],
+    items: [
+      { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+      { title: "Manajemen Cabang", path: "/branches", icon: Store },
+      { title: "Manajemen Pengguna", path: "/members", icon: Users },
+      { title: "Manajemen Produk", path: "/products", icon: CakeSlice },
+      { title: "Kasir", path: "/pos", icon: ShoppingCart },
+      { title: "Transaksi", path: "/transactions", icon: Receipt },
+      { title: "Pengaturan", path: "/settings", icon: Settings },
+    ],
   },
   {
-    title: "Manajemen Produk",
-    href: "/manager/products",
-    icon: CakeSlice,
+    prefix: "/manager",
     roles: ["BRANCH_MANAGER"],
+    items: [
+      { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+      { title: "Manajemen Produk", path: "/products", icon: CakeSlice },
+      { title: "Manajemen Staf", path: "/members", icon: Users },
+      { title: "Kasir", path: "/pos", icon: ShoppingCart },
+      { title: "Transaksi", path: "/transactions", icon: Receipt },
+    ],
   },
   {
-    title: "Manajemen Staf",
-    href: "/manager/members",
-    icon: Users,
-    roles: ["BRANCH_MANAGER"],
-  },
-  {
-    title: "Kasir",
-    href: "/manager/pos",
-    icon: ShoppingCart,
-    roles: ["BRANCH_MANAGER"],
-  },
-  {
-    title: "Transaksi",
-    href: "/manager/transactions",
-    icon: Receipt,
-    roles: ["BRANCH_MANAGER"],
-  },
-
-  {
-    title: "Dashboard",
-    href: "/cashier/dashboard",
-    icon: LayoutDashboard,
+    prefix: "/cashier",
     roles: ["CASHIER"],
-  },
-  {
-    title: "Kasir",
-    href: "/cashier/pos",
-    icon: ShoppingCart,
-    roles: ["CASHIER"],
-  },
-  {
-    title: "Transaksi",
-    href: "/cashier/transactions",
-    icon: Receipt,
-    roles: ["CASHIER"],
+    items: [
+      { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
+      { title: "Kasir", path: "/pos", icon: ShoppingCart },
+      { title: "Transaksi", path: "/transactions", icon: Receipt },
+    ],
   },
 ];
+
+export const SIDEBAR_MENU: MenuItem[] = ROLE_MENU_GROUPS.flatMap((group) =>
+  group.items.map((item) => ({
+    title: item.title,
+    href: `${group.prefix}${item.path}`,
+    icon: item.icon,
+    roles: group.roles,
+  })),
+);
