@@ -1,20 +1,22 @@
 "use client";
 
 import React from "react";
-import { CartItem } from "../../../types/posTypes";
+import { CartItem } from "@/types/posTypes";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 
 interface OrderSummaryDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  orderNumber: string;
   branchName: string;
   cart: CartItem[];
   subtotal: number;
-  tax: number;
+  defaultTaxRate: number;
+  defaultTaxName: string | null;
+  estimatedTax: number;
   estimatedTotal: number;
-  onEditItem: (item: CartItem) => void;
-  onRemoveItem: (item: CartItem) => void;
+  onUpdateQuantity: (productId: string, nextQuantity: number) => void;
+  onRemoveItem: (productId: string) => void;
+  onClearCart: () => void;
   onProceedToPayment: () => void;
 }
 

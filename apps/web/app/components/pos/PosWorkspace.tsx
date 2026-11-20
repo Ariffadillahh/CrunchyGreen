@@ -4,145 +4,25 @@ import React, { useState, useMemo, useEffect } from "react";
 import { ShoppingBag, ChevronUp } from "lucide-react";
 import toast from "react-hot-toast";
 import { UserState } from "@/types/navigationTypes";
-import {
-  BranchOption,
-  CartItem,
-  OrderType,
-  PaymentMethod,
-  PosCategory,
-  PosProduct,
-  formatRupiah,
-} from "../../../types/posTypes";
-import ProductCatalog from "./ProductCatalog";
+import { useInfiniteProducts } from "@/hooks/useProducts";
+import { useCategories } from "@/hooks/useCategories";
+import { useCreateTransaction, usePosOptions } from "@/hooks/useTransactions";
+import { CartItem, PosProduct, formatRupiah } from "@/types/posTypes";
+import { CreateTransactionPayload } from "@/types/transactionTypes";
+import { ProductItem } from "@/types/productTypes";
+import ProductCatalog, { PosCategoryTab } from "./ProductCatalog";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 import OrderSummaryDrawer from "./OrderSummaryDrawer";
-import EditCartItemModal from "./EditCartItemModal";
 import PaymentConfirmationModal from "./PaymentConfirmationModal";
+import ReceiptModal from "./ReceiptModal";
 
-const CATEGORIES: readonly PosCategory[] = [
-  "All",
-  "Beverages",
-  "Main Course",
-  "Dessert",
-  "Appetizer",
-];
-
-const SAMPLE_PRODUCTS: PosProduct[] = [
-  {
-    id: "p1",
-    name: "Butter Chicken",
-    category: "Main Course",
-    price: 45000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p2",
-    name: "French Fries",
-    category: "Appetizer",
-    price: 22000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1576107232684-1279f390859f?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p3",
-    name: "Roast Beef",
-    category: "Main Course",
-    price: 85000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p4",
-    name: "Chicken Ramen",
-    category: "Main Course",
-    price: 48000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p5",
-    name: "Beef Kebab",
-    category: "Appetizer",
-    price: 38000,
-    isAvailable: false,
-    image:
-      "https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p6",
-    name: "Fish and Chips",
-    category: "Main Course",
-    price: 55000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1579208575657-c595a05383b7?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p7",
-    name: "Wagyu Steak",
-    category: "Main Course",
-    price: 125000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1546964124-0cce460f38ef?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p8",
-    name: "Matcha Iced Latte",
-    category: "Beverages",
-    price: 28000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p9",
-    name: "Pasta Bolognese",
-    category: "Main Course",
-    price: 52000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1622973536968-3ead9e780960?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p10",
-    name: "Vegetable Salad",
-    category: "Dessert",
-    price: 32000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p11",
-    name: "Grilled Skewers",
-    category: "Appetizer",
-    price: 42000,
-    isAvailable: false,
-    image:
-      "https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=600&q=80",
-  },
-  {
-    id: "p12",
-    name: "Special Fried Rice",
-    category: "Main Course",
-    price: 39000,
-    isAvailable: true,
-    image:
-      "https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=600&q=80",
-  },
-];
-
-const DEFAULT_BRANCHES: BranchOption[] = [
-  { id: "br-1", name: "Cabang Utama - Jakarta" },
-  { id: "br-2", name: "Cabang Depok" },
-  { id: "br-3", name: "Cabang Bekasi" },
-];
+interface BranchProductWithStock {
+  id: string;
+  branchId: string;
+  price: number | string;
+  stock?: number;
+  isAvailable: boolean;
+}
 
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
@@ -158,29 +38,26 @@ export default function PosWorkspace() {
   const [user, setUser] = useState<UserState | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState<string>("");
 
-  const [selectedCategory, setSelectedCategory] = useState<PosCategory>("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const [orderNumber, setOrderNumber] = useState("B12309");
-  const [cart, setCart] = useState<CartItem[]>([]);
-
-  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<CartItem | null>(null);
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-
   useEffect(() => {
     const stored = getStoredUser();
     setUser(stored);
-
-    const userBranch =
-      stored?.branches?.[0]?.branch || stored?.branchMemberships?.[0]?.branch;
-    if (userBranch?.id) {
-      setSelectedBranchId(userBranch.id);
-    } else {
-      setSelectedBranchId(DEFAULT_BRANCHES[0].id);
+    const branchId =
+      stored?.branches?.[0]?.branch?.id ||
+      stored?.branchMemberships?.[0]?.branch?.id ||
+      "";
+    if (branchId) {
+      setSelectedBranchId(branchId);
     }
   }, []);
+
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [receiptTransactionId, setReceiptTransactionId] = useState<
+    string | null
+  >(null);
 
   const orgRole =
     user?.organizations?.[0]?.role || user?.organizationMemberships?.[0]?.role;
@@ -188,115 +65,175 @@ export default function PosWorkspace() {
     user?.branches?.[0]?.role || user?.branchMemberships?.[0]?.role;
   const isOrgLevel = orgRole === "OWNER" || orgRole === "ADMIN";
 
+  const {
+    data: posOptions,
+    refetch: refetchPosOptions,
+    isRefetching: isRefetchingOptions,
+  } = usePosOptions();
+
+  const branches = useMemo(
+    () => posOptions?.branches ?? [],
+    [posOptions?.branches],
+  );
+  const discounts = useMemo(
+    () => posOptions?.discounts ?? [],
+    [posOptions?.discounts],
+  );
+  const taxes = useMemo(() => posOptions?.taxes ?? [], [posOptions?.taxes]);
+
+  const effectiveBranchId = useMemo(() => {
+    if (selectedBranchId) return selectedBranchId;
+    return branches[0]?.id ?? "";
+  }, [selectedBranchId, branches]);
+
   const activeBranchName = useMemo(() => {
+    const matched = branches.find((b) => b.id === effectiveBranchId);
+    if (matched) return matched.name;
     const userBranch =
       user?.branches?.[0]?.branch || user?.branchMemberships?.[0]?.branch;
-    if (!isOrgLevel && userBranch?.name) return userBranch.name;
+    return userBranch?.name || "Cabang Aktif";
+  }, [branches, effectiveBranchId, user]);
 
-    return (
-      DEFAULT_BRANCHES.find((b) => b.id === selectedBranchId)?.name ||
-      "Cabang Utama"
-    );
-  }, [isOrgLevel, selectedBranchId, user]);
+  const { data: categoriesData = [], refetch: refetchCategories } =
+    useCategories();
+
+  const {
+    data: productsPages,
+    isLoading: isLoadingProducts,
+    isRefetching: isRefetchingProducts,
+    refetch: refetchProducts,
+  } = useInfiniteProducts({
+    branchId: effectiveBranchId || undefined,
+    status: "ACTIVE",
+    limit: 100,
+  });
+
+  const createTransactionMutation = useCreateTransaction();
+
+  const catalogProducts = useMemo<PosProduct[]>(() => {
+    const rawList: ProductItem[] =
+      productsPages?.pages.flatMap((page) => page.data) ?? [];
+
+    return rawList
+      .map((item) => {
+        const branchList = (item.branchProducts ??
+          []) as BranchProductWithStock[];
+        const matchedBranch =
+          branchList.find((bp) => bp.branchId === effectiveBranchId) ??
+          branchList[0];
+
+        if (!matchedBranch) return null;
+
+        return {
+          id: item.id,
+          name: item.name,
+          sku: item.sku,
+          barcode: item.barcode,
+          categoryId: item.categoryId,
+          categoryName: item.category?.name || "Lainnya",
+          price: Number(matchedBranch.price ?? 0),
+          stock: Number(matchedBranch.stock ?? 0),
+          isAvailable: Boolean(matchedBranch.isAvailable),
+          image: item.image,
+        };
+      })
+      .filter((p): p is PosProduct => p !== null);
+  }, [productsPages, effectiveBranchId]);
+
+  const categoryTabs = useMemo<PosCategoryTab[]>(() => {
+    return [
+      { id: "ALL", name: "Semua" },
+      ...categoriesData.map((cat) => ({ id: cat.id, name: cat.name })),
+    ];
+  }, [categoriesData]);
 
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { All: SAMPLE_PRODUCTS.length };
-    for (const cat of CATEGORIES) {
-      if (cat !== "All") {
-        counts[cat] = SAMPLE_PRODUCTS.filter((p) => p.category === cat).length;
+    const counts: Record<string, number> = { ALL: catalogProducts.length };
+    for (const product of catalogProducts) {
+      if (product.categoryId) {
+        counts[product.categoryId] = (counts[product.categoryId] || 0) + 1;
       }
     }
     return counts;
-  }, []);
+  }, [catalogProducts]);
 
   const filteredProducts = useMemo(() => {
-    return SAMPLE_PRODUCTS.filter((product) => {
+    const keyword = searchQuery.trim().toLowerCase();
+    return catalogProducts.filter((product) => {
       const matchCategory =
-        selectedCategory === "All" || product.category === selectedCategory;
-      const matchSearch = product.name
-        .toLowerCase()
-        .includes(searchQuery.trim().toLowerCase());
+        selectedCategoryId === "ALL" ||
+        product.categoryId === selectedCategoryId;
+      const matchSearch =
+        !keyword ||
+        product.name.toLowerCase().includes(keyword) ||
+        product.sku.toLowerCase().includes(keyword) ||
+        (product.barcode && product.barcode.toLowerCase().includes(keyword));
       return matchCategory && matchSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [catalogProducts, selectedCategoryId, searchQuery]);
 
   const getProductQtyInCart = (productId: string) => {
-    return cart
-      .filter((item) => item.product.id === productId)
-      .reduce((acc, item) => acc + item.quantity, 0);
+    return (
+      cart.find((item) => item.product.id === productId)?.quantity ?? 0
+    );
+  };
+
+  const handleSelectBranch = (nextBranchId: string) => {
+    setSelectedBranchId(nextBranchId);
+    setCart([]);
   };
 
   const handleAddToCart = (product: PosProduct) => {
-    if (!product.isAvailable) return;
+    if (!product.isAvailable || product.stock <= 0) return;
 
     setCart((prev) => {
       const existingIndex = prev.findIndex(
-        (item) =>
-          item.product.id === product.id &&
-          item.size === "Medium" &&
-          item.notes === "None",
+        (item) => item.product.id === product.id,
       );
-
       if (existingIndex > -1) {
+        const currentQty = prev[existingIndex].quantity;
+        if (currentQty >= product.stock) {
+          toast.error(`Stok "${product.name}" hanya tersedia ${product.stock}`);
+          return prev;
+        }
         const updated = [...prev];
         updated[existingIndex] = {
           ...updated[existingIndex],
-          quantity: updated[existingIndex].quantity + 1,
+          product,
+          quantity: currentQty + 1,
         };
         return updated;
       }
-
-      return [
-        ...prev,
-        {
-          product,
-          quantity: 1,
-          notes: "None",
-          size: "Medium",
-        },
-      ];
+      return [...prev, { product, quantity: 1 }];
     });
   };
 
-  const handleSaveEditItem = (
-    target: CartItem,
-    updated: {
-      size: "Small" | "Medium" | "Large";
-      quantity: number;
-      notes: string;
-    },
-  ) => {
-    if (updated.quantity <= 0) {
-      setCart((prev) => prev.filter((item) => item !== target));
-    } else {
-      setCart((prev) =>
-        prev.map((item) =>
-          item === target
-            ? {
-                ...item,
-                size: updated.size,
-                quantity: updated.quantity,
-                notes: updated.notes,
-              }
-            : item,
-        ),
-      );
+  const handleUpdateQuantity = (productId: string, nextQuantity: number) => {
+    if (nextQuantity <= 0) {
+      setCart((prev) => prev.filter((item) => item.product.id !== productId));
+      return;
     }
-    setEditingItem(null);
+
+    setCart((prev) =>
+      prev.map((item) => {
+        if (item.product.id !== productId) return item;
+        const clamped = Math.min(nextQuantity, item.product.stock);
+        return { ...item, quantity: clamped };
+      }),
+    );
   };
 
-  const handleRemoveCartItem = (target: CartItem) => {
-    setCart((prev) => prev.filter((item) => item !== target));
+  const handleRemoveCartItem = (productId: string) => {
+    setCart((prev) => prev.filter((item) => item.product.id !== productId));
   };
 
-  const handleRefresh = () => {
-    setIsRefreshing(true);
-    setSearchQuery("");
-    setSelectedCategory("All");
-    setTimeout(() => {
-      setIsRefreshing(false);
-      toast.success("Daftar menu diperbarui");
-    }, 350);
+  const handleRefresh = async () => {
+    await Promise.all([
+      refetchProducts(),
+      refetchCategories(),
+      refetchPosOptions(),
+    ]);
+    toast.success("Katalog produk diperbarui");
   };
 
   const subtotal = useMemo(
@@ -304,42 +241,52 @@ export default function PosWorkspace() {
       cart.reduce((sum, item) => sum + item.product.price * item.quantity, 0),
     [cart],
   );
-  const tax = Math.round(subtotal * 0.1);
-  const estimatedTotal = subtotal + tax;
+
+  const defaultTax = taxes[0] ?? null;
+  const estimatedTax = defaultTax
+    ? Math.round((subtotal * defaultTax.rate) / 100)
+    : 0;
+  const estimatedTotal = subtotal + estimatedTax;
   const totalCartItems = useMemo(
     () => cart.reduce((sum, item) => sum + item.quantity, 0),
     [cart],
   );
 
-  const handleConfirmPayment = (payload: {
-    orderType: OrderType;
-    tableNumber?: string;
-    paymentMethod: PaymentMethod;
-    discountAmount: number;
-    totalPayment: number;
-    cashReceived?: number;
-  }) => {
-    toast.success(
-      `Transaksi #${orderNumber} (${payload.orderType}${
-        payload.tableNumber ? ` • Meja ${payload.tableNumber}` : ""
-      }) via ${payload.paymentMethod} berhasil!`,
-    );
+  const handleConfirmPayment = async (
+    paymentPayload: Omit<CreateTransactionPayload, "branchId" | "items">,
+  ) => {
+    if (cart.length === 0) return;
 
-    setCart([]);
-    setIsPaymentModalOpen(false);
-    setIsMobileDrawerOpen(false);
-    setOrderNumber(`B${Math.floor(10000 + Math.random() * 90000)}`);
+    try {
+      const created = await createTransactionMutation.mutateAsync({
+        branchId: effectiveBranchId || undefined,
+        items: cart.map((item) => ({
+          productId: item.product.id,
+          quantity: item.quantity,
+        })),
+        ...paymentPayload,
+      });
+
+      setCart([]);
+      setIsPaymentModalOpen(false);
+      setIsMobileDrawerOpen(false);
+      setReceiptTransactionId(created.id);
+    } catch {
+      return;
+    }
   };
 
   const summaryProps = {
-    orderNumber,
     branchName: activeBranchName,
     cart,
     subtotal,
-    tax,
+    defaultTaxRate: defaultTax?.rate ?? 0,
+    defaultTaxName: defaultTax?.name ?? null,
+    estimatedTax,
     estimatedTotal,
-    onEditItem: (item: CartItem) => setEditingItem(item),
+    onUpdateQuantity: handleUpdateQuantity,
     onRemoveItem: handleRemoveCartItem,
+    onClearCart: () => setCart([]),
     onProceedToPayment: () => {
       setIsMobileDrawerOpen(false);
       setIsPaymentModalOpen(true);
@@ -348,21 +295,21 @@ export default function PosWorkspace() {
 
   return (
     <div className="flex flex-col md:flex-row gap-4 lg:gap-5 w-full h-[calc(100vh-7.5rem)] min-h-[540px]">
-      {/* Katalog Produk (Kiri) */}
       <ProductCatalog
         products={filteredProducts}
-        categories={CATEGORIES}
-        selectedCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
+        isLoading={isLoadingProducts}
+        categories={categoryTabs}
+        selectedCategoryId={selectedCategoryId}
+        onSelectCategory={setSelectedCategoryId}
         categoryCounts={categoryCounts}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        isRefreshing={isRefreshing}
+        isRefreshing={isRefetchingProducts || isRefetchingOptions}
         onRefresh={handleRefresh}
         isOrgLevel={isOrgLevel}
-        branches={DEFAULT_BRANCHES}
-        selectedBranchId={selectedBranchId}
-        onSelectBranch={setSelectedBranchId}
+        branches={branches}
+        selectedBranchId={effectiveBranchId}
+        onSelectBranch={handleSelectBranch}
         activeBranchName={activeBranchName}
         roleLabel={orgRole || branchRole || "STAFF"}
         getProductQtyInCart={getProductQtyInCart}
@@ -401,19 +348,21 @@ export default function PosWorkspace() {
         {...summaryProps}
       />
 
-      <EditCartItemModal
-        item={editingItem}
-        onClose={() => setEditingItem(null)}
-        onSave={handleSaveEditItem}
-      />
+      {isPaymentModalOpen && (
+        <PaymentConfirmationModal
+          isOpen={isPaymentModalOpen}
+          onClose={() => setIsPaymentModalOpen(false)}
+          subtotal={subtotal}
+          discounts={discounts}
+          taxes={taxes}
+          isSubmitting={createTransactionMutation.isPending}
+          onConfirm={handleConfirmPayment}
+        />
+      )}
 
-      <PaymentConfirmationModal
-        isOpen={isPaymentModalOpen}
-        onClose={() => setIsPaymentModalOpen(false)}
-        orderNumber={orderNumber}
-        subtotal={subtotal}
-        tax={tax}
-        onConfirm={handleConfirmPayment}
+      <ReceiptModal
+        transactionId={receiptTransactionId}
+        onClose={() => setReceiptTransactionId(null)}
       />
     </div>
   );

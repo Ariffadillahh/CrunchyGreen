@@ -1,7 +1,8 @@
 import React from "react";
+import TransactionsWorkspace from "@/app/components/transactions/TransactionsWorkspace";
 
-const page = () => {
-  return <div>page</div>;
+const AdminTransactionsPage = () => {
+  return <TransactionsWorkspace />;
 };
 
-export default page;
+export default AdminTransactionsPage;

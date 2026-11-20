@@ -1,0 +1,177 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { transactionService } from "@/services/transactionService";
+import {
+  AddPaymentPayload,
+  CancelTransactionPayload,
+  CreateRefundPayload,
+  CreateTransactionPayload,
+  GetSalesReportParams,
+  GetTransactionsParams,
+  UpdatePaymentStatusPayload,
+  UpdateRefundStatusPayload,
+} from "@/types/transactionTypes";
+
+export const usePosOptions = () => {
+  return useQuery({
+    queryKey: ["transactions", "pos-options"],
+    queryFn: () => transactionService.getPosOptions(),
+    staleTime: 60_000,
+  });
+};
+
+export const useValidateVoucher = () => {
+  return useMutation({
+    mutationFn: ({ code, subtotal }: { code: string; subtotal: number }) =>
+      transactionService.validateVoucher(code, subtotal),
+  });
+};
+
+export const useCreateTransaction = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: CreateTransactionPayload) =>
+      transactionService.createTransaction(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useTransactions = (params: GetTransactionsParams) => {
+  return useQuery({
+    queryKey: ["transactions", "list", params],
+    queryFn: () => transactionService.getTransactions(params),
+  });
+};
+
+export const useTransactionDetail = (id?: string | null) => {
+  return useQuery({
+    queryKey: ["transactions", "detail", id],
+    queryFn: () => transactionService.getTransactionDetail(id!),
+    enabled: Boolean(id),
+  });
+};
+
+export const useTransactionReceipt = (id?: string | null) => {
+  return useQuery({
+    queryKey: ["transactions", "receipt", id],
+    queryFn: () => transactionService.getTransactionReceipt(id!),
+    enabled: Boolean(id),
+  });
+};
+
+export const useAddPayment = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      transactionId,
+      payload,
+    }: {
+      transactionId: string;
+      payload: AddPaymentPayload;
+    }) => transactionService.addPayment(transactionId, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({
+        queryKey: ["transactions", "detail", variables.transactionId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useUpdatePaymentStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      transactionId,
+      paymentId,
+      payload,
+    }: {
+      transactionId: string;
+      paymentId: string;
+      payload: UpdatePaymentStatusPayload;
+    }) =>
+      transactionService.updatePaymentStatus(transactionId, paymentId, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({
+        queryKey: ["transactions", "detail", variables.transactionId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useCancelTransaction = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      transactionId,
+      payload,
+    }: {
+      transactionId: string;
+      payload: CancelTransactionPayload;
+    }) => transactionService.cancelTransaction(transactionId, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({
+        queryKey: ["transactions", "detail", variables.transactionId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useCreateRefund = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      transactionId,
+      payload,
+    }: {
+      transactionId: string;
+      payload: CreateRefundPayload;
+    }) => transactionService.createRefund(transactionId, payload),
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({
+        queryKey: ["transactions", "detail", variables.transactionId],
+      });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useUpdateRefundStatus = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      refundId,
+      payload,
+    }: {
+      refundId: string;
+      payload: UpdateRefundStatusPayload;
+    }) => transactionService.updateRefundStatus(refundId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
+};
+
+export const useSalesReport = (params: GetSalesReportParams) => {
+  return useQuery({
+    queryKey: ["sales-report", params],
+    queryFn: () => transactionService.getSalesReport(params),
+  });
+};
