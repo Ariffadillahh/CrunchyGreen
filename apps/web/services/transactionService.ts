@@ -270,6 +270,23 @@ export const transactionService = {
     }
   },
 
+  updateDiscount: async (
+    id: string,
+    payload: Partial<CreateDiscountPayload>,
+  ): Promise<DiscountRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/discounts/${id}`,
+        payload,
+      );
+      toast.success("Diskon berhasil diperbarui");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memperbarui diskon"));
+      throw error;
+    }
+  },
+
   deleteDiscount: async (id: string): Promise<void> => {
     try {
       await axiosInstance.delete(`/transactions/discounts/${id}`);
@@ -300,6 +317,23 @@ export const transactionService = {
       return response.data.data;
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal mengubah status pajak"));
+      throw error;
+    }
+  },
+
+  updateTax: async (
+    id: string,
+    payload: Partial<CreateTaxPayload>,
+  ): Promise<TaxRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/taxes/${id}`,
+        payload,
+      );
+      toast.success("Pajak berhasil diperbarui");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memperbarui pajak"));
       throw error;
     }
   },
@@ -343,6 +377,23 @@ export const transactionService = {
       return response.data.data;
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal mengubah status voucher"));
+      throw error;
+    }
+  },
+
+  updateVoucher: async (
+    id: string,
+    payload: Partial<CreateVoucherPayload>,
+  ): Promise<VoucherRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/vouchers/${id}`,
+        payload,
+      );
+      toast.success("Voucher berhasil diperbarui");
+      return response.data.data;
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memperbarui voucher"));
       throw error;
     }
   },

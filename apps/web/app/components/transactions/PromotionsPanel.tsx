@@ -6,6 +6,7 @@ import {
   Tag,
   TicketPercent,
   Plus,
+  Pencil,
   Trash2,
   Power,
   Loader2,
@@ -16,7 +17,13 @@ import {
   usePromotionMutations,
   usePromotions,
 } from "@/hooks/useTransactions";
-import { DiscountType, formatRupiah } from "@/types/transactionTypes";
+import {
+  DiscountRecord,
+  DiscountType,
+  TaxRecord,
+  VoucherRecord,
+  formatRupiah,
+} from "@/types/transactionTypes";
 
 type PromoSubTab = "discounts" | "taxes" | "vouchers";
 
@@ -26,6 +33,7 @@ export default function PromotionsPanel() {
 
   const [activeSubTab, setActiveSubTab] = useState<PromoSubTab>("discounts");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const [discountName, setDiscountName] = useState("");
   const [discountType, setDiscountType] = useState<DiscountType>("PERCENTAGE");
@@ -43,6 +51,7 @@ export default function PromotionsPanel() {
   const [voucherUsageLimit, setVoucherUsageLimit] = useState("");
 
   const resetForms = () => {
+    setEditingId(null);
     setDiscountName("");
     setDiscountType("PERCENTAGE");
     setDiscountValue("");
@@ -62,33 +71,83 @@ export default function PromotionsPanel() {
     resetForms();
   };
 
-  const handleAddDiscount = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    resetForms();
+    setIsModalOpen(true);
+  };
+
+  const openEditDiscount = (item: DiscountRecord) => {
+    resetForms();
+    setEditingId(item.id);
+    setDiscountName(item.name);
+    setDiscountType(item.type);
+    setDiscountValue(String(item.value));
+    setIsModalOpen(true);
+  };
+
+  const openEditTax = (item: TaxRecord) => {
+    resetForms();
+    setEditingId(item.id);
+    setTaxName(item.name);
+    setTaxRate(String(item.rate));
+    setIsModalOpen(true);
+  };
+
+  const openEditVoucher = (item: VoucherRecord) => {
+    resetForms();
+    setEditingId(item.id);
+    setVoucherCode(item.code);
+    setVoucherName(item.name ?? "");
+    setVoucherType(item.type);
+    setVoucherValue(String(item.value));
+    setVoucherMinPurchase(
+      item.minimumPurchase ? String(item.minimumPurchase) : "",
+    );
+    setVoucherMaxDiscount(
+      item.maxDiscountAmount ? String(item.maxDiscountAmount) : "",
+    );
+    setVoucherUsageLimit(item.usageLimit ? String(item.usageLimit) : "");
+    setIsModalOpen(true);
+  };
+
+  const handleSaveDiscount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!discountName.trim() || !discountValue) return;
-    await mutations.createDiscount.mutateAsync({
+    const payload = {
       name: discountName.trim(),
       type: discountType,
       value: Number(discountValue),
-      isActive: true,
-    });
+    };
+    if (editingId) {
+      await mutations.updateDiscount.mutateAsync({ id: editingId, payload });
+    } else {
+      await mutations.createDiscount.mutateAsync({
+        ...payload,
+        isActive: true,
+      });
+    }
     handleCloseModal();
   };
 
-  const handleAddTax = async (e: React.FormEvent) => {
+  const handleSaveTax = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!taxName.trim() || taxRate === "") return;
-    await mutations.createTax.mutateAsync({
+    const payload = {
       name: taxName.trim(),
       rate: Number(taxRate),
-      isActive: true,
-    });
+    };
+    if (editingId) {
+      await mutations.updateTax.mutateAsync({ id: editingId, payload });
+    } else {
+      await mutations.createTax.mutateAsync({ ...payload, isActive: true });
+    }
     handleCloseModal();
   };
 
-  const handleAddVoucher = async (e: React.FormEvent) => {
+  const handleSaveVoucher = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!voucherCode.trim() || !voucherValue) return;
-    await mutations.createVoucher.mutateAsync({
+    const payload = {
       code: voucherCode.trim().toUpperCase(),
       name: voucherName.trim() || null,
       type: voucherType,
@@ -96,8 +155,15 @@ export default function PromotionsPanel() {
       minimumPurchase: voucherMinPurchase ? Number(voucherMinPurchase) : null,
       maxDiscountAmount: voucherMaxDiscount ? Number(voucherMaxDiscount) : null,
       usageLimit: voucherUsageLimit ? Number(voucherUsageLimit) : null,
-      isActive: true,
-    });
+    };
+    if (editingId) {
+      await mutations.updateVoucher.mutateAsync({ id: editingId, payload });
+    } else {
+      await mutations.createVoucher.mutateAsync({
+        ...payload,
+        isActive: true,
+      });
+    }
     handleCloseModal();
   };
 
@@ -132,10 +198,21 @@ export default function PromotionsPanel() {
         ? "Tambah Pajak"
         : "Tambah Voucher";
 
+  const modalTitle = editingId
+    ? activeSubTab === "discounts"
+      ? "Edit Diskon"
+      : activeSubTab === "taxes"
+        ? "Edit Pajak"
+        : "Edit Voucher"
+    : ctaLabel;
+
   const isSubmitting =
     mutations.createDiscount.isPending ||
+    mutations.updateDiscount.isPending ||
     mutations.createTax.isPending ||
-    mutations.createVoucher.isPending;
+    mutations.updateTax.isPending ||
+    mutations.createVoucher.isPending ||
+    mutations.updateVoucher.isPending;
 
   return (
     <div className="space-y-5">
@@ -241,7 +318,7 @@ export default function PromotionsPanel() {
 
           <button
             type="button"
-            onClick={() => setIsModalOpen(true)}
+            onClick={openCreateModal}
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#222222] hover:bg-black text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -310,14 +387,26 @@ export default function PromotionsPanel() {
                           </button>
                         </td>
                         <td className="py-3.5 px-5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => mutations.deleteDiscount.mutate(d.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            title="Hapus diskon"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditDiscount(d)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                              title="Edit diskon"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutations.deleteDiscount.mutate(d.id)
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Hapus diskon"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -383,14 +472,24 @@ export default function PromotionsPanel() {
                           </button>
                         </td>
                         <td className="py-3.5 px-5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => mutations.deleteTax.mutate(t.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            title="Hapus pajak"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditTax(t)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                              title="Edit pajak"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => mutations.deleteTax.mutate(t.id)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Hapus pajak"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -485,14 +584,26 @@ export default function PromotionsPanel() {
                           </button>
                         </td>
                         <td className="py-3.5 px-5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => mutations.deleteVoucher.mutate(v.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                            title="Hapus voucher"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditVoucher(v)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                              title="Edit voucher"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutations.deleteVoucher.mutate(v.id)
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Hapus voucher"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -507,10 +618,10 @@ export default function PromotionsPanel() {
       <BaseModal
         isOpen={isModalOpen}
         onClose={handleCloseModal}
-        title={ctaLabel}
+        title={modalTitle}
       >
         {activeSubTab === "discounts" && (
-          <form onSubmit={handleAddDiscount} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveDiscount} className="space-y-4 text-xs">
             <div>
               <label className="block mb-1.5 font-semibold text-slate-700">
                 Nama Diskon
@@ -583,15 +694,17 @@ export default function PromotionsPanel() {
                 disabled={isSubmitting}
                 className="px-5 py-2.5 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Simpan Diskon</span>
+                {isSubmitting && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>{editingId ? "Perbarui Diskon" : "Simpan Diskon"}</span>
               </button>
             </div>
           </form>
         )}
 
         {activeSubTab === "taxes" && (
-          <form onSubmit={handleAddTax} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveTax} className="space-y-4 text-xs">
             <div>
               <label className="block mb-1.5 font-semibold text-slate-700">
                 Nama Pajak
@@ -636,15 +749,17 @@ export default function PromotionsPanel() {
                 disabled={isSubmitting}
                 className="px-5 py-2.5 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Simpan Pajak</span>
+                {isSubmitting && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>{editingId ? "Perbarui Pajak" : "Simpan Pajak"}</span>
               </button>
             </div>
           </form>
         )}
 
         {activeSubTab === "vouchers" && (
-          <form onSubmit={handleAddVoucher} className="space-y-4 text-xs">
+          <form onSubmit={handleSaveVoucher} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block mb-1.5 font-semibold text-slate-700">
@@ -769,8 +884,10 @@ export default function PromotionsPanel() {
                 disabled={isSubmitting}
                 className="px-5 py-2.5 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
               >
-                {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>Simpan Voucher</span>
+                {isSubmitting && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>{editingId ? "Perbarui Voucher" : "Simpan Voucher"}</span>
               </button>
             </div>
           </form>

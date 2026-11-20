@@ -9,6 +9,7 @@
     "start": "node dist/app.js",
     "lint": "eslint src",
     "check-types": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",

@@ -208,6 +208,17 @@ export const usePromotionMutations = () => {
     onSuccess: invalidate,
   });
 
+  const updateDiscount = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<CreateDiscountPayload>;
+    }) => transactionService.updateDiscount(id, payload),
+    onSuccess: invalidate,
+  });
+
   const deleteDiscount = useMutation({
     mutationFn: (id: string) => transactionService.deleteDiscount(id),
     onSuccess: invalidate,
@@ -222,6 +233,17 @@ export const usePromotionMutations = () => {
   const toggleTax = useMutation({
     mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
       transactionService.toggleTax(id, isActive),
+    onSuccess: invalidate,
+  });
+
+  const updateTax = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<CreateTaxPayload>;
+    }) => transactionService.updateTax(id, payload),
     onSuccess: invalidate,
   });
 
@@ -242,6 +264,17 @@ export const usePromotionMutations = () => {
     onSuccess: invalidate,
   });
 
+  const updateVoucher = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<CreateVoucherPayload>;
+    }) => transactionService.updateVoucher(id, payload),
+    onSuccess: invalidate,
+  });
+
   const deleteVoucher = useMutation({
     mutationFn: (id: string) => transactionService.deleteVoucher(id),
     onSuccess: invalidate,
@@ -250,12 +283,15 @@ export const usePromotionMutations = () => {
   return {
     createDiscount,
     toggleDiscount,
+    updateDiscount,
     deleteDiscount,
     createTax,
     toggleTax,
+    updateTax,
     deleteTax,
     createVoucher,
     toggleVoucher,
+    updateVoucher,
     deleteVoucher,
   };
 };
