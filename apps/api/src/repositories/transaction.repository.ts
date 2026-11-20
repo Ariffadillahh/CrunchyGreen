@@ -42,6 +42,7 @@ export const findUserAccessContext = async (userId: string) => {
     where: { id: userId },
     select: {
       id: true,
+      isActive: true,
       organizationMemberships: {
         select: { organizationId: true, role: true },
         take: 1,

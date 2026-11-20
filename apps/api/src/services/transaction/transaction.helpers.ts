@@ -45,15 +45,19 @@ export const resolveUserAccess = async (
     throw new AppError("Pengguna tidak terautentikasi", 401);
   }
 
+  const dbUser = await transactionRepo.findUserAccessContext(user.id);
+  if (!dbUser || !dbUser.isActive) {
+    throw new AppError("Akun pengguna tidak aktif atau tidak ditemukan", 403);
+  }
+
   let organizationId = user.activeOrganizationId;
   let organizationRole = user.organizationRole;
   let branchId = user.activeBranchId;
   let branchRole = user.branchRole;
 
   if (!organizationId || (!organizationRole && !branchRole)) {
-    const dbUser = await transactionRepo.findUserAccessContext(user.id);
-    const orgMembership = dbUser?.organizationMemberships[0];
-    const branchMembership = dbUser?.branchMemberships[0];
+    const orgMembership = dbUser.organizationMemberships[0];
+    const branchMembership = dbUser.branchMemberships[0];
 
     organizationId =
       organizationId ||
