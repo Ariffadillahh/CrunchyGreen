@@ -39,7 +39,6 @@ const ROLE_MENU_GROUPS: RoleGroupConfig[] = [
       { title: "Manajemen Produk", path: "/products", icon: CakeSlice },
       { title: "Kasir", path: "/pos", icon: ShoppingCart },
       { title: "Transaksi", path: "/transactions", icon: Receipt },
-      { title: "Pengaturan", path: "/settings", icon: Settings },
     ],
   },
   {
@@ -57,7 +56,6 @@ const ROLE_MENU_GROUPS: RoleGroupConfig[] = [
     prefix: "/cashier",
     roles: ["CASHIER"],
     items: [
-      { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
       { title: "Kasir", path: "/pos", icon: ShoppingCart },
       { title: "Transaksi", path: "/transactions", icon: Receipt },
     ],

@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import toast from "react-hot-toast";
-import { useQueryClient, useMutation, useQuery } from "@tanstack/react-query";
 import {
   Search,
   Package,
@@ -20,10 +19,11 @@ import {
   useSetBranchProductPricing,
 } from "@/hooks/useProducts";
 import { useCategories } from "@/hooks/useCategories";
+import { useBranches } from "@/hooks/useBranches";
+import { useCreateStockTransfer } from "@/hooks/useStockTransfers";
 import { ProductItem, ProductStatus } from "@/types/productTypes";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
-import { axiosInstance } from "@/lib/axios";
 import { downloadProductBarcodePng } from "@/lib/downloadBarcode";
 
 function formatRupiah(amount: number) {
@@ -34,15 +34,7 @@ function formatRupiah(amount: number) {
   }).format(amount);
 }
 
-interface BranchItem {
-  id: string;
-  name: string;
-  code?: string;
-}
-
 export default function ManagerProductsPage() {
-  const queryClient = useQueryClient();
-
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
@@ -71,6 +63,7 @@ export default function ManagerProductsPage() {
   }, [searchInput]);
 
   const { data: categories = [] } = useCategories();
+  const { data: branches = [] } = useBranches();
   const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
     useInfiniteProducts({
       search: debouncedSearch || undefined,
@@ -79,45 +72,11 @@ export default function ManagerProductsPage() {
       limit: 12,
     });
 
-  const { data: branches = [] } = useQuery<BranchItem[]>({
-    queryKey: ["branches", "list"],
-    queryFn: async () => {
-      const res = await axiosInstance.get("/branches");
-      return res.data?.data ?? res.data ?? [];
-    },
-  });
-
   const { mutate: saveBranchPricing, isPending: isSavingPricing } =
     useSetBranchProductPricing();
 
   const { mutate: submitStockTransfer, isPending: isTransferring } =
-    useMutation({
-      mutationFn: async (payload: {
-        fromBranchId: string;
-        toBranchId: string;
-        productId: string;
-        quantity: number;
-        notes?: string;
-      }) => {
-        const res = await axiosInstance.post(
-          "/products/stock-transfers",
-          payload,
-        );
-        return res.data?.data;
-      },
-      onSuccess: () => {
-        toast.success("Transfer stok antar cabang berhasil!");
-        setIsTransferOpen(false);
-        setTransferQty("1");
-        setTransferNotes("");
-        queryClient.invalidateQueries({ queryKey: ["products"] });
-      },
-      onError: (err: any) => {
-        toast.error(
-          err?.response?.data?.message || "Gagal melakukan transfer stok",
-        );
-      },
-    });
+    useCreateStockTransfer();
 
   const products = useMemo(
     () => data?.pages.flatMap((page) => page.data) ?? [],
@@ -145,7 +104,7 @@ export default function ManagerProductsPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const openPricingModal = (product: ProductItem) => {
-    const existing = product.branchProducts?.[0] as any;
+    const existing = product.branchProducts?.[0];
     setEditingPricingProduct(product);
     setPriceInput(existing ? String(Math.round(Number(existing.price))) : "");
     setStockInput(existing?.stock !== undefined ? String(existing.stock) : "0");
@@ -168,7 +127,7 @@ export default function ManagerProductsPage() {
         price: Number(priceInput),
         stock: Math.max(0, Number(stockInput) || 0),
         isAvailable: isAvailableInput,
-      } as any,
+      },
       {
         onSuccess: () => {
           setEditingPricingProduct(null);
@@ -204,13 +163,22 @@ export default function ManagerProductsPage() {
       return;
     }
 
-    submitStockTransfer({
-      fromBranchId,
-      toBranchId,
-      productId: transferProductId,
-      quantity: qty,
-      ...(transferNotes.trim() ? { notes: transferNotes.trim() } : {}),
-    });
+    submitStockTransfer(
+      {
+        fromBranchId,
+        toBranchId,
+        productId: transferProductId,
+        quantity: qty,
+        ...(transferNotes.trim() ? { notes: transferNotes.trim() } : {}),
+      },
+      {
+        onSuccess: () => {
+          setIsTransferOpen(false);
+          setTransferQty("1");
+          setTransferNotes("");
+        },
+      },
+    );
   };
 
   const handleDownloadBarcode = (product: ProductItem) => {
@@ -230,10 +198,17 @@ export default function ManagerProductsPage() {
     <div className="space-y-6 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
-            <Package className="w-3.5 h-3.5" />
-            <span>Total {totalProducts} Produk Katalog</span>
-          </div>
+          {isLoading ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 animate-pulse">
+              <div className="w-3.5 h-3.5 rounded bg-neutral-300" />
+              <div className="w-28 h-3 rounded bg-neutral-300" />
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
+              <Package className="w-3.5 h-3.5" />
+              <span>Total {totalProducts} Produk Katalog</span>
+            </div>
+          )}
           <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight pt-1">
             Harga, Stok &amp; Transfer Cabang
           </h1>
@@ -326,7 +301,7 @@ export default function ManagerProductsPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {products.map((product) => {
-              const branchConfig = product.branchProducts?.[0] as any;
+              const branchConfig = product.branchProducts?.[0];
               const isMasterInactive = product.status === "INACTIVE";
               const currentStock = branchConfig?.stock ?? 0;
 

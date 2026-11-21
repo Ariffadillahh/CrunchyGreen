@@ -56,20 +56,24 @@ export const bulkBranchPricingSchema = Joi.object({
   branches: Joi.array().items(branchPriceItemSchema).min(1).required(),
 });
 
+export const updateBranchStockSchema = Joi.object({
+  mode: Joi.string().valid("SET", "ADD", "SUBTRACT").default("SET"),
+  quantity: Joi.number().integer().min(0).required(),
+});
+
+export const createStockTransferSchema = Joi.object({
+  fromBranchId: Joi.string().uuid().required(),
+  toBranchId: Joi.string().uuid().disallow(Joi.ref("fromBranchId")).required(),
+  productId: Joi.string().uuid().required(),
+  quantity: Joi.number().integer().min(1).required(),
+  notes: Joi.string().trim().max(500).allow("", null).optional(),
+});
+
 export interface BranchPriceInput {
   branchId: string;
   price: number;
+  stock?: number;
   isAvailable?: boolean;
-}
-
-export interface CreateProductDTO {
-  name: string;
-  sku?: string;
-  barcode?: string | null;
-  categoryId?: string | null;
-  description?: string | null;
-  status?: "ACTIVE" | "INACTIVE";
-  branchPrices?: BranchPriceInput[];
 }
 
 export interface CreateProductDTO {
@@ -80,7 +84,7 @@ export interface CreateProductDTO {
   description?: string | null;
   image?: string | null;
   status?: "ACTIVE" | "INACTIVE";
-  branchPrices?: BranchPriceInput[];
+  branchPrices?: BranchPriceInput[] | string;
 }
 
 export interface UpdateProductDTO {
@@ -100,31 +104,6 @@ export interface GetProductsQueryDTO {
   categoryId?: string;
   status?: "ACTIVE" | "INACTIVE";
   branchId?: string;
-}
-
-export interface UpsertBranchProductDTO {
-  price: number;
-  isAvailable?: boolean;
-}
-
-export const updateBranchStockSchema = Joi.object({
-  mode: Joi.string().valid("SET", "ADD", "SUBTRACT").default("SET"),
-  quantity: Joi.number().integer().min(0).required(),
-});
-
-export const createStockTransferSchema = Joi.object({
-  fromBranchId: Joi.string().uuid().required(),
-  toBranchId: Joi.string().uuid().disallow(Joi.ref("fromBranchId")).required(),
-  productId: Joi.string().uuid().required(),
-  quantity: Joi.number().integer().min(1).required(),
-  notes: Joi.string().trim().max(500).allow("", null).optional(),
-});
-
-export interface BranchPriceInput {
-  branchId: string;
-  price: number;
-  stock?: number;
-  isAvailable?: boolean;
 }
 
 export interface UpsertBranchProductDTO {

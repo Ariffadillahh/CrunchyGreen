@@ -1,7 +1,7 @@
 "use client";
 
 import { useLogin } from "@/hooks/useAuth";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { ForgotPasswordModal } from "../components/ForgotPasswordModal";
 import { AuthSplitLayout } from "../components/AuthSplitLayout";
@@ -15,9 +15,36 @@ export default function LoginPage() {
 
   const { mutate: login, isPending } = useLogin();
 
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setEmail("");
+        setPassword("");
+        setShowPassword(false);
+        setRememberMe(false);
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    login({ email, password, rememberMe });
+    login(
+      { email, password, rememberMe },
+      {
+        onSuccess: (res) => {
+          const responseData = res?.data || res;
+          if (responseData?.accessToken && responseData?.user) {
+            setEmail("");
+            setPassword("");
+            setShowPassword(false);
+            setRememberMe(false);
+          }
+        },
+      },
+    );
   };
 
   return (
@@ -31,10 +58,12 @@ export default function LoginPage() {
         </p>
       </div>
 
-      <form onSubmit={handleLogin} className="space-y-6">
+      <form onSubmit={handleLogin} autoComplete="off" className="space-y-6">
         <div>
           <input
             type="email"
+            name="login-email"
+            autoComplete="off"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email Address"
@@ -46,6 +75,8 @@ export default function LoginPage() {
         <div className="relative">
           <input
             type={showPassword ? "text" : "password"}
+            name="login-password"
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="Password"

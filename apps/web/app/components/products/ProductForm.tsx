@@ -1,17 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
-import {
-  ArrowLeft,
-  Save,
-  Upload,
-  Barcode,
-  Package,
-  Sparkles,
-  Copy,
-} from "lucide-react";
+import { ArrowLeft, Save, Upload, Barcode, Package, Copy } from "lucide-react";
 import CategorySelectWithManage from "./CategorySelectWithManage";
 import {
   ProductItem,
@@ -34,13 +26,23 @@ export default function ProductForm({
   isSubmitting,
   onSubmit,
 }: ProductFormProps) {
-  const [name, setName] = useState("");
-  const [categoryId, setCategoryId] = useState("");
-  const [description, setDescription] = useState("");
-  const [status, setStatus] = useState<ProductStatus>("ACTIVE");
+  const [name, setName] = useState(
+    mode === "edit" ? initialProduct?.name || "" : "",
+  );
+  const [categoryId, setCategoryId] = useState(
+    mode === "edit" ? initialProduct?.categoryId || "" : "",
+  );
+  const [description, setDescription] = useState(
+    mode === "edit" ? initialProduct?.description || "" : "",
+  );
+  const [status, setStatus] = useState<ProductStatus>(
+    mode === "edit" ? initialProduct?.status || "ACTIVE" : "ACTIVE",
+  );
 
   const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(
+    mode === "edit" ? initialProduct?.image || null : null,
+  );
 
   const resetForm = useCallback(() => {
     setName("");
@@ -50,19 +52,6 @@ export default function ProductForm({
     setImageFile(null);
     setImagePreview(null);
   }, []);
-
-  useEffect(() => {
-    if (mode === "edit" && initialProduct) {
-      setName(initialProduct.name || "");
-      setCategoryId(initialProduct.categoryId || "");
-      setDescription(initialProduct.description || "");
-      setStatus(initialProduct.status || "ACTIVE");
-      setImageFile(null);
-      setImagePreview(initialProduct.image || null);
-    } else if (mode === "create") {
-      resetForm();
-    }
-  }, [mode, initialProduct, resetForm]);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -134,9 +123,7 @@ export default function ProductForm({
             </div>
           </div>
 
-          {mode === "create" ? (
-            <></>
-          ) : (
+          {mode === "edit" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block mb-1.5 text-xs font-semibold text-slate-700">

@@ -40,7 +40,7 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
         </div>
 
         <div className="relative z-10 flex items-center justify-between text-xs text-neutral-500">
-          <span>&copy; {new Date().getFullYear()} Crunchy Green</span>
+          <span>&copy; 2026 Crunchy Green</span>
           <span>Multi-Branch Management</span>
         </div>
       </div>

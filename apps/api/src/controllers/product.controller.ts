@@ -160,8 +160,15 @@ export const deleteProduct = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    await productService.deleteProduct(req.user, req.params.id as string);
-    res.json({ success: true, message: "Produk berhasil dihapus" });
+    const deleted = await productService.deleteProduct(
+      req.user,
+      req.params.id as string,
+    );
+    res.json({
+      success: true,
+      message: "Produk berhasil dihapus",
+      data: deleted,
+    });
   } catch (err) {
     next(err);
   }

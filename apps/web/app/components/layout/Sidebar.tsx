@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X, LogOut, Leaf, ChevronLeft, ChevronRight } from "lucide-react";
@@ -30,6 +30,15 @@ function getStoredReadIds(): string[] {
   }
 }
 
+function getStoredCollapsed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
 
@@ -54,36 +63,43 @@ export default function Sidebar() {
   );
 
   const [isMobileOpen, setIsMobileOpen] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(() => {
+    const saved = getStoredCollapsed();
+    return isPosRoute || saved;
+  });
   const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(getStoredReadIds);
 
   const [user, setUser] = useState<UserState | null>(null);
   const [isReady, setIsReady] = useState(false);
+
+  const prevIsPosRouteRef = useRef<boolean>(isPosRoute);
 
   const { data: recentTransactionsData } = useTransactions(
     { page: 1, limit: 8 },
     isReady && Boolean(user),
   );
 
+  // Otomatis mengecil saat baru masuk ke rute /.../pos, namun tetap bebas di-expand/collapse manual
   useEffect(() => {
-    setReadNotifIds(getStoredReadIds());
-  }, []);
+    const wasPos = prevIsPosRouteRef.current;
+    prevIsPosRouteRef.current = isPosRoute;
 
-  useEffect(() => {
-    const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
-    if (saved !== null) {
-      setIsCollapsed(saved === "true");
-    } else {
-      setIsCollapsed(isPosRoute);
+    if (!wasPos && isPosRoute) {
+      const timer = window.setTimeout(() => {
+        setIsCollapsed(true);
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [isPosRoute]);
 
   const handleToggleCollapse = () => {
     setIsCollapsed((prev) => {
       const next = !prev;
-      localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next));
+      } catch {}
       return next;
     });
   };
@@ -91,15 +107,17 @@ export default function Sidebar() {
   useEffect(() => {
     const sync = () => {
       setUser(getStoredUser());
+      setReadNotifIds(getStoredReadIds());
       setIsReady(true);
     };
 
-    sync();
+    const timer = window.setTimeout(sync, 0);
 
     window.addEventListener("storage", sync);
     window.addEventListener("user-state-change", sync);
 
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("storage", sync);
       window.removeEventListener("user-state-change", sync);
     };
@@ -145,7 +163,8 @@ export default function Sidebar() {
   const notifications = useMemo<NotificationItem[]>(() => {
     const txs = recentTransactionsData?.data ?? [];
     return txs.map((tx) => {
-      const statusLabel = TRANSACTION_STATUS_META[tx.status]?.label ?? tx.status;
+      const statusLabel =
+        TRANSACTION_STATUS_META[tx.status]?.label ?? tx.status;
       return {
         id: tx.id,
         title: `Transaksi ${tx.transactionNumber} • ${statusLabel}`,
@@ -161,20 +180,27 @@ export default function Sidebar() {
     [notifications],
   );
 
-  const markAllAsRead = () => {
+  const markAllAsRead = useCallback(() => {
     const allIds = Array.from(
       new Set([...readNotifIds, ...notifications.map((n) => n.id)]),
     );
     setReadNotifIds(allIds);
-    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(allIds));
-  };
+    try {
+      localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(allIds));
+    } catch {}
+  }, [readNotifIds, notifications]);
 
-  const markSingleAsRead = (id: string) => {
-    if (readNotifIds.includes(id)) return;
-    const next = [...readNotifIds, id];
-    setReadNotifIds(next);
-    localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(next));
-  };
+  const markSingleAsRead = useCallback(
+    (id: string) => {
+      if (readNotifIds.includes(id)) return;
+      const next = [...readNotifIds, id];
+      setReadNotifIds(next);
+      try {
+        localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(next));
+      } catch {}
+    },
+    [readNotifIds],
+  );
 
   const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-200/70 select-none">

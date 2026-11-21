@@ -73,6 +73,7 @@ model User {
     email            String    @unique
     password         String
     isActive         Boolean   @default(true)
+    deletedAt        DateTime?
     resetToken       String?   @unique
     resetTokenExpiry DateTime?
     createdAt        DateTime  @default(now())
@@ -83,6 +84,8 @@ model User {
     sessions                Authentication[]
 
     createdTransactions Transaction[] @relation("TransactionCreator")
+
+    @@index([deletedAt])
 }
 
 model Organization {
@@ -104,15 +107,16 @@ model Organization {
 }
 
 model Branch {
-    id             String   @id @default(uuid())
+    id             String    @id @default(uuid())
     organizationId String
     name           String
     code           String
     address        String?
     phone          String?
-    isActive       Boolean  @default(true)
-    createdAt      DateTime @default(now())
-    updatedAt      DateTime @updatedAt
+    isActive       Boolean   @default(true)
+    deletedAt      DateTime?
+    createdAt      DateTime  @default(now())
+    updatedAt      DateTime  @updatedAt
 
     organization Organization   @relation(fields: [organizationId], references: [id])
     members      BranchMember[]
@@ -124,6 +128,7 @@ model Branch {
 
     @@unique([organizationId, code])
     @@index([organizationId])
+    @@index([deletedAt])
 }
 
 model OrganizationMember {
@@ -193,6 +198,7 @@ model Product {
     description    String?
     image          String?
     status         ProductStatus @default(ACTIVE)
+    deletedAt      DateTime?
     createdAt      DateTime      @default(now())
     updatedAt      DateTime      @updatedAt
 
@@ -206,6 +212,7 @@ model Product {
     @@unique([organizationId, barcode])
     @@index([organizationId])
     @@index([categoryId])
+    @@index([deletedAt])
 }
 
 model BranchProduct {

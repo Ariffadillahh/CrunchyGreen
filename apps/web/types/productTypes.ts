@@ -3,12 +3,14 @@ export type ProductStatus = "ACTIVE" | "INACTIVE";
 export interface BranchProductItem {
   id: string;
   branchId: string;
-  price: number;
+  productId?: string;
+  price: number | string;
+  stock?: number;
   isAvailable: boolean;
   branch?: {
     id?: string;
     name: string;
-    code: string;
+    code?: string;
   };
 }
 

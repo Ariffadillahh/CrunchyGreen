@@ -114,15 +114,31 @@ const generateUniqueEan13Barcode = async (
   throw new AppError("Gagal membuat barcode unik, silakan coba lagi", 500);
 };
 
-const invalidateCache = async (organizationId: string): Promise<void> => {
-  const [prodKeys, catKeys] = await Promise.all([
-    redis.keys(`org:${organizationId}:products:*`),
-    redis.keys(`org:${organizationId}:categories*`),
-  ]);
-  const allKeys = [...prodKeys, ...catKeys];
-  if (allKeys.length > 0) {
-    await redis.del(...allKeys);
+const deleteKeysByPattern = async (pattern: string): Promise<void> => {
+  const stream = redis.scanStream({
+    match: pattern,
+    count: 100,
+  });
+
+  const keysToDelete: string[] = [];
+  for await (const keys of stream) {
+    if (Array.isArray(keys) && keys.length > 0) {
+      keysToDelete.push(...keys);
+    }
   }
+
+  if (keysToDelete.length > 0) {
+    await redis.del(...keysToDelete);
+  }
+};
+
+const invalidateCache = async (organizationId: string): Promise<void> => {
+  await Promise.all([
+    deleteKeysByPattern(`org:${organizationId}:products*`),
+    deleteKeysByPattern(`org:${organizationId}:categories*`),
+    deleteKeysByPattern(`org:${organizationId}:branches*`),
+    deleteKeysByPattern(`org:${organizationId}:stock-transfers*`),
+  ]);
 };
 
 export const createProduct = async (
@@ -166,10 +182,12 @@ export const createProduct = async (
     barcode = await generateUniqueEan13Barcode(organizationId);
   }
 
-  let parsedBranchPrices = branchPrices;
-  if (typeof parsedBranchPrices === "string") {
+  let parsedBranchPrices: BranchPriceInput[] | undefined;
+  if (Array.isArray(branchPrices)) {
+    parsedBranchPrices = branchPrices;
+  } else if (typeof branchPrices === "string") {
     try {
-      parsedBranchPrices = JSON.parse(parsedBranchPrices);
+      parsedBranchPrices = JSON.parse(branchPrices) as BranchPriceInput[];
     } catch {
       parsedBranchPrices = undefined;
     }
@@ -218,7 +236,6 @@ export const getProducts = async (
   const cursor = query.cursor || undefined;
   const { search, categoryId, status } = query;
 
-  // Jika user adalah role cabang (bukan OWNER/ADMIN), otomatis ambil branchProducts khusus cabangnya
   const isOrgAdmin =
     user?.organizationRole === "OWNER" || user?.organizationRole === "ADMIN";
   const targetBranchId =
@@ -238,6 +255,7 @@ export const getProducts = async (
 
   const where: Prisma.ProductWhereInput = {
     organizationId,
+    deletedAt: null,
     ...(categoryId && { categoryId }),
     ...(status && { status }),
     ...(search && {
@@ -499,24 +517,9 @@ export const deleteProduct = async (
   const existing = await productRepo.findProductById(organizationId, productId);
   if (!existing) throw new AppError("Produk tidak ditemukan", 404);
 
-  const txCount = await productRepo.countProductTransactions(productId);
-  if (txCount > 0) {
-    throw new AppError(
-      "Produk sudah memiliki riwayat transaksi, silakan nonaktifkan (INACTIVE) saja",
-      400,
-    );
-  }
-
-  await productRepo.deleteProduct(productId);
-
-  if (existing.image) {
-    const oldPublicId = extractPublicIdFromUrl(existing.image);
-    if (oldPublicId) {
-      await deleteFromCloudinary(oldPublicId).catch(() => {});
-    }
-  }
-
+  const deleted = await productRepo.softDeleteProduct(productId);
   await invalidateCache(organizationId);
+  return deleted;
 };
 
 export const updateBranchProductStock = async (
@@ -548,8 +551,8 @@ export const updateBranchProductStock = async (
     );
     await invalidateCache(organizationId);
     return updated;
-  } catch (err: any) {
-    if (err?.message === "INSUFFICIENT_STOCK") {
+  } catch (err: unknown) {
+    if (err instanceof Error && err.message === "INSUFFICIENT_STOCK") {
       throw new AppError("Stok cabang tidak mencukupi", 400);
     }
     throw err;
@@ -570,18 +573,20 @@ export const createStockTransfer = async (
     );
     await invalidateCache(organizationId);
     return result;
-  } catch (err: any) {
-    if (err?.message === "INSUFFICIENT_STOCK") {
-      throw new AppError(
-        "Stok cabang asal tidak mencukupi untuk transfer",
-        400,
-      );
-    }
-    if (err?.message === "BRANCH_NOT_FOUND") {
-      throw new AppError("Cabang asal atau tujuan tidak ditemukan", 404);
-    }
-    if (err?.message === "PRODUCT_NOT_FOUND") {
-      throw new AppError("Produk tidak ditemukan", 404);
+  } catch (err: unknown) {
+    if (err instanceof Error) {
+      if (err.message === "INSUFFICIENT_STOCK") {
+        throw new AppError(
+          "Stok cabang asal tidak mencukupi untuk transfer",
+          400,
+        );
+      }
+      if (err.message === "BRANCH_NOT_FOUND") {
+        throw new AppError("Cabang asal atau tujuan tidak ditemukan", 404);
+      }
+      if (err.message === "PRODUCT_NOT_FOUND") {
+        throw new AppError("Produk tidak ditemukan", 404);
+      }
     }
     throw err;
   }
@@ -591,5 +596,12 @@ export const getStockTransfers = async (
   user: UserSessionContext | undefined,
 ) => {
   const organizationId = await resolveOrganizationId(user);
-  return productRepo.findStockTransfers(organizationId);
+  const cacheKey = `org:${organizationId}:stock-transfers:list`;
+
+  const cached = await redis.get(cacheKey);
+  if (cached) return JSON.parse(cached);
+
+  const transfers = await productRepo.findStockTransfers(organizationId);
+  await redis.set(cacheKey, JSON.stringify(transfers), "EX", CACHE_TTL);
+  return transfers;
 };
