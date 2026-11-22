@@ -10,6 +10,12 @@ export type MemberRoleFilter =
   | "BRANCH_MANAGER"
   | "CASHIER";
 
+type BranchMemberWithOrg = BranchMemberItem & {
+  organizationMemberships?: {
+    role?: "OWNER" | "ADMIN" | string;
+  }[];
+};
+
 interface MemberCardListProps {
   members: BranchMemberItem[];
   isLoading: boolean;
@@ -49,22 +55,14 @@ export default function MemberCardList({
   roleFilter,
   onRoleFilterChange,
 }: MemberCardListProps) {
-  const filterTabs: { id: MemberRoleFilter; label: string }[] = isOrgAdmin
-    ? [
-        { id: "ALL", label: "Semua" },
-        { id: "ORG_ADMIN", label: "Owner / Admin" },
-        { id: "BRANCH_MANAGER", label: "Manager" },
-        { id: "CASHIER", label: "Cashier" },
-      ]
-    : [
-        { id: "ALL", label: "Semua" },
-        { id: "BRANCH_MANAGER", label: "Manager" },
-        { id: "CASHIER", label: "Cashier" },
-      ];
+  const filterTabs: { id: MemberRoleFilter; label: string }[] = [
+    { id: "ALL", label: "Semua" },
+    { id: "BRANCH_MANAGER", label: "Manager" },
+    { id: "CASHIER", label: "Cashier" },
+  ];
 
   return (
     <div className="lg:col-span-7 space-y-4">
-      {/* Filter Role & Search Bar */}
       <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
           {filterTabs.map((tab) => (
@@ -95,7 +93,6 @@ export default function MemberCardList({
         </div>
       </div>
 
-      {/* Grid Kartu Staf */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {[1, 2, 3, 4].map((n) => (
@@ -116,8 +113,9 @@ export default function MemberCardList({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {members.map((member) => {
-            const orgRole = (member as any).organizationMemberships?.[0]?.role;
+          {members.map((rawMember) => {
+            const member = rawMember as BranchMemberWithOrg;
+            const orgRole = member.organizationMemberships?.[0]?.role;
             const branchMembership = member.branchMemberships?.[0];
             const displayRole =
               orgRole === "OWNER"
@@ -175,7 +173,6 @@ export default function MemberCardList({
                   </span>
                 </div>
 
-                {/* Info Cabang (Berguna saat Admin melihat seluruh cabang) */}
                 {isOrgAdmin && branchMembership?.branch?.name && (
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 bg-slate-50 px-2.5 py-1 rounded-lg w-fit">
                     <Store className="w-3 h-3 text-slate-400" />

@@ -2,8 +2,11 @@ import "dotenv/config";
 import express, { Application, Request, Response } from "express";
 import cors, { CorsOptions } from "cors";
 import cookieParser from "cookie-parser";
+import { Worker } from "bullmq";
 import { errorHandler } from "./middlewares/errorHandlerMiddleware.js";
 import { redis } from "./lib/redis.js";
+import { startEmailWorker } from "./workers/email.worker.js";
+import { emailQueue } from "./queues/email.queue.js";
 
 import authRoutes from "./routes/auth.route.js";
 import productRoutes from "./routes/product.routes.js";
@@ -60,10 +63,14 @@ app.use((req: Request, res: Response) => {
 
 app.use(errorHandler);
 
+let emailWorker: Worker | null = null;
+
 const startServer = async () => {
   try {
     await redis.ping();
     console.log("Redis connection verified");
+    emailWorker = startEmailWorker();
+    console.log("📧 Email worker active");
   } catch (error) {
     console.warn(
       "⚠️ Redis tidak terhubung saat startup, server tetap berjalan:",
@@ -71,9 +78,21 @@ const startServer = async () => {
     );
   }
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(`🚀 Server active on http://localhost:${PORT}`);
   });
+
+  const shutdown = async () => {
+    server.close(async () => {
+      if (emailWorker) await emailWorker.close();
+      await emailQueue.close();
+      await redis.quit().catch(() => {});
+      process.exit(0);
+    });
+  };
+
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
 };
 
 startServer();

@@ -56,7 +56,7 @@ export const resetPasswordSchema = Joi.object<ResetPasswordDTO>({
 export const registerMemberSchema = Joi.object<RegisterMemberDTO>({
   name: Joi.string().trim().min(2).max(100).required(),
   email: Joi.string().email().trim().lowercase().required(),
-  password: Joi.string().min(8).max(100).required(),
+  password: Joi.string().min(8).max(100).optional(),
   organizationRole: Joi.string().valid("OWNER", "ADMIN").optional(),
   branchId: Joi.string().uuid().optional(),
   branchRole: Joi.string().valid("BRANCH_MANAGER", "CASHIER").optional(),

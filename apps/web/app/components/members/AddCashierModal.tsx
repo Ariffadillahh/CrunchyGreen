@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { User, Mail, Lock, Eye, EyeOff, Store, Shield } from "lucide-react";
+import React, { useState, useMemo } from "react";
+import { User, Mail, Store, Shield, Info } from "lucide-react";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import { useRegisterMember } from "@/hooks/useMembers";
 import { RegisterMemberPayload } from "@/types/memberTypes";
@@ -32,26 +32,35 @@ export default function AddMemberModal({
 }: AddMemberModalProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-
   const [selectedRole, setSelectedRole] = useState<
     "CASHIER" | "BRANCH_MANAGER" | "ADMIN"
   >("CASHIER");
-  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+  const [customBranchId, setCustomBranchId] = useState<string>("");
 
-  useEffect(() => {
-    if (isOpen) {
-      setSelectedRole("CASHIER");
-      if (!isOrgAdmin) {
-        setSelectedBranchId(lockedBranchId || "");
-      } else {
-        setSelectedBranchId(defaultSelectedBranchId || branches[0]?.id || "");
-      }
+  const effectiveBranchId = useMemo(() => {
+    if (!isOrgAdmin) return lockedBranchId || "";
+    if (customBranchId && branches.some((b) => b.id === customBranchId)) {
+      return customBranchId;
     }
-  }, [isOpen, isOrgAdmin, lockedBranchId, defaultSelectedBranchId, branches]);
+    return defaultSelectedBranchId || branches[0]?.id || "";
+  }, [
+    isOrgAdmin,
+    lockedBranchId,
+    customBranchId,
+    branches,
+    defaultSelectedBranchId,
+  ]);
 
   const { mutate: registerMember, isPending } = useRegisterMember();
+
+  const handleClose = () => {
+    if (isPending) return;
+    setName("");
+    setEmail("");
+    setSelectedRole("CASHIER");
+    setCustomBranchId("");
+    onClose();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,16 +68,14 @@ export default function AddMemberModal({
     const payload: RegisterMemberPayload =
       selectedRole === "ADMIN"
         ? {
-            name,
-            email,
-            password,
+            name: name.trim(),
+            email: email.trim(),
             organizationRole: "ADMIN",
           }
         : {
-            name,
-            email,
-            password,
-            branchId: isOrgAdmin ? selectedBranchId : lockedBranchId,
+            name: name.trim(),
+            email: email.trim(),
+            branchId: effectiveBranchId,
             branchRole: isOrgAdmin ? selectedRole : "CASHIER",
           };
 
@@ -76,21 +83,28 @@ export default function AddMemberModal({
       onSuccess: () => {
         setName("");
         setEmail("");
-        setPassword("");
+        setSelectedRole("CASHIER");
+        setCustomBranchId("");
         onClose();
       },
     });
   };
+
+  const isAdminRoleSelected = isOrgAdmin && selectedRole === "ADMIN";
+
   return (
     <BaseModal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       title={isOrgAdmin ? "Tambah Anggota Tim" : "Tambah Cashier Baru"}
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Pilihan Role & Cabang */}
         {isOrgAdmin ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div
+            className={`grid gap-3 ${
+              isAdminRoleSelected ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"
+            }`}
+          >
             <div>
               <label className="block mb-1.5 text-xs font-semibold text-slate-700">
                 Role Akun
@@ -113,7 +127,7 @@ export default function AddMemberModal({
               </div>
             </div>
 
-            {selectedRole !== "ADMIN" && (
+            {!isAdminRoleSelected && (
               <div>
                 <label className="block mb-1.5 text-xs font-semibold text-slate-700">
                   Pilih Cabang
@@ -121,8 +135,8 @@ export default function AddMemberModal({
                 <div className="relative">
                   <Store className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <select
-                    value={selectedBranchId}
-                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    value={effectiveBranchId}
+                    onChange={(e) => setCustomBranchId(e.target.value)}
                     required
                     className="w-full pl-9 pr-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
                   >
@@ -148,7 +162,6 @@ export default function AddMemberModal({
           </div>
         )}
 
-        {/* Nama Lengkap */}
         <div>
           <label className="block mb-1.5 text-xs font-semibold text-slate-700">
             Nama Lengkap
@@ -166,7 +179,6 @@ export default function AddMemberModal({
           </div>
         </div>
 
-        {/* Email */}
         <div>
           <label className="block mb-1.5 text-xs font-semibold text-slate-700">
             Email Login
@@ -184,41 +196,20 @@ export default function AddMemberModal({
           </div>
         </div>
 
-        {/* Password */}
-        <div>
-          <label className="block mb-1.5 text-xs font-semibold text-slate-700">
-            Password Awal
-          </label>
-          <div className="relative">
-            <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-            <input
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimal 6 karakter"
-              minLength={6}
-              required
-              className="w-full pl-10 pr-10 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900 transition-all"
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-neutral-900 cursor-pointer"
-            >
-              {showPassword ? (
-                <EyeOff className="w-4 h-4" />
-              ) : (
-                <Eye className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
+          <Info className="w-4 h-4 text-neutral-700 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            Password sementara akan dibuat secara otomatis oleh sistem dan
+            dikirim langsung ke alamat email anggota yang didaftarkan.
+          </p>
         </div>
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
             type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer"
+            disabled={isPending}
+            onClick={handleClose}
+            className="px-4 py-2.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
           >
             Batal
           </button>
@@ -227,7 +218,7 @@ export default function AddMemberModal({
             disabled={isPending}
             className="px-5 py-2.5 text-xs font-semibold text-white bg-[#222222] hover:bg-black rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
           >
-            {isPending ? "Menyimpan..." : "Simpan Anggota"}
+            {isPending ? "Menyimpan..." : "Simpan & Kirim Email"}
           </button>
         </div>
       </form>

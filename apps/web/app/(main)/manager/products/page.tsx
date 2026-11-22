@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import toast from "react-hot-toast";
 import {
   Search,
@@ -13,6 +19,7 @@ import {
   Save,
   ArrowLeftRight,
   Boxes,
+  Store,
 } from "lucide-react";
 import {
   useInfiniteProducts,
@@ -22,6 +29,7 @@ import { useCategories } from "@/hooks/useCategories";
 import { useBranches } from "@/hooks/useBranches";
 import { useCreateStockTransfer } from "@/hooks/useStockTransfers";
 import { ProductItem, ProductStatus } from "@/types/productTypes";
+import { UserState } from "@/types/navigationTypes";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import { downloadProductBarcodePng } from "@/lib/downloadBarcode";
@@ -34,7 +42,36 @@ function formatRupiah(amount: number) {
   }).format(amount);
 }
 
+const emptySubscribe = () => () => {};
+let cachedUserRaw: string | null = null;
+let cachedUserSnapshot: UserState | null = null;
+
+function getStoredUserSnapshot(): UserState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
+    if (raw === cachedUserRaw) return cachedUserSnapshot;
+    cachedUserRaw = raw;
+    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
+    return cachedUserSnapshot;
+  } catch {
+    return null;
+  }
+}
+
 export default function ManagerProductsPage() {
+  const currentUser = useSyncExternalStore(
+    emptySubscribe,
+    getStoredUserSnapshot,
+    () => null,
+  );
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
+  const [selectedBranchId, setSelectedBranchId] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
@@ -62,15 +99,44 @@ export default function ManagerProductsPage() {
     return () => clearTimeout(timer);
   }, [searchInput]);
 
+  const orgRole =
+    currentUser?.organizationMemberships?.[0]?.role ||
+    currentUser?.organizations?.[0]?.role;
+  const isOrgAdmin = orgRole === "OWNER" || orgRole === "ADMIN";
+
+  const userBranchMembership =
+    currentUser?.branchMemberships?.[0] || currentUser?.branches?.[0];
+  const managerBranchId = userBranchMembership?.branch?.id;
+  const managerBranchName = userBranchMembership?.branch?.name || "Cabang Anda";
+
   const { data: categories = [] } = useCategories();
-  const { data: branches = [] } = useBranches();
-  const { data, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage } =
-    useInfiniteProducts({
-      search: debouncedSearch || undefined,
-      categoryId: selectedCategoryId || undefined,
-      status: selectedStatus || undefined,
-      limit: 12,
-    });
+  const { data: branches = [], isLoading: isLoadingBranches } =
+    useBranches(true);
+
+  const resolvedAdminBranchId = useMemo(() => {
+    if (branches.length === 0) return "";
+    const exists = branches.some((b) => b.id === selectedBranchId);
+    return exists ? selectedBranchId : branches[0].id;
+  }, [branches, selectedBranchId]);
+
+  const effectiveBranchId = isOrgAdmin
+    ? resolvedAdminBranchId
+    : managerBranchId || resolvedAdminBranchId;
+
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+  } = useInfiniteProducts({
+    branchId: effectiveBranchId || undefined,
+    search: debouncedSearch || undefined,
+    categoryId: selectedCategoryId || undefined,
+    status: selectedStatus || undefined,
+    limit: 12,
+  });
 
   const { mutate: saveBranchPricing, isPending: isSavingPricing } =
     useSetBranchProductPricing();
@@ -83,6 +149,11 @@ export default function ManagerProductsPage() {
     [data],
   );
   const totalProducts = data?.pages[0]?.meta.total ?? 0;
+  const isSwitchingBranch =
+    !isHydrated ||
+    isLoading ||
+    isLoadingBranches ||
+    (isFetching && !isFetchingNextPage);
 
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
@@ -104,7 +175,9 @@ export default function ManagerProductsPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   const openPricingModal = (product: ProductItem) => {
-    const existing = product.branchProducts?.[0];
+    const existing =
+      product.branchProducts?.find((bp) => bp.branchId === effectiveBranchId) ??
+      product.branchProducts?.[0];
     setEditingPricingProduct(product);
     setPriceInput(existing ? String(Math.round(Number(existing.price))) : "");
     setStockInput(existing?.stock !== undefined ? String(existing.stock) : "0");
@@ -115,6 +188,11 @@ export default function ManagerProductsPage() {
     e.preventDefault();
     if (!editingPricingProduct) return;
 
+    if (!effectiveBranchId) {
+      toast.error("Cabang belum dipilih");
+      return;
+    }
+
     if (!priceInput) {
       toast.error("Harga jual wajib diisi");
       return;
@@ -122,7 +200,7 @@ export default function ManagerProductsPage() {
 
     saveBranchPricing(
       {
-        branchId: "me",
+        branchId: effectiveBranchId,
         productId: editingPricingProduct.id,
         price: Number(priceInput),
         stock: Math.max(0, Number(stockInput) || 0),
@@ -137,10 +215,10 @@ export default function ManagerProductsPage() {
   };
 
   const openTransferModal = (defaultProductId?: string) => {
-    const firstBranchId = branches[0]?.id || "";
-    const secondBranchId = branches[1]?.id || "";
-    setFromBranchId(firstBranchId);
-    setToBranchId(secondBranchId);
+    const sourceId = effectiveBranchId || branches[0]?.id || "";
+    const targetId = branches.find((b) => b.id !== sourceId)?.id || "";
+    setFromBranchId(sourceId);
+    setToBranchId(targetId);
     setTransferProductId(defaultProductId || products[0]?.id || "");
     setTransferQty("1");
     setTransferNotes("");
@@ -198,17 +276,51 @@ export default function ManagerProductsPage() {
     <div className="space-y-6 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
-          {isLoading ? (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 animate-pulse">
-              <div className="w-3.5 h-3.5 rounded bg-neutral-300" />
-              <div className="w-28 h-3 rounded bg-neutral-300" />
-            </div>
-          ) : (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
-              <Package className="w-3.5 h-3.5" />
-              <span>Total {totalProducts} Produk Katalog</span>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {isLoadingBranches && isOrgAdmin ? (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 animate-pulse">
+                <div className="w-3.5 h-3.5 rounded bg-neutral-300" />
+                <div className="w-28 h-3 rounded bg-neutral-300" />
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
+                <Store className="w-3.5 h-3.5" />
+                {isOrgAdmin ? (
+                  <select
+                    value={resolvedAdminBranchId}
+                    onChange={(e) => setSelectedBranchId(e.target.value)}
+                    disabled={branches.length === 0}
+                    className="bg-transparent font-semibold text-neutral-900 focus:outline-none cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {branches.length === 0 ? (
+                      <option value="">Belum ada cabang</option>
+                    ) : (
+                      branches.map((branch) => (
+                        <option key={branch.id} value={branch.id}>
+                          {branch.name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                ) : (
+                  <span>{managerBranchName}</span>
+                )}
+              </div>
+            )}
+
+            {isSwitchingBranch ? (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 animate-pulse">
+                <div className="w-3.5 h-3.5 rounded bg-neutral-300" />
+                <div className="w-28 h-3 rounded bg-neutral-300" />
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
+                <Package className="w-3.5 h-3.5" />
+                <span>Total {totalProducts} Produk Katalog</span>
+              </div>
+            )}
+          </div>
+
           <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight pt-1">
             Harga, Stok &amp; Transfer Cabang
           </h1>
@@ -221,7 +333,8 @@ export default function ManagerProductsPage() {
         <button
           type="button"
           onClick={() => openTransferModal()}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl transition-colors shrink-0 cursor-pointer"
+          disabled={!effectiveBranchId}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl transition-colors shrink-0 cursor-pointer disabled:opacity-50"
         >
           <ArrowLeftRight className="w-4 h-4" />
           <span>Transfer Stok</span>
@@ -279,7 +392,7 @@ export default function ManagerProductsPage() {
         </div>
       </div>
 
-      {isLoading ? (
+      {isSwitchingBranch ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
           {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
             <div
@@ -301,7 +414,10 @@ export default function ManagerProductsPage() {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {products.map((product) => {
-              const branchConfig = product.branchProducts?.[0];
+              const branchConfig =
+                product.branchProducts?.find(
+                  (bp) => bp.branchId === effectiveBranchId,
+                ) ?? product.branchProducts?.[0];
               const isMasterInactive = product.status === "INACTIVE";
               const currentStock = branchConfig?.stock ?? 0;
 
@@ -391,7 +507,7 @@ export default function ManagerProductsPage() {
                   <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
                     <button
                       type="button"
-                      disabled={isMasterInactive}
+                      disabled={isMasterInactive || !effectiveBranchId}
                       onClick={() => openPricingModal(product)}
                       className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#222222] hover:bg-black transition-colors disabled:opacity-40 cursor-pointer"
                     >

@@ -1,14 +1,24 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import toast from "react-hot-toast";
 import {
   stockTransferService,
   CreateStockTransferPayload,
+  StockTransferFilterParams,
 } from "@/services/stockTransferService";
 
-export const useStockTransfers = () => {
+interface ApiErrorResponse {
+  message?: string;
+}
+
+export const useStockTransfers = (
+  params?: StockTransferFilterParams,
+  enabled = true,
+) => {
   return useQuery({
-    queryKey: ["stock-transfers"],
-    queryFn: stockTransferService.getAll,
+    queryKey: ["stock-transfers", params],
+    queryFn: () => stockTransferService.getAll(params),
+    enabled,
   });
 };
 
@@ -23,9 +33,9 @@ export const useCreateStockTransfer = () => {
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["stock-transfers"] });
     },
-    onError: (err: any) => {
+    onError: (err: AxiosError<ApiErrorResponse>) => {
       toast.error(
-        err?.response?.data?.message || "Gagal melakukan transfer stok",
+        err.response?.data?.message || "Gagal melakukan transfer stok",
       );
     },
   });

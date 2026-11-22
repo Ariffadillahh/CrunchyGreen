@@ -10,7 +10,7 @@ const isTls = process.env.REDIS_URL.startsWith("rediss://");
 export const redis = new Redis(process.env.REDIS_URL, {
   maxRetriesPerRequest: 3,
   connectTimeout: 10000,
-  family: 4, // Memaksa IPv4 untuk mencegah ETIMEDOUT pada jaringan Windows/ISP tertentu
+  family: 4,
   ...(isTls && {
     tls: { rejectUnauthorized: false },
   }),
@@ -22,6 +22,18 @@ export const redis = new Redis(process.env.REDIS_URL, {
     return Math.min(times * 200, 2000);
   },
 });
+
+export const createBullMQConnection = () => {
+  return new Redis(process.env.REDIS_URL!, {
+    maxRetriesPerRequest: null,
+    enableReadyCheck: false,
+    connectTimeout: 10000,
+    family: 4,
+    ...(isTls && {
+      tls: { rejectUnauthorized: false },
+    }),
+  });
+};
 
 redis.on("connect", () => {
   console.log("Redis connected successfully");

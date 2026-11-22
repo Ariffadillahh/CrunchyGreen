@@ -1,0 +1,119 @@
+import nodemailer from "nodemailer";
+
+const smtpPort = Number(process.env.SMTP_PORT) || 465;
+const smtpSecure =
+  process.env.SMTP_SECURE !== undefined
+    ? process.env.SMTP_SECURE === "true"
+    : smtpPort === 465;
+
+export const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: smtpPort,
+  secure: smtpSecure,
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
+
+export interface SendResetPasswordEmailParams {
+  to: string;
+  name: string;
+  resetUrl: string;
+}
+
+export const sendResetPasswordEmail = async ({
+  to,
+  name,
+  resetUrl,
+}: SendResetPasswordEmailParams): Promise<void> => {
+  const from =
+    process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; color: #171717;">
+      <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700;">Reset Password Akun</h2>
+      <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #525252;">
+        Halo <strong>${name}</strong>, kami menerima permintaan untuk mengatur ulang password akun Crunchy Green POS Anda.
+      </p>
+      <div style="margin: 24px 0;">
+        <a href="${resetUrl}" style="display: inline-block; background-color: #222222; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 10px;">
+          Reset Password Sekarang
+        </a>
+      </div>
+      <p style="margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: #737373;">
+        Tautan ini hanya berlaku selama <strong>1 jam</strong>. Jika tombol di atas tidak berfungsi, salin dan tempel URL berikut ke browser Anda:
+      </p>
+      <p style="margin: 0 0 16px; font-size: 12px; word-break: break-all; color: #2563eb;">
+        ${resetUrl}
+      </p>
+      <hr style="border: none; border-top: 1px solid #f1f5f9; margin: 20px 0;" />
+      <p style="margin: 0; font-size: 11px; color: #94a3b8;">
+        Jika Anda tidak meminta pengaturan ulang password, abaikan email ini. Akun Anda tetap aman.
+      </p>
+    </div>
+  `;
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: "Instruksi Reset Password - Crunchy Green POS",
+    html,
+  });
+};
+
+export interface SendMemberCredentialsEmailParams {
+  to: string;
+  name: string;
+  email: string;
+  temporaryPassword: string;
+  roleLabel: string;
+  branchName?: string;
+  loginUrl: string;
+}
+
+export const sendMemberCredentialsEmail = async ({
+  to,
+  name,
+  email,
+  temporaryPassword,
+  roleLabel,
+  branchName,
+  loginUrl,
+}: SendMemberCredentialsEmailParams): Promise<void> => {
+  const from =
+    process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; color: #171717;">
+      <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700;">Selamat Datang di Crunchy Green POS</h2>
+      <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #525252;">
+        Halo <strong>${name}</strong>, akun Anda telah dibuat sebagai <strong>${roleLabel}</strong>${branchName ? ` untuk cabang <strong>${branchName}</strong>` : ""}. Berikut adalah kredensial login Anda:
+      </p>
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;">
+        <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
+          <strong>Email:</strong> ${email}
+        </p>
+        <p style="margin: 0; font-size: 13px; color: #475569;">
+          <strong>Password Sementara:</strong>
+          <span style="font-family: monospace; font-size: 15px; font-weight: 700; color: #171717; background: #e2e8f0; padding: 2px 8px; border-radius: 6px;">${temporaryPassword}</span>
+        </p>
+      </div>
+      <div style="margin: 24px 0;">
+        <a href="${loginUrl}" style="display: inline-block; background-color: #222222; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 10px;">
+          Masuk ke Aplikasi
+        </a>
+      </div>
+      <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #737373;">
+        Demi keamanan akun, segera ubah password sementara Anda melalui menu pengaturan profil setelah berhasil login.
+      </p>
+    </div>
+  `;
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: "Akun Baru Crunchy Green POS - Informasi Login",
+    html,
+  });
+};

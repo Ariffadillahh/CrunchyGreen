@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useSyncExternalStore } from "react";
 import { UserPlus, Store } from "lucide-react";
 import { useBranchMembers, useBranchAuthLogs } from "@/hooks/useMembers";
 import { UserState } from "@/types/navigationTypes";
@@ -12,13 +12,27 @@ import AddMemberModal from "./AddCashierModal";
 
 interface MembersWorkspaceProps {
   branches?: BranchOption[];
+  isLoadingBranches?: boolean;
 }
 
-function getStoredUser(): UserState | null {
+interface MemberWithOrgRoles {
+  organizationMemberships?: { role?: string }[];
+}
+
+const emptySubscribe = () => () => {};
+let cachedUserRaw: string | null = null;
+let cachedUserSnapshot: UserState | null = null;
+
+function getStoredUserSnapshot(): UserState | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as UserState) : null;
+    if (raw === cachedUserRaw) {
+      return cachedUserSnapshot;
+    }
+    cachedUserRaw = raw;
+    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
+    return cachedUserSnapshot;
   } catch {
     return null;
   }
@@ -26,9 +40,18 @@ function getStoredUser(): UserState | null {
 
 export default function MembersWorkspace({
   branches = [],
+  isLoadingBranches = false,
 }: MembersWorkspaceProps) {
-  const [currentUser, setCurrentUser] = useState<UserState | null>(null);
-  const [isUserLoaded, setIsUserLoaded] = useState(false);
+  const currentUser = useSyncExternalStore(
+    emptySubscribe,
+    getStoredUserSnapshot,
+    () => null,
+  );
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
 
   const [adminSelectedBranchId, setAdminSelectedBranchId] =
     useState<string>("");
@@ -37,11 +60,6 @@ export default function MembersWorkspace({
   const [roleFilter, setRoleFilter] = useState<MemberRoleFilter>("ALL");
   const [logPage, setLogPage] = useState(1);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-
-  useEffect(() => {
-    setCurrentUser(getStoredUser());
-    setIsUserLoaded(true);
-  }, []);
 
   const orgRole =
     currentUser?.organizationMemberships?.[0]?.role ||
@@ -53,17 +71,23 @@ export default function MembersWorkspace({
   const managerBranchId = userBranchMembership?.branch?.id;
   const managerBranchName = userBranchMembership?.branch?.name || "Cabang Anda";
 
+  const resolvedAdminBranchId = useMemo(() => {
+    if (branches.length === 0) return "";
+    const exists = branches.some((b) => b.id === adminSelectedBranchId);
+    return exists ? adminSelectedBranchId : branches[0].id;
+  }, [branches, adminSelectedBranchId]);
+
   const effectiveBranchId = isOrgAdmin
-    ? adminSelectedBranchId || undefined
+    ? resolvedAdminBranchId || undefined
     : managerBranchId;
 
-  const isQueryEnabled =
-    isUserLoaded && (isOrgAdmin || Boolean(managerBranchId));
+  const isQueryEnabled = isHydrated && Boolean(effectiveBranchId);
 
-  const { data: members = [], isLoading: isLoadingMembers } = useBranchMembers(
-    effectiveBranchId,
-    isQueryEnabled,
-  );
+  const {
+    data: members = [],
+    isLoading: isLoadingMembers,
+    isFetching: isFetchingMembers,
+  } = useBranchMembers(effectiveBranchId, isQueryEnabled);
 
   const {
     data: authLogsData,
@@ -79,7 +103,6 @@ export default function MembersWorkspace({
     totalPages: 1,
   };
 
-  // Kumpulkan daftar cabang dari prop branches atau dari data member yang tampil
   const availableBranches = useMemo<BranchOption[]>(() => {
     if (branches.length > 0) return branches;
     const map = new Map<string, string>();
@@ -92,7 +115,8 @@ export default function MembersWorkspace({
 
   const filteredMembers = useMemo(() => {
     return members.filter((member) => {
-      const mOrgRole = (member as any).organizationMemberships?.[0]?.role;
+      const mOrgRole = (member as MemberWithOrgRoles)
+        .organizationMemberships?.[0]?.role;
       const mBranchRole = member.branchMemberships?.[0]?.role;
 
       const matchRole =
@@ -133,28 +157,39 @@ export default function MembersWorkspace({
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
-            <Store className="w-3.5 h-3.5" />
-            {isOrgAdmin ? (
-              <select
-                value={adminSelectedBranchId}
-                onChange={(e) => {
-                  setAdminSelectedBranchId(e.target.value);
-                  setLogPage(1);
-                }}
-                className="bg-transparent font-semibold text-neutral-900 focus:outline-none cursor-pointer"
-              >
-                <option value="">Semua Cabang</option>
-                {availableBranches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <span>{managerBranchName}</span>
-            )}
-          </div>
+          {isLoadingBranches && isOrgAdmin ? (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-neutral-100 animate-pulse">
+              <div className="w-3.5 h-3.5 rounded bg-neutral-300" />
+              <div className="w-28 h-3 rounded bg-neutral-300" />
+            </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
+              <Store className="w-3.5 h-3.5" />
+              {isOrgAdmin ? (
+                <select
+                  value={resolvedAdminBranchId}
+                  onChange={(e) => {
+                    setAdminSelectedBranchId(e.target.value);
+                    setLogPage(1);
+                  }}
+                  disabled={availableBranches.length === 0}
+                  className="bg-transparent font-semibold text-neutral-900 focus:outline-none cursor-pointer disabled:cursor-not-allowed"
+                >
+                  {availableBranches.length === 0 ? (
+                    <option value="">Belum ada cabang</option>
+                  ) : (
+                    availableBranches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              ) : (
+                <span>{managerBranchName}</span>
+              )}
+            </div>
+          )}
 
           <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight pt-1">
             {isOrgAdmin
@@ -171,7 +206,8 @@ export default function MembersWorkspace({
         <button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer"
+          disabled={isOrgAdmin && !resolvedAdminBranchId}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl shadow-xs transition-colors shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <UserPlus className="w-4 h-4" />
           <span>{isOrgAdmin ? "Tambah Member" : "Tambah Cashier"}</span>
@@ -183,12 +219,13 @@ export default function MembersWorkspace({
         cashiers={stats.cashiers}
         activeOnline={stats.activeOnline}
         isOrgAdmin={isOrgAdmin}
+        isLoading={isLoadingBranches || isLoadingMembers || isFetchingMembers}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <MemberCardList
           members={filteredMembers}
-          isLoading={isLoadingMembers}
+          isLoading={isLoadingBranches || isLoadingMembers || isFetchingMembers}
           isOrgAdmin={isOrgAdmin}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -198,7 +235,7 @@ export default function MembersWorkspace({
 
         <AuthActivityLogsCard
           logs={authLogs}
-          isLoading={isLoadingLogs}
+          isLoading={isLoadingBranches || isLoadingLogs || isFetchingLogs}
           isFetching={isFetchingLogs}
           pagination={pagination}
           onPageChange={setLogPage}
@@ -215,7 +252,7 @@ export default function MembersWorkspace({
         lockedBranchId={managerBranchId}
         lockedBranchName={managerBranchName}
         branches={availableBranches}
-        defaultSelectedBranchId={adminSelectedBranchId || undefined}
+        defaultSelectedBranchId={resolvedAdminBranchId || undefined}
       />
     </div>
   );

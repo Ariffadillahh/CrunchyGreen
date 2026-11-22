@@ -11,6 +11,10 @@ import {
   RegisterMemberDTO,
   ResetPasswordDTO,
 } from "../schema/auth.schema.js";
+import {
+  enqueueForgotPasswordEmail,
+  enqueueMemberCredentialsEmail,
+} from "../queues/email.queue.js";
 
 const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || "access-secret";
 const ACCESS_TOKEN_EXPIRES_IN = "15m";
@@ -74,6 +78,30 @@ const generateTokens = async (
   return { accessToken, refreshToken: rawRefreshToken };
 };
 
+const generateRandomPassword = (length = 10): string => {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const all = upper + lower + digits;
+
+  const chars = [
+    upper[crypto.randomInt(0, upper.length)],
+    lower[crypto.randomInt(0, lower.length)],
+    digits[crypto.randomInt(0, digits.length)],
+  ];
+
+  for (let i = chars.length; i < length; i++) {
+    chars.push(all[crypto.randomInt(0, all.length)]);
+  }
+
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+
+  return chars.join("");
+};
+
 export const login = async (data: LoginDTO) => {
   const user = await authRepo.findUserByEmail(data.email);
   if (!user) throw new AppError("Email atau password salah", 401);
@@ -111,16 +139,23 @@ export const refreshToken = async (data: RefreshTokenDTO) => {
 
 export const forgotPassword = async (data: ForgotPasswordDTO) => {
   const user = await authRepo.findUserByEmail(data.email);
-  if (!user)
+  if (!user || !user.isActive) {
     return {
       message: "Jika email terdaftar, instruksi reset password telah dikirim",
     };
+  }
 
   const rawResetToken = crypto.randomBytes(32).toString("hex");
   const hashedResetToken = hashToken(rawResetToken);
   const expiry = new Date(Date.now() + 60 * 60 * 1000);
 
   await authRepo.setResetToken(user.id, hashedResetToken, expiry);
+
+  await enqueueForgotPasswordEmail({
+    email: user.email,
+    name: user.name,
+    resetToken: rawResetToken,
+  });
 
   return {
     message: "Jika email terdaftar, instruksi reset password telah dikirim",
@@ -191,7 +226,6 @@ export const registerMember = async (
   const existing = await authRepo.findUserByEmail(data.email);
   if (existing) throw new AppError("Email sudah terdaftar", 409);
 
-  // Jika requester adalah BRANCH_MANAGER, paksa hanya boleh buat CASHIER di cabangnya sendiri
   if (requester.role === "BRANCH_MANAGER") {
     if (!requester.branchId) {
       throw new AppError("Anda tidak terhubung ke cabang manapun", 403);
@@ -213,18 +247,22 @@ export const registerMember = async (
     data.branchRole = "CASHIER";
   }
 
+  let branchName: string | undefined;
   if (data.branchId) {
     const branch = await authRepo.findBranchById(
       requester.organizationId,
       data.branchId,
     );
-    if (!branch)
+    if (!branch) {
       throw new AppError("Cabang tidak ditemukan di organisasi ini", 404);
+    }
+    branchName = branch.name;
   }
 
-  const hashedPassword = await argon2.hash(data.password);
+  const plainPassword = data.password?.trim() || generateRandomPassword(10);
+  const hashedPassword = await argon2.hash(plainPassword);
 
-  return authRepo.createMemberWithRoles({
+  const createdUser = await authRepo.createMemberWithRoles({
     name: data.name,
     email: data.email,
     password: hashedPassword,
@@ -233,6 +271,23 @@ export const registerMember = async (
     branchId: data.branchId,
     branchRole: data.branchRole,
   });
+
+  const roleLabel =
+    data.organizationRole === "ADMIN"
+      ? "Admin Organisasi"
+      : data.branchRole === "BRANCH_MANAGER"
+        ? "Branch Manager"
+        : "Cashier";
+
+  await enqueueMemberCredentialsEmail({
+    email: data.email,
+    name: data.name,
+    temporaryPassword: plainPassword,
+    roleLabel,
+    branchName,
+  });
+
+  return createdUser;
 };
 
 export const getBranchMembers = async (

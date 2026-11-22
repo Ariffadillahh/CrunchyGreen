@@ -1,0 +1,51 @@
+import { Queue } from "bullmq";
+import { createBullMQConnection } from "../lib/redis.js";
+
+export interface ForgotPasswordEmailJobData {
+  email: string;
+  name: string;
+  resetToken: string;
+}
+
+export interface MemberCredentialsEmailJobData {
+  email: string;
+  name: string;
+  temporaryPassword: string;
+  roleLabel: string;
+  branchName?: string;
+}
+
+export type EmailJobData =
+  | ForgotPasswordEmailJobData
+  | MemberCredentialsEmailJobData;
+
+export const EMAIL_QUEUE_NAME = "email-notifications";
+
+export const emailQueue = new Queue<EmailJobData>(EMAIL_QUEUE_NAME, {
+  connection: createBullMQConnection(),
+  defaultJobOptions: {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 3000,
+    },
+    removeOnComplete: 100,
+    removeOnFail: 200,
+  },
+});
+
+export const enqueueForgotPasswordEmail = async (
+  data: ForgotPasswordEmailJobData,
+): Promise<void> => {
+  await emailQueue.add("send-forgot-password", data, {
+    jobId: `forgot-pwd-${data.email}-${Date.now()}`,
+  });
+};
+
+export const enqueueMemberCredentialsEmail = async (
+  data: MemberCredentialsEmailJobData,
+): Promise<void> => {
+  await emailQueue.add("send-member-credentials", data, {
+    jobId: `member-cred-${data.email}-${Date.now()}`,
+  });
+};

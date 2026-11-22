@@ -57,7 +57,7 @@ export interface PaginatedBranchAuthLogs {
 export interface RegisterMemberPayload {
   name: string;
   email: string;
-  password: string;
+  password?: string;
   organizationRole?: "ADMIN";
   branchId?: string;
   branchRole?: "BRANCH_MANAGER" | "CASHIER";
