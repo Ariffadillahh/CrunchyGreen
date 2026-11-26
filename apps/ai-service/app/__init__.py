@@ -1,0 +1,1 @@
+"""CrunchyGreen AI Service package."""
