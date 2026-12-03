@@ -1,11 +1,8 @@
-import "dotenv/config";
 import express, { Application, Request, Response } from "express";
 import cors, { CorsOptions } from "cors";
 import cookieParser from "cookie-parser";
-import { Worker } from "bullmq";
 import { errorHandler } from "./middlewares/errorHandlerMiddleware.js";
 import { redis } from "./lib/redis.js";
-import { startEmailWorker } from "./workers/email.worker.js";
 import { emailQueue } from "./queues/email.queue.js";
 
 import authRoutes from "./routes/auth.route.js";
@@ -18,21 +15,28 @@ import { apiLimiter } from "./middlewares/rateLimiterMiddleware.js";
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
 
-const allowedOrigins = [process.env.FRONTEND_URL].filter(Boolean) as string[];
+const allowedOrigins = (process.env.FRONTEND_URL || "http://localhost:3000")
+  .split(",")
+  .map((url) => url.trim().replace(/\/$/, ""))
+  .filter(Boolean);
 
 const corsOptions: CorsOptions = {
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin)) {
-      callback(null, true);
-    } else {
-      callback(
-        new Error("Akses ditolak oleh kebijakan ARIF FADILLAH WICAKSONO"),
-      );
+    if (!origin) {
+      return callback(null, true);
     }
+
+    const normalizedOrigin = origin.replace(/\/$/, "");
+    if (allowedOrigins.includes(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  optionsSuccessStatus: 204,
 };
 
 app.use(cors(corsOptions));
@@ -63,14 +67,10 @@ app.use((req: Request, res: Response) => {
 
 app.use(errorHandler);
 
-let emailWorker: Worker | null = null;
-
 const startServer = async () => {
   try {
     await redis.ping();
     console.log("Redis connection verified");
-    emailWorker = startEmailWorker();
-    console.log("📧 Email worker active");
   } catch (error) {
     console.warn(
       "⚠️ Redis tidak terhubung saat startup, server tetap berjalan:",
@@ -84,7 +84,6 @@ const startServer = async () => {
 
   const shutdown = async () => {
     server.close(async () => {
-      if (emailWorker) await emailWorker.close();
       await emailQueue.close();
       await redis.quit().catch(() => {});
       process.exit(0);

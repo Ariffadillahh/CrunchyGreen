@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { OrganizationRole, BranchRole } from "../generated/prisma/client.js";
+import { OrganizationRole, BranchRole } from "@crunchygreen/database";
 
 export const findUserByEmail = (email: string) => {
   return prisma.user.findUnique({

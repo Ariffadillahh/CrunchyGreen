@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/prisma.js";
-import { DiscountType } from "../../generated/prisma/client.js";
+import { DiscountType } from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import {
   CreateDiscountDTO,

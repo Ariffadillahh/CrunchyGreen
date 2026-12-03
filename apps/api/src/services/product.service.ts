@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { redis } from "../lib/redis.js";
-import { Prisma, ProductStatus } from "../generated/prisma/client.js";
+import { Prisma, ProductStatus } from "@crunchygreen/database";
 import * as productRepo from "../repositories/product.repository.js";
 import * as categoryRepo from "../repositories/category.repository.js";
 import { AppError } from "../middlewares/errorHandlerMiddleware.js";

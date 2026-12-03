@@ -4,7 +4,7 @@ import {
   Prisma,
   RefundStatus,
   TransactionStatus,
-} from "../../generated/prisma/client.js";
+} from "@crunchygreen/database";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import { GetSalesReportQueryDTO } from "../../schema/transaction.schema.js";
 import {

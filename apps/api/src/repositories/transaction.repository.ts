@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { Prisma } from "../generated/prisma/client.js";
+import { Prisma } from "@crunchygreen/database";
 
 export const findOrganizationIdByBranchId = async (
   branchId: string,

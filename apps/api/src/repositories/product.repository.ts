@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma.js";
-import { Prisma, ProductStatus } from "../generated/prisma/client.js";
+import { Prisma, ProductStatus } from "@crunchygreen/database";
 import {
   BranchPriceInput,
   CreateProductDTO,

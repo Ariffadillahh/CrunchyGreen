@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { AppError } from "./errorHandlerMiddleware.js";
 import { redis } from "../lib/redis.js";
 import { prisma } from "../lib/prisma.js";
-import { BranchRole, OrganizationRole } from "../generated/prisma/enums.js";
+import { BranchRole, OrganizationRole } from "@crunchygreen/database";
 
 interface AccessTokenPayload extends JwtPayload {
   id: string;
