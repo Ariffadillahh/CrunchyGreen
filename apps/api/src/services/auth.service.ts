@@ -16,10 +16,17 @@ import {
   enqueueMemberCredentialsEmail,
 } from "../queues/email.queue.js";
 
-const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || "access-secret";
 const ACCESS_TOKEN_EXPIRES_IN = "15m";
 const REFRESH_TOKEN_DAYS_DEFAULT = 7;
 const REFRESH_TOKEN_DAYS_REMEMBER = 30;
+
+const getAccessTokenSecret = (): string => {
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (!secret) {
+    throw new Error("JWT_ACCESS_SECRET belum diatur di environment variables");
+  }
+  return secret;
+};
 
 class AppError extends Error {
   statusCode: number;
@@ -49,20 +56,22 @@ const generateTokens = async (
   const orgMember = user.organizationMemberships[0];
   const branchMember = user.branchMemberships[0];
 
-  const organizationId =
+  const activeOrganizationId =
     orgMember?.organizationId || branchMember?.branch.organizationId;
-  const role = orgMember?.role || branchMember?.role;
-  const branchId = branchMember?.branchId;
+  const organizationRole = orgMember?.role;
+  const activeBranchId = branchMember?.branchId;
+  const branchRole = branchMember?.role;
 
   const accessToken = jwt.sign(
     {
       id: user.id,
       email: user.email,
-      organizationId,
-      branchId,
-      role,
+      activeOrganizationId,
+      organizationRole,
+      activeBranchId,
+      branchRole,
     },
-    ACCESS_TOKEN_SECRET,
+    getAccessTokenSecret(),
     { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
   );
 
@@ -209,7 +218,12 @@ export const logout = async (refreshToken?: string, accessToken?: string) => {
     if (decoded?.exp) {
       const ttl = decoded.exp - Math.floor(Date.now() / 1000);
       if (ttl > 0) {
-        await redis.set(`blacklist:token:${accessToken}`, "1", "EX", ttl);
+        await redis.set(
+          `blacklist:access:${hashToken(accessToken)}`,
+          "1",
+          "EX",
+          ttl,
+        );
       }
     }
   }

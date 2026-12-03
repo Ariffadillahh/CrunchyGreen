@@ -1,10 +1,4 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
 import nodemailer from "nodemailer";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const createTransporter = () => {
   const host = process.env.SMTP_HOST;
