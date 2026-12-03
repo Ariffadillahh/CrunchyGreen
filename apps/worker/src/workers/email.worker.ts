@@ -1,15 +1,27 @@
 import { Worker, Job } from "bullmq";
-import { createBullMQConnection } from "../lib/redis.js";
-import {
-  EMAIL_QUEUE_NAME,
-  EmailJobData,
-  ForgotPasswordEmailJobData,
-  MemberCredentialsEmailJobData,
-} from "../queues/email.queue.js";
+import { createBullMQConnection } from "@crunchygreen/redis";
 import {
   sendResetPasswordEmail,
   sendMemberCredentialsEmail,
 } from "../lib/mailer.js";
+
+const EMAIL_QUEUE_NAME = "email-notifications";
+
+interface ForgotPasswordEmailJobData {
+  email: string;
+  name: string;
+  resetToken: string;
+}
+
+interface MemberCredentialsEmailJobData {
+  email: string;
+  name: string;
+  temporaryPassword: string;
+  roleLabel: string;
+  branchName?: string;
+}
+
+type EmailJobData = ForgotPasswordEmailJobData | MemberCredentialsEmailJobData;
 
 export const startEmailWorker = () => {
   const worker = new Worker<EmailJobData>(
@@ -22,7 +34,7 @@ export const startEmailWorker = () => {
       if (job.name === "send-forgot-password") {
         const { email, name, resetToken } =
           job.data as ForgotPasswordEmailJobData;
-        const resetUrl = `${frontendUrl}/reset-password?token=${encodeURIComponent(resetToken)}`;
+        const resetUrl = `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(resetToken)}`;
 
         await sendResetPasswordEmail({
           to: email,
@@ -57,10 +69,7 @@ export const startEmailWorker = () => {
   });
 
   worker.on("failed", (job, err) => {
-    console.error(
-      `[EmailWorker] Job ${job?.id} (${job?.name}) gagal:`,
-      err.message,
-    );
+    console.error(`[EmailWorker] Job ${job?.id} (${job?.name}) gagal:`, err);
   });
 
   return worker;

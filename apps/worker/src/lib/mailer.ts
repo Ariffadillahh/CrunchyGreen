@@ -1,20 +1,35 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
 import nodemailer from "nodemailer";
 
-const smtpPort = Number(process.env.SMTP_PORT) || 465;
-const smtpSecure =
-  process.env.SMTP_SECURE !== undefined
-    ? process.env.SMTP_SECURE === "true"
-    : smtpPort === 465;
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-export const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: smtpPort,
-  secure: smtpSecure,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
+const createTransporter = () => {
+  const host = process.env.SMTP_HOST;
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+
+  if (!host || !user || !pass) {
+    throw new Error(
+      `Konfigurasi SMTP belum terbaca (SMTP_HOST=${host}, SMTP_USER=${user}). Pastikan file CrunchyGreen/.env sudah disimpan (Ctrl+S).`,
+    );
+  }
+
+  const smtpPort = Number(process.env.SMTP_PORT) || 465;
+  const smtpSecure =
+    process.env.SMTP_SECURE !== undefined
+      ? process.env.SMTP_SECURE === "true"
+      : smtpPort === 465;
+
+  return nodemailer.createTransport({
+    host,
+    port: smtpPort,
+    secure: smtpSecure,
+    auth: { user, pass },
+  });
+};
 
 export interface SendResetPasswordEmailParams {
   to: string;
@@ -27,6 +42,7 @@ export const sendResetPasswordEmail = async ({
   name,
   resetUrl,
 }: SendResetPasswordEmailParams): Promise<void> => {
+  const transporter = createTransporter();
   const from =
     process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
 
@@ -81,6 +97,7 @@ export const sendMemberCredentialsEmail = async ({
   branchName,
   loginUrl,
 }: SendMemberCredentialsEmailParams): Promise<void> => {
+  const transporter = createTransporter();
   const from =
     process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
 

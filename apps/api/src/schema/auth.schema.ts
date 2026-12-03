@@ -1,5 +1,5 @@
 import Joi from "joi";
-import { OrganizationRole, BranchRole } from "../generated/prisma/client.js";
+import { OrganizationRole, BranchRole } from "@crunchygreen/database";
 
 export interface LoginDTO {
   email: string;

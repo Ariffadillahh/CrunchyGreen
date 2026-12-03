@@ -5,7 +5,7 @@ import {
   DiscountType,
   OrganizationRole,
   Prisma,
-} from "../../generated/prisma/client.js";
+} from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 
@@ -75,7 +75,10 @@ export const resolveUserAccess = async (
   }
 
   if (!organizationId) {
-    throw new AppError("Organization ID tidak ditemukan pada sesi pengguna", 401);
+    throw new AppError(
+      "Organization ID tidak ditemukan pada sesi pengguna",
+      401,
+    );
   }
 
   const orgAdminOrOwner =
