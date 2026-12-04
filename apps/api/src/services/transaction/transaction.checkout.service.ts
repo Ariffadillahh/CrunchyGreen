@@ -18,6 +18,7 @@ import {
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
+import { handleBranchProductStockChange } from "../stockNotification.service.js";
 
 export const createTransaction = async (
   user: TransactionUserContext | undefined,
@@ -335,5 +336,23 @@ export const createTransaction = async (
   });
 
   await invalidateProductCache(organizationId);
+
+  const updatedStocks = await prisma.branchProduct.findMany({
+    where: {
+      branchId,
+      productId: { in: uniqueProductIds },
+    },
+    select: {
+      productId: true,
+      stock: true,
+    },
+  });
+
+  await Promise.all(
+    updatedStocks.map((item) =>
+      handleBranchProductStockChange(branchId, item.productId, item.stock),
+    ),
+  );
+
   return created;
 };

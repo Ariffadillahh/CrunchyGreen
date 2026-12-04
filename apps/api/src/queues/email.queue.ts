@@ -15,9 +15,22 @@ export interface MemberCredentialsEmailJobData {
   branchName?: string;
 }
 
+export interface LowStockEmailJobData {
+  email: string;
+  name: string;
+  branchName: string;
+  productName: string;
+  sku: string;
+  currentStock: number;
+  threshold: number;
+  reminderCount: number;
+  maxReminders: number;
+}
+
 export type EmailJobData =
   | ForgotPasswordEmailJobData
-  | MemberCredentialsEmailJobData;
+  | MemberCredentialsEmailJobData
+  | LowStockEmailJobData;
 
 export const EMAIL_QUEUE_NAME = "email-notifications";
 
@@ -47,5 +60,19 @@ export const enqueueMemberCredentialsEmail = async (
 ): Promise<void> => {
   await emailQueue.add("send-member-credentials", data, {
     jobId: `member-cred-${data.email}-${Date.now()}`,
+  });
+};
+
+export const enqueueLowStockEmail = async (
+  data: LowStockEmailJobData,
+): Promise<void> => {
+  await emailQueue.add("send-low-stock-email", data, {
+    attempts: 3,
+    backoff: {
+      type: "exponential",
+      delay: 3000,
+    },
+    removeOnComplete: true,
+    removeOnFail: false,
   });
 };

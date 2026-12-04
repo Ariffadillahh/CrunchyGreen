@@ -16,6 +16,7 @@ import {
 import Header from "./Header";
 import SearchModal from "./SearchModal";
 import NotificationDrawer from "./NotificationDrawer";
+import { useNotifications } from "@/hooks/useNotifications";
 
 const SIDEBAR_STORAGE_KEY = "sidebar:collapsed";
 const READ_NOTIF_STORAGE_KEY = "notifications:readIds";
@@ -160,47 +161,12 @@ export default function Sidebar() {
     return current?.title || "Dashboard";
   }, [filteredMenu, pathname]);
 
-  const notifications = useMemo<NotificationItem[]>(() => {
-    const txs = recentTransactionsData?.data ?? [];
-    return txs.map((tx) => {
-      const statusLabel =
-        TRANSACTION_STATUS_META[tx.status]?.label ?? tx.status;
-      return {
-        id: tx.id,
-        title: `Transaksi ${tx.transactionNumber} • ${statusLabel}`,
-        description: `${tx.branch.name} • Total ${formatRupiah(tx.totalAmount)} oleh ${tx.createdBy.name}`,
-        time: formatDateTime(tx.createdAt),
-        isUnread: !readNotifIds.includes(tx.id),
-      };
-    });
-  }, [recentTransactionsData, readNotifIds]);
-
-  const unreadCount = useMemo(
-    () => notifications.filter((n) => n.isUnread).length,
-    [notifications],
-  );
-
-  const markAllAsRead = useCallback(() => {
-    const allIds = Array.from(
-      new Set([...readNotifIds, ...notifications.map((n) => n.id)]),
-    );
-    setReadNotifIds(allIds);
-    try {
-      localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(allIds));
-    } catch {}
-  }, [readNotifIds, notifications]);
-
-  const markSingleAsRead = useCallback(
-    (id: string) => {
-      if (readNotifIds.includes(id)) return;
-      const next = [...readNotifIds, id];
-      setReadNotifIds(next);
-      try {
-        localStorage.setItem(READ_NOTIF_STORAGE_KEY, JSON.stringify(next));
-      } catch {}
-    },
-    [readNotifIds],
-  );
+  const {
+    notifications,
+    unreadCount,
+    handleMarkAllAsRead,
+    handleMarkSingleAsRead,
+  } = useNotifications(branchRole === "BRANCH_MANAGER");
 
   const renderSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-200/70 select-none">
@@ -382,8 +348,8 @@ export default function Sidebar() {
         isOpen={isNotifOpen}
         onClose={() => setIsNotifOpen(false)}
         notifications={notifications}
-        onMarkAllAsRead={markAllAsRead}
-        onMarkSingleAsRead={markSingleAsRead}
+        onMarkAllAsRead={handleMarkAllAsRead}
+        onMarkSingleAsRead={handleMarkSingleAsRead}
       />
     </>
   );

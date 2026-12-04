@@ -3,6 +3,7 @@ import { createBullMQConnection } from "@crunchygreen/redis";
 import {
   sendResetPasswordEmail,
   sendMemberCredentialsEmail,
+  sendLowStockEmail,
 } from "../lib/mailer.js";
 
 const EMAIL_QUEUE_NAME = "email-notifications";
@@ -21,7 +22,22 @@ interface MemberCredentialsEmailJobData {
   branchName?: string;
 }
 
-type EmailJobData = ForgotPasswordEmailJobData | MemberCredentialsEmailJobData;
+interface LowStockEmailJobData {
+  email: string;
+  name: string;
+  branchName: string;
+  productName: string;
+  sku: string;
+  currentStock: number;
+  threshold: number;
+  reminderCount: number;
+  maxReminders: number;
+}
+
+type EmailJobData =
+  | ForgotPasswordEmailJobData
+  | MemberCredentialsEmailJobData
+  | LowStockEmailJobData;
 
 export const startEmailWorker = () => {
   const worker = new Worker<EmailJobData>(
@@ -55,6 +71,32 @@ export const startEmailWorker = () => {
           roleLabel,
           branchName,
           loginUrl: `${frontendUrl}/auth/sign-in`,
+        });
+      }
+
+      if (job.name === "send-low-stock-email") {
+        const {
+          email,
+          name,
+          branchName,
+          productName,
+          sku,
+          currentStock,
+          threshold,
+          reminderCount,
+          maxReminders,
+        } = job.data as LowStockEmailJobData;
+
+        await sendLowStockEmail({
+          to: email,
+          name,
+          branchName,
+          productName,
+          sku,
+          currentStock,
+          threshold,
+          reminderCount,
+          maxReminders,
         });
       }
     },
