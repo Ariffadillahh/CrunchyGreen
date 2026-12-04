@@ -128,3 +128,77 @@ export const sendMemberCredentialsEmail = async ({
     html,
   });
 };
+
+export interface SendLowStockEmailParams {
+  to: string;
+  name: string;
+  branchName: string;
+  productName: string;
+  sku: string;
+  currentStock: number;
+  threshold: number;
+  reminderCount: number;
+  maxReminders: number;
+}
+
+export const sendLowStockEmail = async ({
+  to,
+  name,
+  branchName,
+  productName,
+  sku,
+  currentStock,
+  threshold,
+  reminderCount,
+  maxReminders,
+}: SendLowStockEmailParams): Promise<void> => {
+  const transporter = createTransporter();
+  const from =
+    process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
+  const dashboardUrl = `${process.env.FRONTEND_URL || "http://localhost:3000"}/manager/products`;
+
+  const isFinalReminder = reminderCount >= maxReminders;
+  const footerNotice = isFinalReminder
+    ? `Ini adalah <strong>pengingat terakhir (${reminderCount}/${maxReminders})</strong>. Untuk mencegah spam, sistem tidak akan mengirim notifikasi atau email lagi untuk produk ini sampai stok diperbarui.`
+    : `Ini adalah <strong>pengingat ke-${reminderCount} dari maksimal ${maxReminders} kali</strong>. Jika notifikasi di aplikasi sudah Anda tandai dibaca atau batas ${maxReminders}x email tercapai, sistem akan menghentikan pengingat hingga stok diperbarui.`;
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 520px; margin: 0 auto; padding: 24px; border: 1px solid #fee2e2; border-radius: 16px; color: #171717;">
+      <div style="display: inline-block; background-color: #fef2f2; color: #dc2626; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-bottom: 12px;">
+        PERINGATAN STOK MENIPIS (${reminderCount}/${maxReminders})
+      </div>
+      <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 700;">Stok Produk di Bawah Batas Minimum</h2>
+      <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #525252;">
+        Halo <strong>${name}</strong>, stok produk berikut di cabang <strong>${branchName}</strong> saat ini tersisa kurang dari ${threshold} unit:
+      </p>
+      <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin: 20px 0;">
+        <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
+          <strong>Produk:</strong> ${productName}
+        </p>
+        <p style="margin: 0 0 8px; font-size: 13px; color: #475569;">
+          <strong>SKU:</strong> <span style="font-family: monospace;">${sku}</span>
+        </p>
+        <p style="margin: 0; font-size: 13px; color: #dc2626;">
+          <strong>Sisa Stok:</strong> <span style="font-size: 16px; font-weight: 700;">${currentStock} unit</span>
+        </p>
+      </div>
+      <div style="margin: 24px 0;">
+        <a href="${dashboardUrl}" style="display: inline-block; background-color: #16a34a; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 24px; border-radius: 10px;">
+          Kelola Stok Cabang
+        </a>
+      </div>
+      <div style="background-color: #fffbeb; border: 1px solid #fef3c7; border-radius: 10px; padding: 12px; margin-top: 16px;">
+        <p style="margin: 0; font-size: 12px; line-height: 1.5; color: #92400e;">
+          ${footerNotice}
+        </p>
+      </div>
+    </div>
+  `;
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: `[Stok Menipis ${reminderCount}/${maxReminders}] ${productName} (${currentStock} tersisa) - ${branchName}`,
+    html,
+  });
+};
