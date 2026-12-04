@@ -6,3 +6,4 @@ __pycache__/
 .env
 *.joblib
 !models/.gitkeep
+!models/categorizer_model.joblib

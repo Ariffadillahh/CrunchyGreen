@@ -2,7 +2,7 @@
 
 Aplikasi Point of Sale (POS) berbasis web dengan arsitektur monorepo menggunakan Next.js, Express.js, Prisma, PostgreSQL (Supabase), dan Redis (Upstash).
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Technology | Description |
 |---|---|
@@ -21,7 +21,7 @@ Aplikasi Point of Sale (POS) berbasis web dengan arsitektur monorepo menggunakan
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Prerequisites
 
@@ -137,7 +137,7 @@ Frontend, backend, dan AI service akan berjalan secara bersamaan melalui Turbore
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 CrunchyGreen/
@@ -171,7 +171,24 @@ CrunchyGreen/
 
 ---
 
-## 📌 Available Commands
+## AI Auto-Categorizer — Model Comparison & Evaluation
+
+Evaluasi model klasifikasi teks lokal pada `apps/ai-service/experiments/model_comparison.ipynb` menggunakan gabungan dataset `Transaksi_Harian` (120 baris) dan `Sample_Catatan_AE` (10 baris) dari `Dummy_Dataset_Crunchy_Green_Asah2026.xlsx` (total **130 baris**, 9 kategori transaksi), diproses dengan `clean_text()`, dan dibagi **80% Train (104 baris) / 20% Test (26 baris)** (`stratify=y`, `random_state=42`).
+
+| Model | Pipeline | Accuracy | Macro F1-Score | Inference Time (ms) — 26 Test Samples | Inference Time (ms/sample) | Status |
+|---|---|---|---|---|---|---|
+| Baseline | `TfidfVectorizer()` + `MultinomialNB()` | 0.5769 (57.69%) | 0.5098 | 0.3731 ms | 0.0144 ms | - |
+| Kandidat Utama | `TfidfVectorizer()` + `LinearSVC(random_state=42)` | **1.0000 (100.00%)** | **1.0000** | **0.3699 ms** | **0.0142 ms** | Terpilih (`models/categorizer_model.joblib`) |
+
+### Alasan Pemilihan Model
+
+- **Performa unggul di seluruh kategori (termasuk kelas minoritas):** `LinearSVC` mencapai Accuracy **1.0000** dan Macro F1-Score **1.0000**, jauh mengungguli `MultinomialNB` (Accuracy **0.5769**, Macro F1 **0.5098**) yang gagal memprediksi kelas dengan jumlah sampel sedikit maupun fitur yang berdekatan (`Marketing & Iklan`, `Operasional Toko`, dan `Penjualan WhatsApp` bernilai F1 `0.00` pada `MultinomialNB`).
+- **Cocok untuk fitur TF-IDF berdimensi tinggi pada teks pendek:** Catatan kasir berbentuk teks pendek dan sparse; SVM linear mampu mencari hyperplane pemisah antar kategori secara lebih efektif dibanding asumsi independensi bersyarat pada Naive Bayes yang sensitif terhadap ketidakseimbangan frekuensi kelas.
+- **Latensi sangat rendah:** Waktu inferensi `LinearSVC` tetap sub-milidetik (`0.3699 ms` untuk 26 sampel uji atau `~0.0142 ms` per transaksi), sehingga cepat untuk melayani endpoint FastAPI lokal tanpa bergantung pada kuota API eksternal.
+
+---
+
+## Available Commands
 
 | Command | Description |
 |---|---|
@@ -187,7 +204,7 @@ CrunchyGreen/
 
 ---
 
-## 🔐 Security Notes
+## Security Notes
 
 - Jangan commit file `.env`.
 - Jangan membagikan credentials database, Redis, dan JWT.
@@ -195,4 +212,4 @@ CrunchyGreen/
 
 ---
 
-**Happy Coding! 🚀**
+**Happy Coding!**
