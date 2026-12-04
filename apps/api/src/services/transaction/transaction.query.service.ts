@@ -1,4 +1,4 @@
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import { GetTransactionsQueryDTO } from "../../schema/transaction.schema.js";

@@ -3,7 +3,7 @@ import {
   PaymentMethod,
   PaymentStatus,
   TransactionStatus,
-} from "../../generated/prisma/client.js";
+} from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import {
@@ -130,7 +130,10 @@ export const updatePaymentStatus = async (
     targetPayment.status === PaymentStatus.REFUNDED ||
     targetPayment.status === PaymentStatus.PARTIALLY_REFUNDED
   ) {
-    throw new AppError("Pembayaran yang sudah direfund tidak dapat diubah", 400);
+    throw new AppError(
+      "Pembayaran yang sudah direfund tidak dapat diubah",
+      400,
+    );
   }
 
   const now = new Date();

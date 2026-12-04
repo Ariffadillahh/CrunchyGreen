@@ -4,7 +4,7 @@ import {
   Prisma,
   RefundStatus,
   TransactionStatus,
-} from "../../generated/prisma/client.js";
+} from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import {
@@ -29,7 +29,10 @@ export const cancelTransaction = async (
 ) => {
   const access = await resolveUserAccess(user);
   const organizationId = access.organizationId;
-  const existing = await transactionRepo.findTransactionById(organizationId, id);
+  const existing = await transactionRepo.findTransactionById(
+    organizationId,
+    id,
+  );
 
   if (!existing) {
     throw new AppError("Transaksi tidak ditemukan", 404);
@@ -53,8 +56,7 @@ export const cancelTransaction = async (
 
   const hasActiveRefund = existing.refunds.some(
     (r) =>
-      r.status === RefundStatus.APPROVED ||
-      r.status === RefundStatus.COMPLETED,
+      r.status === RefundStatus.APPROVED || r.status === RefundStatus.COMPLETED,
   );
   if (hasActiveRefund) {
     throw new AppError(

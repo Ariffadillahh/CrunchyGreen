@@ -6,7 +6,7 @@ import {
   RefundMethod,
   RefundStatus,
   TransactionStatus,
-} from "../generated/prisma/enums.js";
+} from "@crunchygreen/database";
 
 const paymentMethods = Object.values(PaymentMethod);
 const refundMethods = Object.values(RefundMethod);

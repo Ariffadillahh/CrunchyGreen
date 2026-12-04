@@ -4,7 +4,7 @@ import {
   PaymentStatus,
   ProductStatus,
   TransactionStatus,
-} from "../../generated/prisma/client.js";
+} from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import { CreateTransactionDTO } from "../../schema/transaction.schema.js";
