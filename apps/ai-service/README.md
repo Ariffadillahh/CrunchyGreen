@@ -28,8 +28,18 @@ Eksperimen pada [model_comparison.ipynb](experiments/model_comparison.ipynb) men
 |---|---|---|---|
 | `GET` | `/` | - | Metadata service & link dokumentasi |
 | `GET` | `/health` | - | Status service, kesiapan model lokal, dan konfigurasi LLM |
-| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Prediksi kategori untuk 1 catatan transaksi |
+| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Prediksi kategori & `type` (`INCOME`/`EXPENSE`) untuk 1 catatan |
 | `POST` | `/api/v1/ai/categorize/batch` | `X-API-Key` | Prediksi kategori secara batch (maks. 200 teks) |
+| `POST` | `/api/v1/ai/import-csv` | `X-API-Key` | Mapping kolom CSV/XLSX (1x LLM) + kategorisasi batch (`.joblib`) + opsional `catalog` menu matcher |
+| `POST` | `/api/v1/ai/financial-summary` | `X-API-Key` | Ringkasan arus kas & rekomendasi operasional eksekutif via LLM |
+
+## Arsitektur LLM Multi-Provider (Track B)
+
+`app/services/llm_client.py` menggunakan *Structured JSON Output* (Pydantic Schema) dengan *fallback chain*:
+- **Primary:** Google Gemini (`gemini-3.5-flash-lite` via `google-genai`)
+- **Fallback 1:** Google Gemini (`gemini-3.5-flash`)
+- **Fallback 2:** DeepSeek / OpenAI-compatible (`DEEPSEEK_API_KEY`, `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL`)
+- **Testing:** `LLM_PROVIDER=mock` untuk pengujian lokal/CI tanpa kuota API.
 
 ## Menjalankan Secara Lokal
 
@@ -57,7 +67,9 @@ docker run --rm -p 7860:7860 --env-file .env crunchygreen-ai-service
 1. Buat Space baru di Hugging Face dengan **SDK: Docker** (Space port default `7860`).
 2. Tambahkan **Variables and Secrets** di **Settings → Variables and secrets** pada Space:
    - `AI_SERVICE_API_KEY` (Secret — wajib untuk endpoint `/api/v1/ai/*`)
-   - `LLM_PROVIDER` (Variable — misal `mock` atau `gemini`)
-   - `LLM_API_KEY` (Secret — isi jika `LLM_PROVIDER=gemini`)
+   - `ALLOWED_ORIGINS` (Variable — comma-separated domain Express/Next.js di produksi)
+   - `LLM_PROVIDER` (Variable — misal `mock`, `gemini`, atau `deepseek`)
+   - `GEMINI_API_KEY` (Secret — isi jika `LLM_PROVIDER=gemini`)
+   - `DEEPSEEK_API_KEY` (Secret — opsional untuk fallback DeepSeek / OpenRouter)
 3. Push isi direktori `apps/ai-service` ke remote repository Hugging Face Space (misal menggunakan `git subtree push --prefix apps/ai-service <hf-remote> main` atau push langsung dari folder `apps/ai-service`).
 4. Setelah build selesai, verifikasi melalui `https://<username>-<space-name>.hf.space/health` dan `https://<username>-<space-name>.hf.space/docs`.

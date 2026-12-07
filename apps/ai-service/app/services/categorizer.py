@@ -9,6 +9,12 @@ from typing import Any
 import joblib
 
 from app.preprocessing import clean_text
+from app.schemas import TransactionType
+
+
+def infer_transaction_type(category: str) -> TransactionType:
+    """Map predicted category name to INCOME or EXPENSE."""
+    return "INCOME" if category.strip().lower().startswith("penjualan") else "EXPENSE"
 
 
 def _softmax_confidence(scores: list[float]) -> float:
@@ -59,7 +65,7 @@ class LocalCategorizer:
         return [1.0 for _ in cleaned_texts]
 
     def predict(self, raw_texts: list[str]) -> list[dict[str, object]]:
-        """Clean raw texts and predict categories with confidence scores."""
+        """Clean raw texts and predict categories, transaction types, and confidence scores."""
         if self._pipeline is None:
             raise RuntimeError(f"Categorizer model is not loaded from {self.model_path}")
 
@@ -72,6 +78,7 @@ class LocalCategorizer:
                 "raw_text": raw_text,
                 "cleaned_text": cleaned,
                 "category": str(category),
+                "type": infer_transaction_type(str(category)),
                 "confidence": confidence,
                 "source": "local_model",
             }
