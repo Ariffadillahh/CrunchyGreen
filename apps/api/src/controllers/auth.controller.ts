@@ -4,11 +4,28 @@ import * as authService from "../services/auth.service.js";
 interface AuthenticatedRequest extends Request {
   user?: {
     id: string;
-    organizationId: string;
+    organizationId?: string;
+    activeOrganizationId?: string;
     branchId?: string;
-    role: string;
+    activeBranchId?: string;
+    role?: string;
+    organizationRole?: string;
+    branchRole?: string;
   };
 }
+
+const getRequesterContext = (user: AuthenticatedRequest["user"]) => {
+  const organizationId = (user?.organizationId || user?.activeOrganizationId)!;
+  const branchId = user?.branchId || user?.activeBranchId;
+  const role = user?.role || user?.organizationRole || user?.branchRole || "";
+
+  return {
+    id: user!.id,
+    organizationId,
+    branchId,
+    role,
+  };
+};
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -117,11 +134,12 @@ export const registerMember = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
+    const requester = getRequesterContext(req.user);
     const result = await authService.registerMember(
       {
-        organizationId: req.user!.organizationId,
-        branchId: req.user!.branchId,
-        role: req.user!.role,
+        organizationId: requester.organizationId,
+        branchId: requester.branchId,
+        role: requester.role,
       },
       req.body,
     );
@@ -193,10 +211,11 @@ export const getBranchMembers = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const branchId = (req.query.branchId as string) || req.user!.branchId;
+    const requester = getRequesterContext(req.user);
+    const branchId = (req.query.branchId as string) || requester.branchId;
     const result = await authService.getBranchMembers(
-      req.user!.id,
-      req.user!.organizationId,
+      requester.id,
+      requester.organizationId,
       branchId,
     );
     res.json({ success: true, data: result });
@@ -211,18 +230,63 @@ export const getBranchAuthLogs = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const branchId = (req.query.branchId as string) || req.user!.branchId;
+    const requester = getRequesterContext(req.user);
+    const branchId = (req.query.branchId as string) || requester.branchId;
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.max(1, Number(req.query.limit) || 10);
 
     const result = await authService.getBranchAuthLogs(
-      req.user!.id,
-      req.user!.organizationId,
+      requester.id,
+      requester.organizationId,
       branchId,
       page,
       limit,
     );
     res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateMemberRole = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const targetUserId = req.params.userId;
+    const updatedUser = await authService.updateMemberRole(
+      getRequesterContext(req.user),
+      targetUserId as string,
+      req.body,
+    );
+
+    res.json({
+      success: true,
+      message: "Role pengguna berhasil diperbarui",
+      data: updatedUser,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteMember = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const targetUserId = req.params.userId;
+    await authService.deleteMember(
+      getRequesterContext(req.user),
+      targetUserId as string,
+    );
+
+    res.json({
+      success: true,
+      message: "Pengguna berhasil dihapus",
+    });
   } catch (err) {
     next(err);
   }

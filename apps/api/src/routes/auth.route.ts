@@ -10,6 +10,7 @@ import {
   forgotPasswordSchema,
   resetPasswordSchema,
   updateProfileSchema,
+  updateMemberRoleSchema,
 } from "../schema/auth.schema.js";
 
 const authRouter = Router();
@@ -56,5 +57,18 @@ authRouter.get(
   AuthController.getBranchMembers,
 );
 authRouter.get("/branch-logs", authenticate, AuthController.getBranchAuthLogs);
+
+authRouter.patch(
+  "/members/:userId/role",
+  authenticate,
+  validate(updateMemberRoleSchema),
+  AuthController.updateMemberRole,
+);
+
+authRouter.delete(
+  "/members/:userId",
+  authenticate,
+  AuthController.deleteMember,
+);
 
 export default authRouter;

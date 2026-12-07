@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Search, LogIn, LogOut, Store } from "lucide-react";
+import { Search, LogIn, LogOut, Store, UserCog, Trash2 } from "lucide-react";
 import { BranchMemberItem } from "@/types/memberTypes";
 
 export type MemberRoleFilter =
@@ -16,14 +16,17 @@ type BranchMemberWithOrg = BranchMemberItem & {
   }[];
 };
 
-interface MemberCardListProps {
+export interface MemberCardListProps {
   members: BranchMemberItem[];
   isLoading: boolean;
   isOrgAdmin: boolean;
+  currentUserId?: string;
   searchQuery: string;
   onSearchChange: (q: string) => void;
   roleFilter: MemberRoleFilter;
   onRoleFilterChange: (role: MemberRoleFilter) => void;
+  onEditRole?: (member: BranchMemberItem) => void;
+  onDeleteMember?: (member: BranchMemberItem) => void;
 }
 
 function formatDateTime(dateStr?: string | null) {
@@ -50,10 +53,13 @@ export default function MemberCardList({
   members,
   isLoading,
   isOrgAdmin,
+  currentUserId,
   searchQuery,
   onSearchChange,
   roleFilter,
   onRoleFilterChange,
+  onEditRole,
+  onDeleteMember,
 }: MemberCardListProps) {
   const filterTabs: { id: MemberRoleFilter; label: string }[] = [
     { id: "ALL", label: "Semua" },
@@ -137,6 +143,17 @@ export default function MemberCardList({
               !lastSession.revokedAt &&
               new Date(lastSession.expiresAt) > new Date();
 
+            // Aturan hak akses:
+            // - Tidak bisa edit/hapus diri sendiri
+            // - OWNER/ADMIN bisa kelola semua kecuali OWNER
+            // - BRANCH_MANAGER hanya bisa kelola CASHIER
+            const isSelf = currentUserId === member.id;
+            const canManage =
+              !isSelf &&
+              (isOrgAdmin
+                ? orgRole !== "OWNER"
+                : branchMembership?.role === "CASHIER");
+
             return (
               <div
                 key={member.id}
@@ -207,6 +224,32 @@ export default function MemberCardList({
                     </span>
                   </div>
                 </div>
+
+                {canManage && (onEditRole || onDeleteMember) && (
+                  <div className="pt-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
+                    {onEditRole && (
+                      <button
+                        type="button"
+                        onClick={() => onEditRole(rawMember)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-slate-700 bg-slate-100 hover:bg-neutral-200 transition-colors cursor-pointer"
+                      >
+                        <UserCog className="w-3.5 h-3.5" />
+                        <span>Ubah Role</span>
+                      </button>
+                    )}
+
+                    {onDeleteMember && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteMember(rawMember)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Hapus</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}

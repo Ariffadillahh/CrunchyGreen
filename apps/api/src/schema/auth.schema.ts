@@ -39,6 +39,12 @@ export interface UpdateProfileDTO {
   email?: string;
 }
 
+export interface UpdateMemberRoleDTO {
+  organizationRole?: OrganizationRole;
+  branchId?: string;
+  branchRole?: BranchRole;
+}
+
 export const loginSchema = Joi.object<LoginDTO>({
   email: Joi.string().email().trim().lowercase().required(),
   password: Joi.string().required(),
@@ -96,3 +102,17 @@ export const updateProfileSchema = Joi.object<UpdateProfileDTO>({
     "string.email": "Format email tidak valid",
   }),
 });
+
+export const updateMemberRoleSchema = Joi.object<UpdateMemberRoleDTO>({
+  organizationRole: Joi.string().valid("OWNER", "ADMIN").optional(),
+  branchId: Joi.string().uuid().optional(),
+  branchRole: Joi.string().valid("BRANCH_MANAGER", "CASHIER").optional(),
+})
+  .and("branchId", "branchRole")
+  .xor("organizationRole", "branchRole")
+  .messages({
+    "object.xor":
+      "Satu user hanya boleh memiliki satu role (Organisasi atau Cabang, tidak keduanya)",
+    "object.missing":
+      "Role baru wajib dipilih (organizationRole atau branchRole)",
+  });

@@ -62,15 +62,6 @@ export interface UpdateProfilePayload {
   email?: string;
 }
 
-export interface RegisterMemberPayload {
-  name: string;
-  email: string;
-  password?: string;
-  organizationRole?: OrganizationRoleType;
-  branchId?: string;
-  branchRole?: BranchRoleType;
-}
-
 export interface GenericApiResponse {
   success?: boolean;
   status?: "success" | "fail" | "error";
@@ -88,16 +79,4 @@ export interface LoginApiResponse extends GenericApiResponse {
 
 export interface UpdateProfileApiResponse extends GenericApiResponse {
   data: User;
-}
-
-export interface RegisterMemberApiResponse extends GenericApiResponse {
-  data: {
-    id: string;
-    name: string;
-    email: string;
-    isActive: boolean;
-    createdAt: string;
-    organizationMemberships: OrganizationMembership[];
-    branchMemberships: BranchMembership[];
-  };
 }

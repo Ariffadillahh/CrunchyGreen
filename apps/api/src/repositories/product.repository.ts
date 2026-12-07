@@ -396,7 +396,7 @@ export const createStockTransferTx = async (
       include: {
         fromBranch: { select: { id: true, name: true, code: true } },
         toBranch: { select: { id: true, name: true, code: true } },
-        product: { select: { id: true, name: true, sku: true } },
+        product: { select: { id: true, name: true, sku: true, image: true } },
       },
     });
 
@@ -404,17 +404,55 @@ export const createStockTransferTx = async (
   });
 };
 
-export const findStockTransfers = (organizationId: string, limit = 20) => {
-  return prisma.stockTransfer.findMany({
+export const findStockTransfers = async (
+  organizationId: string,
+  limit = 20,
+) => {
+  const transfers = await prisma.stockTransfer.findMany({
     where: { organizationId },
     include: {
       fromBranch: { select: { id: true, name: true, code: true } },
       toBranch: { select: { id: true, name: true, code: true } },
-      product: { select: { id: true, name: true, sku: true } },
+      product: { select: { id: true, name: true, sku: true, image: true } },
     },
     orderBy: { createdAt: "desc" },
     take: limit,
   });
+
+  const creatorIds = Array.from(
+    new Set(
+      transfers
+        .map((t) => t.createdById)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  );
+
+  const creators =
+    creatorIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: creatorIds } },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            organizationMemberships: {
+              where: { organizationId },
+              select: { role: true },
+            },
+            branchMemberships: {
+              where: { branch: { organizationId } },
+              select: { role: true },
+            },
+          },
+        })
+      : [];
+
+  const creatorMap = new Map(creators.map((u) => [u.id, u]));
+
+  return transfers.map((t) => ({
+    ...t,
+    createdBy: t.createdById ? (creatorMap.get(t.createdById) ?? null) : null,
+  }));
 };
 
 export const bulkUpsertBranchProducts = (

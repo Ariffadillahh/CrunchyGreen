@@ -49,10 +49,35 @@ export default function Header({
   const changePasswordMutation = useChangePassword();
   const logoutMutation = useLogout();
 
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [activeModal, setActiveModal] = useState<"profile" | "password" | null>(
-    null,
-  );
+  // Simpan pasangan [userId, state] sehingga otomatis false/null saat user?.id berubah tanpa useEffect
+  const [dropdownState, setDropdownState] = useState<{
+    userId: string | undefined;
+    open: boolean;
+  }>({ userId: user?.id, open: false });
+
+  const [modalState, setModalState] = useState<{
+    userId: string | undefined;
+    type: "profile" | "password" | null;
+  }>({ userId: user?.id, type: null });
+
+  const isDropdownOpen =
+    dropdownState.userId === user?.id ? dropdownState.open : false;
+  const activeModal = modalState.userId === user?.id ? modalState.type : null;
+
+  const setIsDropdownOpen = (
+    updater: boolean | ((prev: boolean) => boolean),
+  ) => {
+    setDropdownState((prev) => {
+      const currentOpen = prev.userId === user?.id ? prev.open : false;
+      const nextOpen =
+        typeof updater === "function" ? updater(currentOpen) : updater;
+      return { userId: user?.id, open: nextOpen };
+    });
+  };
+
+  const setActiveModal = (type: "profile" | "password" | null) => {
+    setModalState({ userId: user?.id, type });
+  };
 
   // State Form Edit Profil
   const [name, setName] = useState(user?.name || "");
@@ -75,7 +100,6 @@ export default function Header({
         .toUpperCase()
     : "U";
 
-  // Tutup dropdown saat klik di luar (kecuali sedang proses logout)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (logoutMutation.isPending) return;
@@ -84,7 +108,7 @@ export default function Header({
         dropdownRef.current &&
         !dropdownRef.current.contains(e.target as Node)
       ) {
-        setIsDropdownOpen(false);
+        setDropdownState((prev) => ({ ...prev, open: false }));
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -150,8 +174,12 @@ export default function Header({
 
   const handleLogout = () => {
     if (logoutMutation.isPending) return;
-    // Biarkan dropdown tetap terbuka agar user melihat status loading sampai redirect selesai
-    logoutMutation.mutate();
+    logoutMutation.mutate(undefined, {
+      onSettled: () => {
+        setIsDropdownOpen(false);
+        setActiveModal(null);
+      },
+    });
   };
 
   return (

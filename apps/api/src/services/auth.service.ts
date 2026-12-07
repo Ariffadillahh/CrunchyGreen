@@ -10,6 +10,7 @@ import {
   RefreshTokenDTO,
   RegisterMemberDTO,
   ResetPasswordDTO,
+  UpdateMemberRoleDTO,
   UpdateProfileDTO,
 } from "../schema/auth.schema.js";
 import {
@@ -60,7 +61,7 @@ const generateTokens = async (
   const activeOrganizationId =
     orgMember?.organizationId || branchMember?.branch.organizationId;
 
-  // 1 User = 1 Role: Jika user punya role organisasi (OWNER/ADMIN), abaikan branchRole
+  // 1 User = 1 Role
   const organizationRole = orgMember?.role;
   const activeBranchId = organizationRole ? undefined : branchMember?.branchId;
   const branchRole = organizationRole ? undefined : branchMember?.role;
@@ -116,7 +117,9 @@ const generateRandomPassword = (length = 10): string => {
 
 export const login = async (data: LoginDTO) => {
   const user = await authRepo.findUserByEmail(data.email);
-  if (!user) throw new AppError("Email atau password salah", 401);
+  if (!user || user.deletedAt) {
+    throw new AppError("Email atau password salah", 401);
+  }
   if (!user.isActive) throw new AppError("Akun Anda dinonaktifkan", 403);
 
   const isPasswordValid = await argon2.verify(user.password, data.password);
@@ -131,7 +134,6 @@ export const login = async (data: LoginDTO) => {
     ...safeUser
   } = user;
 
-  // Pastikan response user tidak mengirim branchMemberships jika user adalah OWNER/ADMIN
   const normalizedUser = {
     ...safeUser,
     branchMemberships:
@@ -151,8 +153,8 @@ export const refreshToken = async (data: RefreshTokenDTO) => {
     throw new AppError("Refresh token tidak valid atau sudah kedaluwarsa", 401);
   }
 
-  if (!session.user.isActive) {
-    throw new AppError("Akun Anda dinonaktifkan", 403);
+  if (!session.user.isActive || session.user.deletedAt) {
+    throw new AppError("Akun Anda dinonaktifkan atau telah dihapus", 403);
   }
 
   await authRepo.revokeSession(session.id);
@@ -161,7 +163,7 @@ export const refreshToken = async (data: RefreshTokenDTO) => {
 
 export const forgotPassword = async (data: ForgotPasswordDTO) => {
   const user = await authRepo.findUserByEmail(data.email);
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || user.deletedAt) {
     return {
       message: "Jika email terdaftar, instruksi reset password telah dikirim",
     };
@@ -191,7 +193,7 @@ export const resetPassword = async (data: ResetPasswordDTO) => {
   const hashedToken = hashToken(data.token);
   const user = await authRepo.findUserByResetToken(hashedToken);
 
-  if (!user) {
+  if (!user || user.deletedAt) {
     throw new AppError(
       "Token reset password tidak valid atau sudah kedaluwarsa",
       400,
@@ -204,7 +206,7 @@ export const resetPassword = async (data: ResetPasswordDTO) => {
 
 export const updateProfile = async (userId: string, data: UpdateProfileDTO) => {
   const user = await authRepo.findUserById(userId);
-  if (!user) throw new AppError("User tidak ditemukan", 404);
+  if (!user || user.deletedAt) throw new AppError("User tidak ditemukan", 404);
 
   if (data.email && data.email !== user.email) {
     const emailTaken = await authRepo.findUserByEmailExcludingId(
@@ -224,7 +226,7 @@ export const changePassword = async (
   data: ChangePasswordDTO,
 ) => {
   const user = await authRepo.findUserById(userId);
-  if (!user) throw new AppError("User tidak ditemukan", 404);
+  if (!user || user.deletedAt) throw new AppError("User tidak ditemukan", 404);
 
   const isOldValid = await argon2.verify(user.password, data.oldPassword);
   if (!isOldValid) throw new AppError("Password lama tidak sesuai", 400);
@@ -278,7 +280,6 @@ export const registerMember = async (
   const existing = await authRepo.findUserByEmail(data.email);
   if (existing) throw new AppError("Email sudah terdaftar", 409);
 
-  // Guard 1 User = 1 Role
   if (data.organizationRole && data.branchRole) {
     throw new AppError(
       "Satu user hanya boleh memiliki satu role (Organisasi atau Cabang, tidak keduanya)",
@@ -309,6 +310,8 @@ export const registerMember = async (
 
     data.branchId = requester.branchId;
     data.branchRole = "CASHIER";
+  } else if (requester.role !== "OWNER" && requester.role !== "ADMIN") {
+    throw new AppError("Anda tidak memiliki izin menambahkan anggota", 403);
   }
 
   if (data.branchRole && !data.branchId) {
@@ -402,5 +405,146 @@ export const getBranchAuthLogs = async (
     targetBranchId,
     page,
     limit,
+  );
+};
+
+/**
+ * Helper untuk memvalidasi apakah requester berhak mengubah/menghapus targetUser
+ * - OWNER & ADMIN ("Dewa"): bisa kelola siapa saja dalam 1 organisasi (kecuali diri sendiri)
+ * - BRANCH_MANAGER: hanya bisa kelola CASHIER yang berada di cabang yang sama
+ */
+const validateMemberManagementAccess = async (
+  requester: {
+    id: string;
+    organizationId: string;
+    branchId?: string;
+    role: string;
+  },
+  targetUserId: string,
+) => {
+  if (requester.id === targetUserId) {
+    throw new AppError(
+      "Anda tidak dapat mengubah role atau menghapus akun Anda sendiri",
+      400,
+    );
+  }
+
+  const targetUser = await authRepo.findUserByIdWithOrgScope(
+    targetUserId,
+    requester.organizationId,
+  );
+
+  if (!targetUser || targetUser.deletedAt) {
+    throw new AppError("Pengguna tidak ditemukan di organisasi ini", 404);
+  }
+
+  const isOrgDewa = requester.role === "OWNER" || requester.role === "ADMIN";
+  const isManager = requester.role === "BRANCH_MANAGER";
+
+  if (!isOrgDewa && !isManager) {
+    throw new AppError("Anda tidak memiliki akses untuk tindakan ini", 403);
+  }
+
+  if (isManager) {
+    // Pastikan manager punya branchId
+    let managerBranchId = requester.branchId;
+    if (!managerBranchId) {
+      const managerData = await authRepo.findUserById(requester.id);
+      managerBranchId = managerData?.branchMemberships?.[0]?.branchId;
+    }
+
+    if (!managerBranchId) {
+      throw new AppError("Anda tidak terhubung ke cabang manapun", 403);
+    }
+
+    // Manager tidak boleh menyentuh OWNER / ADMIN
+    if (targetUser.organizationMemberships.length > 0) {
+      throw new AppError(
+        "Branch Manager tidak memiliki izin mengelola akun Organisasi",
+        403,
+      );
+    }
+
+    // Target harus CASHIER di cabang yang sama dengan manager
+    const targetBranchMember = targetUser.branchMemberships[0];
+    if (
+      !targetBranchMember ||
+      targetBranchMember.role !== "CASHIER" ||
+      targetBranchMember.branchId !== managerBranchId
+    ) {
+      throw new AppError(
+        "Branch Manager hanya dapat mengelola Cashier di cabangnya sendiri",
+        403,
+      );
+    }
+
+    return { targetUser, managerBranchId };
+  }
+
+  return { targetUser, managerBranchId: undefined };
+};
+
+export const updateMemberRole = async (
+  requester: {
+    id: string;
+    organizationId: string;
+    branchId?: string;
+    role: string;
+  },
+  targetUserId: string,
+  data: UpdateMemberRoleDTO,
+) => {
+  const { managerBranchId } = await validateMemberManagementAccess(
+    requester,
+    targetUserId,
+  );
+
+  // Jika requester adalah BRANCH_MANAGER, paksa role tetap CASHIER di cabangnya sendiri
+  if (requester.role === "BRANCH_MANAGER") {
+    if (data.organizationRole || data.branchRole !== "CASHIER") {
+      throw new AppError(
+        "Branch Manager hanya dapat menetapkan role Cashier",
+        403,
+      );
+    }
+    data.branchId = managerBranchId;
+    data.branchRole = "CASHIER";
+  }
+
+  // Validasi branch tujuan jika di-assign ke role cabang
+  if (data.branchId && data.branchRole) {
+    const branch = await authRepo.findBranchById(
+      requester.organizationId,
+      data.branchId,
+    );
+    if (!branch) {
+      throw new AppError("Cabang tidak ditemukan di organisasi ini", 404);
+    }
+  }
+
+  const updatedUser = await authRepo.replaceUserRoleAndRevokeSessions({
+    userId: targetUserId,
+    organizationId: requester.organizationId,
+    organizationRole: data.organizationRole,
+    branchId: data.branchId,
+    branchRole: data.branchRole,
+  });
+
+  return updatedUser;
+};
+
+export const deleteMember = async (
+  requester: {
+    id: string;
+    organizationId: string;
+    branchId?: string;
+    role: string;
+  },
+  targetUserId: string,
+) => {
+  await validateMemberManagementAccess(requester, targetUserId);
+  await authRepo.softDeleteMemberAndRevokeSessions(
+    targetUserId,
+    requester.organizationId,
   );
 };

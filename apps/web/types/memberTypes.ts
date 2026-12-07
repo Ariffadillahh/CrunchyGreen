@@ -1,20 +1,33 @@
+import {
+  BranchMembership,
+  BranchRoleType,
+  GenericApiResponse,
+  OrganizationMembership,
+  OrganizationRoleType,
+} from "./authTypes";
+
 export interface BranchMemberItem {
   id: string;
   name: string;
   email: string;
   isActive: boolean;
   createdAt: string;
+  organizationMemberships?: {
+    id?: string;
+    role: OrganizationRoleType;
+  }[];
   branchMemberships: {
     id: string;
-    role: "BRANCH_MANAGER" | "CASHIER";
+    role: BranchRoleType;
     branch: {
       id: string;
       name: string;
-      code: string;
+      code?: string;
     };
   }[];
-  authentications: {
+  authentications?: {
     id: string;
+    userId?: string;
     createdAt: string;
     revokedAt: string | null;
     expiresAt: string;
@@ -31,17 +44,9 @@ export interface BranchAuthLogItem {
     name: string;
     email: string;
     branchMemberships: {
-      role: "BRANCH_MANAGER" | "CASHIER";
+      role: BranchRoleType;
     }[];
   };
-}
-
-export interface CreateCashierPayload {
-  name: string;
-  email: string;
-  password: string;
-  branchId?: string;
-  branchRole: "CASHIER";
 }
 
 export interface PaginatedBranchAuthLogs {
@@ -54,11 +59,39 @@ export interface PaginatedBranchAuthLogs {
   };
 }
 
+export type BranchAuthLogsResponse = PaginatedBranchAuthLogs;
+
+export interface CreateCashierPayload {
+  name: string;
+  email: string;
+  password: string;
+  branchId?: string;
+  branchRole: "CASHIER";
+}
+
 export interface RegisterMemberPayload {
   name: string;
   email: string;
   password?: string;
-  organizationRole?: "ADMIN";
+  organizationRole?: OrganizationRoleType;
   branchId?: string;
-  branchRole?: "BRANCH_MANAGER" | "CASHIER";
+  branchRole?: BranchRoleType;
+}
+
+export interface UpdateMemberRolePayload {
+  organizationRole?: OrganizationRoleType;
+  branchId?: string;
+  branchRole?: BranchRoleType;
+}
+
+export interface MemberMutationResponse extends GenericApiResponse {
+  data: {
+    id: string;
+    name: string;
+    email: string;
+    isActive: boolean;
+    createdAt: string;
+    organizationMemberships: OrganizationMembership[];
+    branchMemberships: BranchMembership[];
+  };
 }

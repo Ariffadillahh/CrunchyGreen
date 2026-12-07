@@ -1,14 +1,30 @@
 "use client";
 
 import React, { useState, useMemo, useSyncExternalStore } from "react";
-import { UserPlus, Store } from "lucide-react";
-import { useBranchMembers, useBranchAuthLogs } from "@/hooks/useMembers";
+import {
+  UserPlus,
+  Store,
+  Loader2,
+  AlertTriangle,
+  Trash2,
+  Check,
+} from "lucide-react";
+import {
+  useBranchMembers,
+  useBranchAuthLogs,
+  useUpdateMemberRole,
+  useDeleteMember,
+} from "@/hooks/useMembers";
 import { UserState } from "@/types/navigationTypes";
 import MemberStatsCards from "./MemberStatsCards";
 import MemberCardList, { MemberRoleFilter } from "./MemberCardList";
 import AuthActivityLogsCard from "./AuthActivityLogsCard";
 import { BranchOption } from "@/types/posTypes";
 import AddMemberModal from "./AddCashierModal";
+import { BranchMemberItem } from "@/types/memberTypes";
+import { BaseModal } from "../ui/BaseModal";
+import HoldButton from "../ui/HoldButton";
+import toast from "react-hot-toast";
 
 interface MembersWorkspaceProps {
   branches?: BranchOption[];
@@ -60,6 +76,22 @@ export default function MembersWorkspace({
   const [roleFilter, setRoleFilter] = useState<MemberRoleFilter>("ALL");
   const [logPage, setLogPage] = useState(1);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  // State Modal Edit Role & Delete Member
+  const [editingMember, setEditingMember] = useState<BranchMemberItem | null>(
+    null,
+  );
+  const [selectedRoleType, setSelectedRoleType] = useState<
+    "ADMIN" | "BRANCH_MANAGER" | "CASHIER"
+  >("CASHIER");
+  const [selectedTargetBranchId, setSelectedTargetBranchId] =
+    useState<string>("");
+  const [deletingMember, setDeletingMember] = useState<BranchMemberItem | null>(
+    null,
+  );
+
+  const updateRoleMutation = useUpdateMemberRole();
+  const deleteMemberMutation = useDeleteMember();
 
   const orgRole =
     currentUser?.organizationMemberships?.[0]?.role ||
@@ -153,6 +185,59 @@ export default function MembersWorkspace({
     return { total, cashiers, activeOnline };
   }, [members]);
 
+  const handleOpenEditRole = (member: BranchMemberItem) => {
+    const currentOrgRole = member.organizationMemberships?.[0]?.role;
+    const currentBranchMembership = member.branchMemberships?.[0];
+
+    if (currentOrgRole === "ADMIN" || currentOrgRole === "OWNER") {
+      setSelectedRoleType("ADMIN");
+    } else if (currentBranchMembership?.role === "BRANCH_MANAGER") {
+      setSelectedRoleType("BRANCH_MANAGER");
+    } else {
+      setSelectedRoleType("CASHIER");
+    }
+
+    setSelectedTargetBranchId(
+      currentBranchMembership?.branch?.id ||
+        effectiveBranchId ||
+        availableBranches[0]?.id ||
+        "",
+    );
+    setEditingMember(member);
+  };
+
+  const handleConfirmUpdateRole = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+
+    const payload =
+      selectedRoleType === "ADMIN"
+        ? { organizationRole: "ADMIN" as const }
+        : {
+            branchId: isOrgAdmin ? selectedTargetBranchId : managerBranchId,
+            branchRole: selectedRoleType,
+          };
+
+    updateRoleMutation.mutate(
+      { userId: editingMember.id, payload },
+      {
+        onSuccess: () => {
+          setEditingMember(null);
+        },
+      },
+    );
+  };
+
+  const handleConfirmDeleteMember = () => {
+    if (!deletingMember) return;
+
+    deleteMemberMutation.mutate(deletingMember.id, {
+      onSuccess: () => {
+        setDeletingMember(null);
+      },
+    });
+  };
+
   return (
     <div className="space-y-6 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
@@ -227,10 +312,13 @@ export default function MembersWorkspace({
           members={filteredMembers}
           isLoading={isLoadingBranches || isLoadingMembers || isFetchingMembers}
           isOrgAdmin={isOrgAdmin}
+          currentUserId={currentUser?.id}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           roleFilter={roleFilter}
           onRoleFilterChange={setRoleFilter}
+          onEditRole={handleOpenEditRole}
+          onDeleteMember={(member) => setDeletingMember(member)}
         />
 
         <AuthActivityLogsCard
@@ -254,6 +342,168 @@ export default function MembersWorkspace({
         branches={availableBranches}
         defaultSelectedBranchId={resolvedAdminBranchId || undefined}
       />
+
+      <BaseModal
+        isOpen={Boolean(editingMember)}
+        onClose={() => setEditingMember(null)}
+        title="Ubah Role Anggota"
+      >
+        {editingMember && (
+          <form onSubmit={handleConfirmUpdateRole} className="space-y-4">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <p className="text-xs font-bold text-neutral-900">
+                {editingMember.name}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {editingMember.email}
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Pilih Role Baru
+              </label>
+              <select
+                value={selectedRoleType}
+                onChange={(e) =>
+                  setSelectedRoleType(
+                    e.target.value as "ADMIN" | "BRANCH_MANAGER" | "CASHIER",
+                  )
+                }
+                disabled={!isOrgAdmin}
+                className="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-neutral-900 disabled:bg-slate-100 disabled:text-slate-500"
+              >
+                {isOrgAdmin && (
+                  <>
+                    <option value="ADMIN">Admin Organisasi</option>
+                    <option value="BRANCH_MANAGER">Branch Manager</option>
+                  </>
+                )}
+                <option value="CASHIER">Cashier</option>
+              </select>
+              {!isOrgAdmin && (
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Branch Manager hanya dapat menetapkan role Cashier.
+                </p>
+              )}
+            </div>
+
+            {selectedRoleType !== "ADMIN" && isOrgAdmin && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Penempatan Cabang
+                </label>
+                <select
+                  required
+                  value={selectedTargetBranchId}
+                  onChange={(e) => setSelectedTargetBranchId(e.target.value)}
+                  className="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-neutral-900"
+                >
+                  {availableBranches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200/80 rounded-xl p-2.5">
+              Mengubah role akan otomatis mengeluarkan sesi login pengguna ini
+              agar hak akses barunya langsung diterapkan.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                className="px-4 h-9 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={updateRoleMutation.isPending}
+                className="flex items-center gap-1.5 px-4 h-9 text-xs font-semibold text-white bg-[#222222] hover:bg-neutral-800 rounded-xl disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {updateRoleMutation.isPending && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>Simpan Role</span>
+              </button>
+            </div>
+          </form>
+        )}
+      </BaseModal>
+
+      {/* Modal Konfirmasi Hapus Anggota */}
+      <BaseModal
+        isOpen={Boolean(deletingMember)}
+        onClose={() => setDeletingMember(null)}
+        title="Hapus Anggota"
+      >
+        {deletingMember && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200/80">
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-rose-900">
+                  Yakin ingin menghapus {deletingMember.name}?
+                </p>
+                <p className="text-[11px] text-rose-700 leading-relaxed">
+                  Akun{" "}
+                  <span className="font-semibold">{deletingMember.email}</span>{" "}
+                  akan dinonaktifkan dan dikeluarkan dari seluruh sesi aktif.
+                  Riwayat transaksi sebelumnya tetap tersimpan.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeletingMember(null)}
+                className="px-4 h-9 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer"
+              >
+                Batal
+              </button>
+              <HoldButton
+                size="sm"
+                radius={12}
+                holdTime={1400}
+                resetAfter={0}
+                disabled={deleteMemberMutation.isPending}
+                backgroundColor="#222222"
+                fillColor="#e11d48"
+                textColor="#ffffff"
+                fillTextColor="#ffffff"
+                icon={
+                  deleteMemberMutation.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )
+                }
+                doneIcon={<Check className="w-3.5 h-3.5" />}
+                doneLabel={
+                  deleteMemberMutation.isPending ? "Menghapus..." : "Terhapus"
+                }
+                onTap={() =>
+                  toast("Tekan dan tahan tombol untuk menghapus anggota", {
+                    icon: "👆",
+                  })
+                }
+                onHold={handleConfirmDeleteMember}
+                className="text-xs font-semibold"
+              >
+                {deleteMemberMutation.isPending
+                  ? "Menghapus..."
+                  : "Tahan untuk Hapus"}
+              </HoldButton>
+            </div>
+          </div>
+        )}
+      </BaseModal>
     </div>
   );
 }

@@ -4,8 +4,6 @@ import {
   GenericApiResponse,
   LoginApiResponse,
   LoginPayload,
-  RegisterMemberApiResponse,
-  RegisterMemberPayload,
   ResetPasswordPayload,
   UpdateProfileApiResponse,
   UpdateProfilePayload,
@@ -22,17 +20,7 @@ export const authService = {
     return response.data;
   },
 
-  registerMember: async (
-    payload: RegisterMemberPayload,
-  ): Promise<RegisterMemberApiResponse> => {
-    const response = await axiosInstance.post<RegisterMemberApiResponse>(
-      "/auth/register-member",
-      payload,
-    );
-    return response.data;
-  },
-
-  logout: async () => {
+  logout: async (): Promise<GenericApiResponse> => {
     const response =
       await axiosInstance.post<GenericApiResponse>("/auth/logout");
     return response.data;
@@ -58,21 +46,6 @@ export const authService = {
     return response.data;
   },
 
-  getCurrentUser: (): User | null => {
-    if (typeof window === "undefined") return null;
-    const user = localStorage.getItem("user") || sessionStorage.getItem("user");
-    return user ? JSON.parse(user) : null;
-  },
-
-  isAuthenticated: (): boolean => {
-    if (typeof window === "undefined") return false;
-    return Boolean(
-      localStorage.getItem("user") ||
-      sessionStorage.getItem("user") ||
-      document.cookie.includes("isLoggedIn=true"),
-    );
-  },
-
   forgotPassword: async (
     payload: ForgotPasswordPayload,
   ): Promise<GenericApiResponse> => {
@@ -91,5 +64,20 @@ export const authService = {
       payload,
     );
     return response.data;
+  },
+
+  getCurrentUser: (): User | null => {
+    if (typeof window === "undefined") return null;
+    const user = localStorage.getItem("user") || sessionStorage.getItem("user");
+    return user ? JSON.parse(user) : null;
+  },
+
+  isAuthenticated: (): boolean => {
+    if (typeof window === "undefined") return false;
+    return Boolean(
+      localStorage.getItem("user") ||
+      sessionStorage.getItem("user") ||
+      document.cookie.includes("isLoggedIn=true"),
+    );
   },
 };

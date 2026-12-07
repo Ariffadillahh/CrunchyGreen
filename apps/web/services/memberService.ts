@@ -1,61 +1,72 @@
-import {
-  BranchMemberItem,
-  PaginatedBranchAuthLogs,
-  RegisterMemberPayload,
-} from "@/types/memberTypes";
 import { axiosInstance } from "../lib/axios";
-import toast from "react-hot-toast";
+import { GenericApiResponse } from "../types/authTypes";
+import {
+  BranchAuthLogsResponse,
+  BranchMemberItem,
+  MemberMutationResponse,
+  RegisterMemberPayload,
+  UpdateMemberRolePayload,
+} from "../types/memberTypes";
 
 export const memberService = {
   getBranchMembers: async (branchId?: string): Promise<BranchMemberItem[]> => {
-    try {
-      const response = await axiosInstance.get("/auth/branch-members", {
+    const response = await axiosInstance.get<{ data: BranchMemberItem[] }>(
+      "/auth/branch-members",
+      {
         params: branchId ? { branchId } : undefined,
-      });
-      return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal memuat daftar anggota tim";
-      toast.error(msg);
-      throw error;
-    }
+      },
+    );
+    return response.data?.data ?? [];
   },
 
   getBranchAuthLogs: async (
     branchId?: string,
     page = 1,
     limit = 10,
-  ): Promise<PaginatedBranchAuthLogs> => {
-    try {
-      const response = await axiosInstance.get("/auth/branch-logs", {
+  ): Promise<BranchAuthLogsResponse> => {
+    const response = await axiosInstance.get<{ data: BranchAuthLogsResponse }>(
+      "/auth/branch-logs",
+      {
         params: {
           ...(branchId ? { branchId } : {}),
           page,
           limit,
         },
-      });
-      return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal memuat log aktivitas login";
-      toast.error(msg);
-      throw error;
-    }
+      },
+    );
+    return (
+      response.data?.data ?? {
+        logs: [],
+        pagination: { page, limit, total: 0, totalPages: 1 },
+      }
+    );
   },
 
-  registerMember: async (payload: RegisterMemberPayload) => {
-    try {
-      const response = await axiosInstance.post(
-        "/auth/register-member",
-        payload,
-      );
-      toast.success("Anggota tim baru berhasil ditambahkan!");
-      return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal menambahkan anggota tim";
-      toast.error(msg);
-      throw error;
-    }
+  registerMember: async (
+    payload: RegisterMemberPayload,
+  ): Promise<MemberMutationResponse> => {
+    const response = await axiosInstance.post<MemberMutationResponse>(
+      "/auth/register-member",
+      payload,
+    );
+    return response.data;
+  },
+
+  updateMemberRole: async (
+    userId: string,
+    payload: UpdateMemberRolePayload,
+  ): Promise<MemberMutationResponse> => {
+    const response = await axiosInstance.patch<MemberMutationResponse>(
+      `/auth/members/${userId}/role`,
+      payload,
+    );
+    return response.data;
+  },
+
+  deleteMember: async (userId: string): Promise<GenericApiResponse> => {
+    const response = await axiosInstance.delete<GenericApiResponse>(
+      `/auth/members/${userId}`,
+    );
+    return response.data;
   },
 };

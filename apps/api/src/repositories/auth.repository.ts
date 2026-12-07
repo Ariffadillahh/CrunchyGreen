@@ -45,10 +45,48 @@ export const findUserById = (id: string) => {
   });
 };
 
+export const findUserByIdWithOrgScope = (
+  userId: string,
+  organizationId: string,
+) => {
+  return prisma.user.findFirst({
+    where: {
+      id: userId,
+      deletedAt: null,
+      OR: [
+        {
+          organizationMemberships: {
+            some: { organizationId },
+          },
+        },
+        {
+          branchMemberships: {
+            some: {
+              branch: { organizationId },
+            },
+          },
+        },
+      ],
+    },
+    include: {
+      organizationMemberships: {
+        where: { organizationId },
+      },
+      branchMemberships: {
+        where: { branch: { organizationId } },
+        include: {
+          branch: { select: { id: true, organizationId: true, name: true } },
+        },
+      },
+    },
+  });
+};
+
 export const findUserByResetToken = (resetToken: string) => {
   return prisma.user.findFirst({
     where: {
       resetToken,
+      deletedAt: null,
       resetTokenExpiry: { gt: new Date() },
     },
   });
@@ -169,7 +207,7 @@ export const updatePassword = (userId: string, hashedPassword: string) => {
 
 export const findBranchById = (organizationId: string, branchId: string) => {
   return prisma.branch.findFirst({
-    where: { id: branchId, organizationId },
+    where: { id: branchId, organizationId, deletedAt: null },
   });
 };
 
@@ -191,7 +229,6 @@ export const createMemberWithRoles = (data: {
       },
     });
 
-    // Eksklusif: hanya buat salah satu relasi role
     if (data.organizationRole) {
       await tx.organizationMember.create({
         data: {
@@ -225,12 +262,114 @@ export const createMemberWithRoles = (data: {
   });
 };
 
+export const replaceUserRoleAndRevokeSessions = (data: {
+  userId: string;
+  organizationId: string;
+  organizationRole?: OrganizationRole;
+  branchId?: string;
+  branchRole?: BranchRole;
+}) => {
+  return prisma.$transaction(async (tx) => {
+    // Hapus role lama (baik di organisasi maupun di seluruh cabang organisasi ini)
+    await tx.organizationMember.deleteMany({
+      where: {
+        userId: data.userId,
+        organizationId: data.organizationId,
+      },
+    });
+
+    await tx.branchMember.deleteMany({
+      where: {
+        userId: data.userId,
+        branch: { organizationId: data.organizationId },
+      },
+    });
+
+    // Pasang role baru secara eksklusif (1 User = 1 Role)
+    if (data.organizationRole) {
+      await tx.organizationMember.create({
+        data: {
+          userId: data.userId,
+          organizationId: data.organizationId,
+          role: data.organizationRole,
+        },
+      });
+    } else if (data.branchId && data.branchRole) {
+      await tx.branchMember.create({
+        data: {
+          userId: data.userId,
+          branchId: data.branchId,
+          role: data.branchRole,
+        },
+      });
+    }
+
+    // Cabut sesi aktif agar user login ulang dengan hak akses baru
+    await tx.authentication.updateMany({
+      where: { userId: data.userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    return tx.user.findUnique({
+      where: { id: data.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        isActive: true,
+        createdAt: true,
+        organizationMemberships: {
+          where: { organizationId: data.organizationId },
+        },
+        branchMemberships: {
+          where: { branch: { organizationId: data.organizationId } },
+          include: {
+            branch: { select: { id: true, name: true, code: true } },
+          },
+        },
+      },
+    });
+  });
+};
+
+export const softDeleteMemberAndRevokeSessions = (
+  userId: string,
+  organizationId: string,
+) => {
+  return prisma.$transaction([
+    // Hapus membership dari organisasi & cabang
+    prisma.organizationMember.deleteMany({
+      where: { userId, organizationId },
+    }),
+    prisma.branchMember.deleteMany({
+      where: {
+        userId,
+        branch: { organizationId },
+      },
+    }),
+    // Soft delete user & ubah email agar jika suatu saat didaftarkan ulang tidak bentrok @unique
+    prisma.user.update({
+      where: { id: userId },
+      data: {
+        isActive: false,
+        deletedAt: new Date(),
+      },
+    }),
+    // Cabut semua sesi aktif
+    prisma.authentication.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    }),
+  ]);
+};
+
 export const findBranchMembers = async (
   organizationId: string,
   branchId: string,
 ) => {
   const users = await prisma.user.findMany({
     where: {
+      deletedAt: null,
       branchMemberships: {
         some: { branchId },
       },

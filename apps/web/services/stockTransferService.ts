@@ -9,9 +9,9 @@ export interface StockTransferItem {
   toBranchId: string;
   productId: string;
   quantity: number;
-  notes?: string | null;
-  status: StockTransferStatus;
-  createdById?: string | null;
+  notes: string | null;
+  status: "COMPLETED" | "CANCELLED" | "PENDING";
+  createdById: string | null;
   createdAt: string;
   fromBranch: {
     id: string;
@@ -29,6 +29,13 @@ export interface StockTransferItem {
     sku: string;
     image?: string | null;
   };
+  createdBy?: {
+    id: string;
+    name: string;
+    email: string;
+    organizationMemberships?: { role: "OWNER" | "ADMIN" }[];
+    branchMemberships?: { role: "BRANCH_MANAGER" | "CASHIER" }[];
+  } | null;
 }
 
 export interface StockTransferFilterParams {
