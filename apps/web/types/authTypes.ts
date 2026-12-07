@@ -57,6 +57,20 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface UpdateProfilePayload {
+  name: string;
+  email?: string;
+}
+
+export interface RegisterMemberPayload {
+  name: string;
+  email: string;
+  password?: string;
+  organizationRole?: OrganizationRoleType;
+  branchId?: string;
+  branchRole?: BranchRoleType;
+}
+
 export interface GenericApiResponse {
   success?: boolean;
   status?: "success" | "fail" | "error";
@@ -70,6 +84,10 @@ export interface LoginApiResponse extends GenericApiResponse {
     accessToken: string;
     user: User;
   };
+}
+
+export interface UpdateProfileApiResponse extends GenericApiResponse {
+  data: User;
 }
 
 export interface RegisterMemberApiResponse extends GenericApiResponse {

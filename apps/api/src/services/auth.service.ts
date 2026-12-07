@@ -10,6 +10,7 @@ import {
   RefreshTokenDTO,
   RegisterMemberDTO,
   ResetPasswordDTO,
+  UpdateProfileDTO,
 } from "../schema/auth.schema.js";
 import {
   enqueueForgotPasswordEmail,
@@ -58,9 +59,11 @@ const generateTokens = async (
 
   const activeOrganizationId =
     orgMember?.organizationId || branchMember?.branch.organizationId;
+
+  // 1 User = 1 Role: Jika user punya role organisasi (OWNER/ADMIN), abaikan branchRole
   const organizationRole = orgMember?.role;
-  const activeBranchId = branchMember?.branchId;
-  const branchRole = branchMember?.role;
+  const activeBranchId = organizationRole ? undefined : branchMember?.branchId;
+  const branchRole = organizationRole ? undefined : branchMember?.role;
 
   const accessToken = jwt.sign(
     {
@@ -127,7 +130,17 @@ export const login = async (data: LoginDTO) => {
     resetTokenExpiry: ___,
     ...safeUser
   } = user;
-  return { user: safeUser, ...tokens };
+
+  // Pastikan response user tidak mengirim branchMemberships jika user adalah OWNER/ADMIN
+  const normalizedUser = {
+    ...safeUser,
+    branchMemberships:
+      safeUser.organizationMemberships.length > 0
+        ? []
+        : safeUser.branchMemberships,
+  };
+
+  return { user: normalizedUser, ...tokens };
 };
 
 export const refreshToken = async (data: RefreshTokenDTO) => {
@@ -189,6 +202,23 @@ export const resetPassword = async (data: ResetPasswordDTO) => {
   await authRepo.resetPasswordAndRevokeSessions(user.id, hashedPassword);
 };
 
+export const updateProfile = async (userId: string, data: UpdateProfileDTO) => {
+  const user = await authRepo.findUserById(userId);
+  if (!user) throw new AppError("User tidak ditemukan", 404);
+
+  if (data.email && data.email !== user.email) {
+    const emailTaken = await authRepo.findUserByEmailExcludingId(
+      data.email,
+      userId,
+    );
+    if (emailTaken) {
+      throw new AppError("Email sudah digunakan oleh akun lain", 409);
+    }
+  }
+
+  return authRepo.updateUserProfile(userId, data);
+};
+
 export const changePassword = async (
   userId: string,
   data: ChangePasswordDTO,
@@ -198,6 +228,14 @@ export const changePassword = async (
 
   const isOldValid = await argon2.verify(user.password, data.oldPassword);
   if (!isOldValid) throw new AppError("Password lama tidak sesuai", 400);
+
+  const isSamePassword = await argon2.verify(user.password, data.newPassword);
+  if (isSamePassword) {
+    throw new AppError(
+      "Password baru tidak boleh sama dengan password lama",
+      400,
+    );
+  }
 
   const hashedPassword = await argon2.hash(data.newPassword);
   await authRepo.updatePassword(userId, hashedPassword);
@@ -240,6 +278,18 @@ export const registerMember = async (
   const existing = await authRepo.findUserByEmail(data.email);
   if (existing) throw new AppError("Email sudah terdaftar", 409);
 
+  // Guard 1 User = 1 Role
+  if (data.organizationRole && data.branchRole) {
+    throw new AppError(
+      "Satu user hanya boleh memiliki satu role (Organisasi atau Cabang, tidak keduanya)",
+      400,
+    );
+  }
+
+  if (!data.organizationRole && !data.branchRole) {
+    throw new AppError("Role wajib dipilih", 400);
+  }
+
   if (requester.role === "BRANCH_MANAGER") {
     if (!requester.branchId) {
       throw new AppError("Anda tidak terhubung ke cabang manapun", 403);
@@ -259,6 +309,10 @@ export const registerMember = async (
 
     data.branchId = requester.branchId;
     data.branchRole = "CASHIER";
+  }
+
+  if (data.branchRole && !data.branchId) {
+    throw new AppError("Branch ID wajib dipilih untuk role cabang", 400);
   }
 
   let branchName: string | undefined;
@@ -287,11 +341,13 @@ export const registerMember = async (
   });
 
   const roleLabel =
-    data.organizationRole === "ADMIN"
-      ? "Admin Organisasi"
-      : data.branchRole === "BRANCH_MANAGER"
-        ? "Branch Manager"
-        : "Cashier";
+    data.organizationRole === "OWNER"
+      ? "Owner Organisasi"
+      : data.organizationRole === "ADMIN"
+        ? "Admin Organisasi"
+        : data.branchRole === "BRANCH_MANAGER"
+          ? "Branch Manager"
+          : "Cashier";
 
   await enqueueMemberCredentialsEmail({
     email: data.email,

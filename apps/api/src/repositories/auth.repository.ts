@@ -21,6 +21,18 @@ export const findUserByEmail = (email: string) => {
   });
 };
 
+export const findUserByEmailExcludingId = (
+  email: string,
+  excludeUserId: string,
+) => {
+  return prisma.user.findFirst({
+    where: {
+      email,
+      NOT: { id: excludeUserId },
+    },
+  });
+};
+
 export const findUserById = (id: string) => {
   return prisma.user.findUnique({
     where: { id },
@@ -38,6 +50,37 @@ export const findUserByResetToken = (resetToken: string) => {
     where: {
       resetToken,
       resetTokenExpiry: { gt: new Date() },
+    },
+  });
+};
+
+export const updateUserProfile = (
+  userId: string,
+  data: { name: string; email?: string },
+) => {
+  return prisma.user.update({
+    where: { id: userId },
+    data: {
+      name: data.name,
+      ...(data.email && { email: data.email }),
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      isActive: true,
+      organizationMemberships: {
+        include: {
+          organization: { select: { id: true, name: true, slug: true } },
+        },
+      },
+      branchMemberships: {
+        include: {
+          branch: {
+            select: { id: true, organizationId: true, name: true, code: true },
+          },
+        },
+      },
     },
   });
 };
@@ -148,6 +191,7 @@ export const createMemberWithRoles = (data: {
       },
     });
 
+    // Eksklusif: hanya buat salah satu relasi role
     if (data.organizationRole) {
       await tx.organizationMember.create({
         data: {
@@ -156,9 +200,7 @@ export const createMemberWithRoles = (data: {
           role: data.organizationRole,
         },
       });
-    }
-
-    if (data.branchId && data.branchRole) {
+    } else if (data.branchId && data.branchRole) {
       await tx.branchMember.create({
         data: {
           userId: user.id,

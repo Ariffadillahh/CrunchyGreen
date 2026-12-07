@@ -259,32 +259,6 @@ export default function Sidebar() {
           })
         )}
       </nav>
-
-      <div
-        className={`mt-auto shrink-0 border-t border-slate-100 ${
-          collapsed ? "p-2.5" : "p-3.5"
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setIsMobileOpen(false);
-            logoutMutation.mutate();
-          }}
-          disabled={logoutMutation.isPending}
-          title={collapsed ? "Log out" : undefined}
-          className={`flex items-center rounded-xl text-[13px] font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors disabled:opacity-50 cursor-pointer ${
-            collapsed
-              ? "justify-center w-11 h-10 mx-auto px-0"
-              : "gap-3 w-full px-3.5 py-2.5"
-          }`}
-        >
-          <LogOut className="w-[17px] h-[17px] shrink-0" />
-          {!collapsed && (
-            <span>{logoutMutation.isPending ? "Keluar..." : "Log out"}</span>
-          )}
-        </button>
-      </div>
     </div>
   );
 

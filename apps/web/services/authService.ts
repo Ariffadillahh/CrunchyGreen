@@ -7,6 +7,8 @@ import {
   RegisterMemberApiResponse,
   RegisterMemberPayload,
   ResetPasswordPayload,
+  UpdateProfileApiResponse,
+  UpdateProfilePayload,
   User,
 } from "../types/authTypes";
 import { axiosInstance } from "../lib/axios";
@@ -33,6 +35,16 @@ export const authService = {
   logout: async () => {
     const response =
       await axiosInstance.post<GenericApiResponse>("/auth/logout");
+    return response.data;
+  },
+
+  updateProfile: async (
+    payload: UpdateProfilePayload,
+  ): Promise<UpdateProfileApiResponse> => {
+    const response = await axiosInstance.patch<UpdateProfileApiResponse>(
+      "/auth/profile",
+      payload,
+    );
     return response.data;
   },
 

@@ -23,7 +23,7 @@ export interface ResetPasswordDTO {
 export interface RegisterMemberDTO {
   name: string;
   email: string;
-  password: string;
+  password?: string;
   organizationRole?: OrganizationRole;
   branchId?: string;
   branchRole?: BranchRole;
@@ -32,6 +32,11 @@ export interface RegisterMemberDTO {
 export interface ChangePasswordDTO {
   oldPassword: string;
   newPassword: string;
+}
+
+export interface UpdateProfileDTO {
+  name: string;
+  email?: string;
 }
 
 export const loginSchema = Joi.object<LoginDTO>({
@@ -62,7 +67,12 @@ export const registerMemberSchema = Joi.object<RegisterMemberDTO>({
   branchRole: Joi.string().valid("BRANCH_MANAGER", "CASHIER").optional(),
 })
   .and("branchId", "branchRole")
-  .or("organizationRole", "branchId");
+  .xor("organizationRole", "branchRole")
+  .messages({
+    "object.xor":
+      "Satu user hanya boleh memiliki satu role (Organisasi atau Cabang, tidak keduanya)",
+    "object.missing": "Role wajib dipilih (organizationRole atau branchRole)",
+  });
 
 export const changePasswordSchema = Joi.object<ChangePasswordDTO>({
   oldPassword: Joi.string().required(),
@@ -74,4 +84,15 @@ export const changePasswordSchema = Joi.object<ChangePasswordDTO>({
     .messages({
       "any.invalid": "Password baru tidak boleh sama dengan password lama",
     }),
+});
+
+export const updateProfileSchema = Joi.object<UpdateProfileDTO>({
+  name: Joi.string().trim().min(2).max(100).required().messages({
+    "string.min": "Nama minimal 2 karakter",
+    "string.max": "Nama maksimal 100 karakter",
+    "any.required": "Nama wajib diisi",
+  }),
+  email: Joi.string().email().trim().lowercase().optional().messages({
+    "string.email": "Format email tidak valid",
+  }),
 });
