@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
 interface BaseModalProps {
@@ -28,19 +28,18 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   const currentTranslateYRef = useRef<number>(0);
   const currentHeightVhRef = useRef<number>(DEFAULT_MOBILE_VH);
 
-  useEffect(() => {
-    if (isOpen) {
-      setSheetHeightVh(DEFAULT_MOBILE_VH);
-      currentHeightVhRef.current = DEFAULT_MOBILE_VH;
-      setDragTranslateY(0);
-      currentTranslateYRef.current = 0;
-      setIsDragging(false);
-    }
-  }, [isOpen]);
+  const handleClose = useCallback(() => {
+    setSheetHeightVh(DEFAULT_MOBILE_VH);
+    currentHeightVhRef.current = DEFAULT_MOBILE_VH;
+    setDragTranslateY(0);
+    currentTranslateYRef.current = 0;
+    setIsDragging(false);
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleClose();
     };
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -50,7 +49,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
       document.body.style.overflow = "unset";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, handleClose]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (typeof window !== "undefined" && window.innerWidth >= 640) return;
@@ -88,9 +87,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     setIsDragging(false);
 
     if (currentTranslateYRef.current > 110) {
-      setDragTranslateY(0);
-      currentTranslateYRef.current = 0;
-      onClose();
+      handleClose();
       return;
     }
 
@@ -107,7 +104,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
-      <div className="fixed inset-0" onClick={onClose} />
+      <div className="fixed inset-0" onClick={handleClose} />
 
       <div
         style={
@@ -145,7 +142,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
             <h3 className="text-base font-bold text-slate-900">{title}</h3>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label="Tutup Modal"
             >

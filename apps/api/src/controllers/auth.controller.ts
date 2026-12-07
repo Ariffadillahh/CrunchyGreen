@@ -131,6 +131,23 @@ export const registerMember = async (
   }
 };
 
+export const updateProfile = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const updatedUser = await authService.updateProfile(req.user!.id, req.body);
+    res.json({
+      success: true,
+      message: "Profil berhasil diperbarui",
+      data: updatedUser,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const changePassword = async (
   req: AuthenticatedRequest,
   res: Response,

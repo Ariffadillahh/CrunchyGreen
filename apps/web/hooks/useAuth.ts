@@ -7,6 +7,8 @@ import {
   LoginApiResponse,
   LoginPayload,
   ResetPasswordPayload,
+  UpdateProfileApiResponse,
+  UpdateProfilePayload,
 } from "../types/authTypes";
 import toast from "react-hot-toast";
 import { clearAuthData } from "../lib/axios";
@@ -21,9 +23,7 @@ function clearAuthCookies() {
 
 function logoutLocally() {
   clearAuthData();
-
   clearAuthCookies();
-
   window.dispatchEvent(new Event("user-state-change"));
 }
 
@@ -122,8 +122,50 @@ export function useLogout() {
 
     onSettled: () => {
       logoutLocally();
-
       router.replace("/auth/sign-in");
+    },
+  });
+}
+
+export function useUpdateProfile() {
+  return useMutation({
+    mutationFn: (payload: UpdateProfilePayload) =>
+      authService.updateProfile(payload),
+
+    onSuccess: (res: UpdateProfileApiResponse) => {
+      const updatedUser = res?.data;
+
+      if (updatedUser && typeof window !== "undefined") {
+        const storage = localStorage.getItem("user")
+          ? localStorage
+          : sessionStorage;
+        const rawExisting = storage.getItem("user");
+        const existingUser = rawExisting ? JSON.parse(rawExisting) : {};
+
+        const mergedUser = {
+          ...existingUser,
+          ...updatedUser,
+          organizations:
+            updatedUser.organizationMemberships ??
+            existingUser.organizations ??
+            [],
+          branches:
+            updatedUser.branchMemberships ?? existingUser.branches ?? [],
+        };
+
+        storage.setItem("user", JSON.stringify(mergedUser));
+        window.dispatchEvent(new Event("user-state-change"));
+      }
+
+      toast.success(res?.message || "Profil berhasil diperbarui.");
+    },
+
+    onError: (error: unknown) => {
+      const responseMessage = (
+        error as { response?: { data?: { message?: string } } }
+      )?.response?.data?.message;
+
+      toast.error(responseMessage || "Gagal memperbarui profil.");
     },
   });
 }
@@ -137,9 +179,7 @@ export function useChangePassword() {
 
     onSuccess: (res) => {
       logoutLocally();
-
       toast.success(res.message || "Password berhasil diubah.");
-
       router.replace("/auth/sign-in");
     },
 

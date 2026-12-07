@@ -9,6 +9,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  updateProfileSchema,
 } from "../schema/auth.schema.js";
 
 const authRouter = Router();
@@ -33,12 +34,20 @@ authRouter.post(
   AuthController.registerMember,
 );
 
+authRouter.patch(
+  "/profile",
+  authenticate,
+  validate(updateProfileSchema),
+  AuthController.updateProfile,
+);
+
 authRouter.post(
   "/change-password",
   authenticate,
   validate(changePasswordSchema),
   AuthController.changePassword,
 );
+
 authRouter.post("/logout", AuthController.logout);
 
 authRouter.get(
