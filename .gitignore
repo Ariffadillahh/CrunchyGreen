@@ -59,3 +59,8 @@ temp/
 *.sqlite
 *.sqlite3
 *.db
+
+
+# AE
+apps/ai-service/dokumen
+apps/ai-service/task

@@ -2,7 +2,7 @@
 
 Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorepo menggunakan Next.js, Express.js, BullMQ Worker, Prisma, PostgreSQL (Supabase), dan Redis (Upstash).
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Technology | Description |
 |---|---|
@@ -15,12 +15,16 @@ Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorep
 | Turborepo | Monorepo build system |
 | Prisma ORM | Shared database ORM (`@crunchygreen/database`) |
 | Supabase PostgreSQL | Relational database |
+| Upstash Redis | Caching dan token management |
+| FastAPI (Python 3.11+) | AI Microservice (`apps/ai-service`) |
+| Scikit-Learn & Pandas | Klasifikasi transaksi & pemrosesan CSV |
+| Google Gemini API | Smart CSV Column Mapper & Financial Summary |
 | Upstash Redis | Caching, session/cooldown state, Pub/Sub & queue (`@crunchygreen/redis`) |
 | Cloudinary | Media & product image storage |
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### 1. Prerequisites
 
@@ -29,6 +33,7 @@ Pastikan sudah menginstal:
 - Node.js (LTS v20+)
 - Git
 - pnpm
+- Python 3.11+ (untuk `apps/ai-service`)
 
 Cek instalasi:
 
@@ -36,6 +41,7 @@ Cek instalasi:
 node -v
 git --version
 pnpm -v
+python --version
 
 ```
 
@@ -52,6 +58,16 @@ cd CrunchyGreen
 ```bash
 pnpm install
 
+```
+
+Untuk **`apps/ai-service`**, buat virtual environment Python dan install dependensi:
+
+```powershell
+cd apps/ai-service
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+cd ../..
 ```
 
 ### 4. Environment Configuration
@@ -103,6 +119,18 @@ SMTP_FROM=
 
 ```
 
+**`apps/ai-service/.env`** (lihat `apps/ai-service/.env.example`)
+
+```env
+AI_SERVICE_API_KEY=change-me-in-production
+LLM_PROVIDER=mock
+LLM_API_KEY=
+LLM_MODEL_NAME=gemini-2.5-flash
+MODEL_PATH=models/categorizer_model.joblib
+DATASET_PATH=dataset/Dummy_Dataset_Crunchy_Green_Asah2026.xlsx
+```
+
+Isi credentials sesuai konfigurasi Supabase, Upstash, JWT, dan API key LLM (Gemini) yang digunakan.
 #### Frontend Web (`apps/web/.env`)
 
 ```env
@@ -136,6 +164,7 @@ pnpm dev
 
 ```
 
+Frontend, backend, dan AI service akan berjalan secara bersamaan melalui Turborepo.
 Frontend (`web`), Backend API (`api`), Background Worker (`worker`), dan shared packages akan berjalan bersamaan melalui Turborepo.
 
 ### Local Development URLs
@@ -143,16 +172,40 @@ Frontend (`web`), Backend API (`api`), Background Worker (`worker`), dan shared 
 | Application | URL |
 | --- | --- |
 | Frontend | http://localhost:3000 |
+| Backend API | http://localhost:5000 |
+| Backend Health Check | http://localhost:5000/health |
+| AI Service | http://localhost:7860 |
+| AI Service Health Check | http://localhost:7860/health |
+| AI Service Docs (Swagger) | http://localhost:7860/docs |
 | Backend API | http://localhost:5000/api |
 | Health Check | http://localhost:5000/health |
 
 ---
 
-## 📁 Project Structure
+## Project Structure
 
 ```text
 CrunchyGreen/
 ├── apps/
+│   ├── web/                # Next.js frontend
+│   ├── api/                # Express.js backend
+│   │   ├── prisma/         # Prisma schema & migrations
+│   │   └── src/
+│   │       ├── config/
+│   │       ├── controllers/
+│   │       ├── middlewares/
+│   │       ├── routes/
+│   │       ├── services/
+│   │       ├── utils/
+│   │       └── app.ts
+│   └── ai-service/         # Python FastAPI AI microservice
+│       ├── app/            # FastAPI app, config, preprocessing, services
+│       ├── dataset/        # Dataset referensi Excel
+│       ├── dokumen/        # Dokumen arsitektur & kontrak API
+│       ├── experiments/    # Notebook training (Colab-ready)
+│       ├── models/         # Model terlatih (.joblib)
+│       ├── task/           # Task breakdown pengembangan
+│       └── tests/          # Unit & integration tests (pytest)
 │   ├── web/                        # Next.js frontend
 │   ├── api/                        # Express.js REST API & SSE stream
 │   │   └── src/
@@ -188,9 +241,36 @@ CrunchyGreen/
 
 ---
 
-## 📌 Available Commands
+## AI Auto-Categorizer — Model Comparison & Evaluation
+
+Evaluasi model klasifikasi teks lokal pada `apps/ai-service/experiments/model_comparison.ipynb` menggunakan gabungan dataset `Transaksi_Harian` (120 baris) dan `Sample_Catatan_AE` (10 baris) dari `Dummy_Dataset_Crunchy_Green_Asah2026.xlsx` (total **130 baris**, 9 kategori transaksi), diproses dengan `clean_text()`, dan dibagi **80% Train (104 baris) / 20% Test (26 baris)** (`stratify=y`, `random_state=42`).
+
+| Model | Pipeline | Accuracy | Macro F1-Score | Inference Time (ms) — 26 Test Samples | Inference Time (ms/sample) | Status |
+|---|---|---|---|---|---|---|
+| Baseline | `TfidfVectorizer()` + `MultinomialNB()` | 0.5769 (57.69%) | 0.5098 | 0.3731 ms | 0.0144 ms | - |
+| Kandidat Utama | `TfidfVectorizer()` + `LinearSVC(random_state=42)` | **1.0000 (100.00%)** | **1.0000** | **0.3699 ms** | **0.0142 ms** | Terpilih (`models/categorizer_model.joblib`) |
+
+### Alasan Pemilihan Model
+
+- **Performa unggul di seluruh kategori (termasuk kelas minoritas):** `LinearSVC` mencapai Accuracy **1.0000** dan Macro F1-Score **1.0000**, jauh mengungguli `MultinomialNB` (Accuracy **0.5769**, Macro F1 **0.5098**) yang gagal memprediksi kelas dengan jumlah sampel sedikit maupun fitur yang berdekatan (`Marketing & Iklan`, `Operasional Toko`, dan `Penjualan WhatsApp` bernilai F1 `0.00` pada `MultinomialNB`).
+- **Cocok untuk fitur TF-IDF berdimensi tinggi pada teks pendek:** Catatan kasir berbentuk teks pendek dan sparse; SVM linear mampu mencari hyperplane pemisah antar kategori secara lebih efektif dibanding asumsi independensi bersyarat pada Naive Bayes yang sensitif terhadap ketidakseimbangan frekuensi kelas.
+- **Latensi sangat rendah:** Waktu inferensi `LinearSVC` tetap sub-milidetik (`0.3699 ms` untuk 26 sampel uji atau `~0.0142 ms` per transaksi), sehingga cepat untuk melayani endpoint FastAPI lokal tanpa bergantung pada kuota API eksternal.
+
+---
+
+## Available Commands
 
 | Command | Description |
+|---|---|
+| `pnpm dev` | Menjalankan seluruh aplikasi |
+| `pnpm build` | Build seluruh aplikasi |
+| `pnpm lint` | Menjalankan linting |
+| `pnpm check-types` | Memeriksa TypeScript |
+| `pnpm --filter api db:generate` | Generate Prisma Client |
+| `pnpm --filter api db:migrate -- --name <name>` | Membuat migration baru |
+| `pnpm --filter api db:deploy` | Menjalankan migration |
+| `pnpm --filter api db:studio` | Membuka Prisma Studio |
+| `pnpm --filter @crunchygreen/ai-service test` | Menjalankan pytest AI service |
 | --- | --- |
 | `pnpm dev` | Menjalankan seluruh aplikasi (`web`, `api`, `worker`) |
 | `pnpm build` | Build seluruh aplikasi dan shared packages |
@@ -203,7 +283,7 @@ CrunchyGreen/
 
 ---
 
-## 🔐 Security Notes
+## Security Notes
 
 * Jangan commit file `.env` di root maupun di dalam folder `apps/*`.
 * Jangan membagikan credentials database, Redis, SMTP, Cloudinary, maupun secret JWT.
@@ -211,4 +291,5 @@ CrunchyGreen/
 
 ---
 
+**Happy Coding!**
 **Happy Coding Team! 🚀**

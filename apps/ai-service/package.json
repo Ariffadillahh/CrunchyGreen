@@ -1,0 +1,11 @@
+{
+  "name": "@crunchygreen/ai-service",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": ".venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --port 7860",
+    "test": ".venv\\Scripts\\python.exe -m pytest tests/ -v",
+    "lint": "echo \"ai-service lint skipped (Python)\"",
+    "check-types": "echo \"ai-service check-types skipped (Python)\""
+  }
+}
