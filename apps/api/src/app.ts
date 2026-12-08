@@ -11,6 +11,7 @@ import categoryRoutes from "./routes/category.routes.js";
 import transactionRoutes from "./routes/transaction.routes.js";
 import branchRouter from "./routes/branch.route.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import aiRoutes from "./routes/ai.route.js";
 import { apiLimiter } from "./middlewares/rateLimiterMiddleware.js";
 
 const app: Application = express();
@@ -53,7 +54,7 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/branches", branchRouter);
 app.use("/api/notifications", notificationRoutes);
-
+app.use("/api/ai", aiRoutes);
 app.get("/health", (req: Request, res: Response) => {
   res.status(200).json({
     status: "OK",
