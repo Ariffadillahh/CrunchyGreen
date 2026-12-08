@@ -285,7 +285,7 @@ def health_check(
         "Memprediksi **kategori** dan **tipe transaksi (`INCOME` / `EXPENSE`)** untuk satu atau banyak catatan transaksi "
         "(minimal **1**, maksimal **200** item) menggunakan model ML lokal, mengambil katalog produk aktif cabang (`branchId`) "
         "dari PostgreSQL (1x query per request), lalu mengekstrak `channel`, `paymentMethod`, daftar `items` beserta harga & subtotal, "
-        "`unmatchedItems`, dan `totalAmount` secara batch.\n\n"
+        "`unmatchedItems`, `stockWarnings` (validasi stok habis/kurang per menu tanpa menggagalkan menu lain), dan `totalAmount` secara batch.\n\n"
         "**Wajib:** Header `X-API-Key`, field `branchId` non-blank, dan array `texts` (1–200 item non-blank)."
     ),
     response_description="Daftar hasil kategorisasi, item produk yang cocok dengan katalog DB, dan kalkulasi total transaksi.",

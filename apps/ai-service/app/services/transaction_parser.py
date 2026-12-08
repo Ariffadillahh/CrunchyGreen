@@ -16,6 +16,7 @@ from app.schemas import (
     ExtractedLineItem,
     PaymentMethodType,
     SalesChannelType,
+    StockWarningResponse,
     TransactionType,
     UnmatchedItemResponse,
 )
@@ -224,9 +225,10 @@ def _build_categorize_result(
             totalAmount=max(0, expense_amount),
             items=[],
             unmatchedItems=[],
+            stockWarnings=[],
         )
 
-    matched_by_id: dict[str, CategorizeItemResponse] = {}
+    requested_qty_by_id: dict[str, int] = {}
     unmatched_items: list[UnmatchedItemResponse] = []
 
     for raw_item in extraction.items:
@@ -238,30 +240,52 @@ def _build_categorize_result(
                 matched_bp = by_id.get(fallback_id)
 
         if matched_bp is not None:
-            existing = matched_by_id.get(matched_bp.product_id)
-            if existing is not None:
-                new_qty = existing.qty + qty
-                matched_by_id[matched_bp.product_id] = CategorizeItemResponse(
-                    productId=matched_bp.product_id,
-                    productName=matched_bp.product_name,
-                    qty=new_qty,
-                    unitPrice=matched_bp.unit_price,
-                    subtotal=new_qty * matched_bp.unit_price,
-                )
-            else:
-                matched_by_id[matched_bp.product_id] = CategorizeItemResponse(
-                    productId=matched_bp.product_id,
-                    productName=matched_bp.product_name,
-                    qty=qty,
-                    unitPrice=matched_bp.unit_price,
-                    subtotal=qty * matched_bp.unit_price,
-                )
+            requested_qty_by_id[matched_bp.product_id] = (
+                requested_qty_by_id.get(matched_bp.product_id, 0) + qty
+            )
         else:
             clean_name = raw_item.name.strip()
             if clean_name:
                 unmatched_items.append(UnmatchedItemResponse(name=clean_name, qty=qty))
 
-    items = list(matched_by_id.values())
+    items: list[CategorizeItemResponse] = []
+    stock_warnings: list[StockWarningResponse] = []
+
+    for product_id, requested_qty in requested_qty_by_id.items():
+        bp = by_id[product_id]
+        if bp.stock <= 0:
+            stock_warnings.append(
+                StockWarningResponse(
+                    productId=bp.product_id,
+                    productName=bp.product_name,
+                    requestedQty=requested_qty,
+                    availableStock=0,
+                    message=f"Stok untuk menu {bp.product_name} sudah habis.",
+                )
+            )
+            continue
+
+        if requested_qty > bp.stock:
+            stock_warnings.append(
+                StockWarningResponse(
+                    productId=bp.product_id,
+                    productName=bp.product_name,
+                    requestedQty=requested_qty,
+                    availableStock=bp.stock,
+                    message=f"Stok untuk menu {bp.product_name} tidak mencukupi (tersisa {bp.stock}, diminta {requested_qty}).",
+                )
+            )
+
+        items.append(
+            CategorizeItemResponse(
+                productId=bp.product_id,
+                productName=bp.product_name,
+                qty=requested_qty,
+                unitPrice=bp.unit_price,
+                subtotal=requested_qty * bp.unit_price,
+            )
+        )
+
     total_amount = sum(item.subtotal for item in items)
 
     return CategorizeResult(
@@ -272,6 +296,7 @@ def _build_categorize_result(
         totalAmount=total_amount,
         items=items,
         unmatchedItems=unmatched_items,
+        stockWarnings=stock_warnings,
     )
 
 

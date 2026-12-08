@@ -149,6 +149,7 @@ Setiap item di dalam `results` memiliki struktur:
 | `totalAmount` | `integer` | Total nominal transaksi dalam Rupiah (`sum(subtotal)` untuk `INCOME`, nominal teks untuk `EXPENSE`). |
 | `items` | `object[]` | Item yang cocok dengan katalog DB (`productId`, `productName`, `qty`, `unitPrice`, `subtotal`). |
 | `unmatchedItems` | `object[]` | Item pada transaksi `INCOME` yang tidak cocok dengan katalog (`name`, `qty`). |
+| `stockWarnings` | `object[]` | Peringatan stok habis (`stock <= 0`, dikeluarkan dari `items`) atau stok kurang (`0 < stock < qty`). |
 
 ```json
 {
@@ -175,7 +176,8 @@ Setiap item di dalam `results` memiliki struktur:
           "subtotal": 5000
         }
       ],
-      "unmatchedItems": []
+      "unmatchedItems": [],
+      "stockWarnings": []
     },
     {
       "type": "EXPENSE",
@@ -184,7 +186,8 @@ Setiap item di dalam `results` memiliki struktur:
       "paymentMethod": "TRANSFER",
       "totalAmount": 95000,
       "items": [],
-      "unmatchedItems": []
+      "unmatchedItems": [],
+      "stockWarnings": []
     }
   ]
 }
