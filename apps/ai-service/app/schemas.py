@@ -1,4 +1,4 @@
-"""Pydantic v2 request, response, and LLM structured output schemas for CrunchyGreen AI Service."""
+"""Skema Pydantic v2 untuk request, response, dan output terstruktur LLM."""
 
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -61,100 +61,132 @@ class HealthResponse(BaseModel):
 
 
 class CategorizeRequest(BaseModel):
-    """Payload permintaan kategorisasi untuk satu catatan transaksi kasir."""
+    """Payload permintaan kategorisasi dan ekstraksi item untuk 1 hingga 200 catatan transaksi kasir."""
 
-    text: str = Field(
+    branchId: str = Field(
         ...,
         min_length=1,
-        description="Catatan transaksi mentah dari kasir atau deskripsi pemasukan/pengeluaran (tidak boleh hanya spasi).",
+        description="ID cabang (`Branch.id`) untuk mengambil daftar produk aktif dan harga cabang dari database.",
+    )
+    texts: list[str] = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="Daftar catatan transaksi mentah dari kasir (minimal 1 item, maksimal 200 item, tidak boleh ada item kosong/spasi).",
     )
 
     model_config = ConfigDict(
         json_schema_extra={
             "examples": [
-                {"text": "2x Crispy Jamur Balado + Es Teh Manis"},
-                {"text": "Beli minyak goreng 5 liter dan tepung bumbu"},
+                {
+                    "branchId": "branch_001",
+                    "texts": ["2x Crispy Jamur Balado + Es Teh Manis"],
+                },
+                {
+                    "branchId": "branch_001",
+                    "texts": [
+                        "2x Crispy Jamur Balado + Es Teh Manis",
+                        "Beli minyak goreng 5 liter 95rb transfer bca",
+                    ],
+                },
             ]
         }
     )
 
 
-class CategorizeResponse(BaseModel):
-    """Hasil prediksi kategori dan tipe transaksi (INCOME/EXPENSE) untuk satu catatan."""
+class CategorizeItemResponse(BaseModel):
+    """Item produk yang berhasil dicocokkan dengan katalog cabang di database."""
 
-    raw_text: str = Field(..., description="Teks transaksi asli sesuai input.")
-    cleaned_text: str = Field(..., description="Teks hasil preprocessing/pembersihan sebelum diprediksi model.")
-    category: str = Field(..., description="Nama kategori hasil prediksi (mis. `Penjualan Produk`, `Bahan Baku`).")
+    productId: str = Field(..., description="ID produk di database (`Product.id`).")
+    productName: str = Field(..., description="Nama produk resmi di database (`Product.name`).")
+    qty: int = Field(..., ge=1, description="Kuantitas item (minimal `1`).")
+    unitPrice: int = Field(..., ge=0, description="Harga satuan produk di cabang (`BranchProduct.price`) dalam Rupiah.")
+    subtotal: int = Field(..., ge=0, description="Subtotal item (`qty * unitPrice`) dalam Rupiah.")
+
+
+class UnmatchedItemResponse(BaseModel):
+    """Item dari catatan kasir yang tidak ditemukan kecocokannya di katalog cabang."""
+
+    name: str = Field(..., description="Nama item yang diekstrak dari catatan transaksi.")
+    qty: int = Field(..., ge=1, description="Kuantitas item (minimal `1`).")
+
+
+class CategorizeResult(BaseModel):
+    """Hasil kategorisasi, ekstraksi item katalog DB, dan kalkulasi total untuk satu catatan transaksi."""
+
     type: TransactionType = Field(..., description="Tipe transaksi hasil prediksi (`INCOME` atau `EXPENSE`).")
-    confidence: float = Field(..., ge=0.0, le=1.0, description="Tingkat keyakinan prediksi model lokal (rentang `0.0` hingga `1.0`).")
-    source: str = Field(default="local_model", description="Sumber prediksi yang digunakan (`local_model`).")
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "raw_text": "2x Crispy Jamur Balado + Es Teh Manis",
-                "cleaned_text": "crispy jamur balado es teh manis",
-                "category": "Penjualan Produk",
-                "type": "INCOME",
-                "confidence": 0.94,
-                "source": "local_model",
-            }
-        }
-    )
+    category: str = Field(..., description="Nama kategori hasil prediksi (mis. `Penjualan Produk`, `Pembelian Bahan Baku`).")
+    channel: SalesChannelType = Field(..., description="Channel penjualan (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).")
+    paymentMethod: PaymentMethodType = Field(..., description="Metode pembayaran (`CASH`, `QRIS`, atau `TRANSFER`).")
+    totalAmount: int = Field(..., ge=0, description="Total nominal transaksi dalam Rupiah.")
+    items: list[CategorizeItemResponse] = Field(default_factory=list, description="Daftar item yang cocok dengan katalog produk cabang.")
+    unmatchedItems: list[UnmatchedItemResponse] = Field(default_factory=list, description="Daftar item yang tidak cocok dengan katalog produk cabang.")
 
 
-class BatchCategorizeRequest(BaseModel):
-    """Payload permintaan kategorisasi secara batch (maksimal 200 catatan)."""
+class CategorizeResponse(BaseModel):
+    """Hasil kategorisasi dan ekstraksi item untuk seluruh daftar catatan transaksi."""
 
-    texts: list[str] = Field(
+    results: list[CategorizeResult] = Field(
         ...,
-        min_length=1,
-        max_length=200,
-        description="Daftar catatan transaksi mentah (minimal 1 item, maksimal 200 item, tidak boleh ada item kosong).",
+        description="Daftar hasil kategorisasi berurutan sesuai indeks input `texts`.",
     )
-
-    model_config = ConfigDict(
-        json_schema_extra={
-            "example": {
-                "texts": [
-                    "2x Crispy Jamur Balado + Es Teh Manis",
-                    "Beli minyak goreng 5 liter dan tepung bumbu",
-                    "Bayar tagihan listrik ruko bulan Mei",
-                ]
-            }
-        }
-    )
-
-
-class BatchCategorizeResponse(BaseModel):
-    """Hasil prediksi kategorisasi untuk seluruh daftar catatan transaksi."""
-
-    results: list[CategorizeResponse] = Field(..., description="Daftar hasil prediksi berurutan sesuai indeks input `texts`.")
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "results": [
                     {
-                        "raw_text": "2x Crispy Jamur Balado + Es Teh Manis",
-                        "cleaned_text": "crispy jamur balado es teh manis",
-                        "category": "Penjualan Produk",
                         "type": "INCOME",
-                        "confidence": 0.94,
-                        "source": "local_model",
-                    },
-                    {
-                        "raw_text": "Beli minyak goreng 5 liter dan tepung bumbu",
-                        "cleaned_text": "beli minyak goreng liter tepung bumbu",
-                        "category": "Bahan Baku",
-                        "type": "EXPENSE",
-                        "confidence": 0.91,
-                        "source": "local_model",
-                    },
+                        "category": "Penjualan Produk",
+                        "channel": "OFFLINE",
+                        "paymentMethod": "CASH",
+                        "totalAmount": 41000,
+                        "items": [
+                            {
+                                "productId": "prod_001",
+                                "productName": "Crispy Jamur Balado",
+                                "qty": 2,
+                                "unitPrice": 18000,
+                                "subtotal": 36000,
+                            },
+                            {
+                                "productId": "prod_005",
+                                "productName": "Es Teh Manis",
+                                "qty": 1,
+                                "unitPrice": 5000,
+                                "subtotal": 5000,
+                            },
+                        ],
+                        "unmatchedItems": [],
+                    }
                 ]
             }
         }
     )
+
+
+class ExtractedLineItem(BaseModel):
+    """Skema internal output LLM untuk satu baris item transaksi."""
+
+    productId: str | None = Field(default=None, description="ID produk dari katalog jika cocok, atau null jika tidak cocok.")
+    name: str = Field(..., min_length=1, description="Nama item yang disebut di catatan.")
+    qty: int = Field(default=1, ge=1, description="Kuantitas item (minimal 1).")
+
+
+class CategorizeExtraction(BaseModel):
+    """Skema internal output JSON terstruktur LLM untuk ekstraksi detail satu transaksi."""
+
+    index: int = Field(default=0, ge=0, description="Indeks catatan transaksi dalam chunk input.")
+    channel: SalesChannelType = Field(default="OFFLINE")
+    paymentMethod: PaymentMethodType = Field(default="CASH")
+    items: list[ExtractedLineItem] = Field(default_factory=list)
+    expenseAmount: int = Field(default=0, ge=0)
+
+
+class BatchCategorizeExtraction(BaseModel):
+    """Skema internal output JSON terstruktur LLM untuk ekstraksi batch per chunk."""
+
+    results: list[CategorizeExtraction] = Field(default_factory=list)
 
 
 class CsvColumnMapping(BaseModel):

@@ -28,8 +28,7 @@ Endpoint publik (`GET /` dan `GET /health`) **tidak** memerlukan `X-API-Key`.
 | --- | --- | --- | --- |
 | `GET` | `/` | Tidak | Metadata dasar layanan & tautan dokumentasi |
 | `GET` | `/health` | Tidak | Status kesehatan server, kesiapan model ML, & konfigurasi LLM |
-| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Kategorisasi 1 catatan transaksi kasir |
-| `POST` | `/api/v1/ai/categorize/batch` | `X-API-Key` | Kategorisasi banyak catatan transaksi (maks. 200) |
+| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Kategorisasi & ekstraksi item 1–200 catatan transaksi |
 | `POST` | `/api/v1/ai/import-csv` | `X-API-Key` | Impor & normalisasi file `.csv` / `.xlsx` via LLM + ML |
 | `POST` | `/api/v1/ai/financial-summary` | `X-API-Key` | Ringkasan keuangan eksekutif & rekomendasi via LLM |
 
@@ -105,70 +104,9 @@ Khusus error validasi skema Pydantic (`422 Unprocessable Entity` bawaan FastAPI)
 
 ---
 
-### 3. `POST /api/v1/ai/categorize` — Kategorisasi Satu Catatan Transaksi
+### 3. `POST /api/v1/ai/categorize` — Kategorisasi & Ekstraksi Item Catatan Transaksi (1 - 200 Item)
 
-Memprediksi kategori dan tipe transaksi (`INCOME` / `EXPENSE`) untuk satu catatan transaksi mentah menggunakan model ML lokal.
-
-- **Auth:** Wajib header `X-API-Key`
-- **Content-Type:** `application/json`
-
-#### Request Body
-
-| Field | Tipe | Wajib | Aturan | Keterangan |
-| --- | --- | --- | --- | --- |
-| `text` | `string` | Ya | `min_length: 1`, tidak boleh hanya spasi | Catatan transaksi mentah dari kasir. |
-
-**Contoh Payload (Pemasukan / `INCOME`):**
-
-```json
-{
-  "text": "2x Crispy Jamur Balado + Es Teh Manis"
-}
-```
-
-**Contoh Payload (Pengeluaran / `EXPENSE`):**
-
-```json
-{
-  "text": "Beli minyak goreng 5 liter dan tepung bumbu"
-}
-```
-
-#### Response `200 OK`
-
-| Field | Tipe | Keterangan |
-| --- | --- | --- |
-| `raw_text` | `string` | Teks transaksi asli sesuai input. |
-| `cleaned_text` | `string` | Teks hasil preprocessing sebelum diprediksi. |
-| `category` | `string` | Kategori hasil prediksi (mis. `"Penjualan Produk"`, `"Bahan Baku"`). |
-| `type` | `"INCOME" \| "EXPENSE"` | Tipe transaksi hasil prediksi. |
-| `confidence` | `number` (`0.0` - `1.0`) | Skor keyakinan prediksi model lokal. |
-| `source` | `string` | Sumber prediksi (`"local_model"`). |
-
-```json
-{
-  "raw_text": "2x Crispy Jamur Balado + Es Teh Manis",
-  "cleaned_text": "crispy jamur balado es teh manis",
-  "category": "Penjualan Produk",
-  "type": "INCOME",
-  "confidence": 0.94,
-  "source": "local_model"
-}
-```
-
-#### Daftar Error
-
-| Status | Kondisi | Contoh Response |
-| --- | --- | --- |
-| `401` | Header `X-API-Key` tidak ada atau salah | `{"detail": "Invalid or missing X-API-Key header."}` |
-| `422` | `text` kosong, hanya spasi, atau tipe data salah | `{"detail": "Transaction text must not be blank."}` |
-| `503` | Model ML lokal belum termuat | `{"detail": "Categorizer model is not loaded."}` |
-
----
-
-### 4. `POST /api/v1/ai/categorize/batch` — Kategorisasi Banyak Catatan Transaksi
-
-Memprediksi kategori dan tipe transaksi untuk banyak catatan sekaligus (1 hingga 200 item).
+Memprediksi kategori dan tipe transaksi (`INCOME` / `EXPENSE`) untuk satu atau banyak catatan transaksi (1–200 item) menggunakan model ML lokal, mengambil katalog produk aktif cabang (`branchId`) dari PostgreSQL (1x query per request), lalu mengekstrak `channel`, `paymentMethod`, `items` (dengan harga cabang & subtotal), `unmatchedItems`, dan `totalAmount`.
 
 - **Auth:** Wajib header `X-API-Key`
 - **Content-Type:** `application/json`
@@ -177,42 +115,76 @@ Memprediksi kategori dan tipe transaksi untuk banyak catatan sekaligus (1 hingga
 
 | Field | Tipe | Wajib | Aturan | Keterangan |
 | --- | --- | --- | --- | --- |
-| `texts` | `string[]` | Ya | `min_length: 1`, `max_length: 200`, tiap item tidak boleh kosong/spasi | Daftar catatan transaksi mentah. |
+| `branchId` | `string` | Ya | `min_length: 1`, tidak boleh hanya spasi | ID cabang (`Branch.id`) untuk mengambil katalog & harga cabang dari database. |
+| `texts` | `string[]` | Ya | `min_length: 1`, `max_length: 200`, tiap item tidak boleh kosong/spasi | Daftar catatan transaksi mentah dari kasir. |
+
+**Contoh Payload (1 atau Banyak Transaksi):**
 
 ```json
 {
+  "branchId": "branch_001",
   "texts": [
     "2x Crispy Jamur Balado + Es Teh Manis",
-    "Beli minyak goreng 5 liter dan tepung bumbu",
-    "Bayar tagihan listrik ruko bulan Mei"
+    "Beli minyak goreng 5 liter 95rb transfer bca"
   ]
 }
 ```
 
 #### Response `200 OK`
 
+- **Response Header:** `X-LLM-Provider-Used` (provider LLM yang digunakan, mis. `gemini:...`, `deepseek:...`, atau `mock`).
+
 | Field | Tipe | Keterangan |
 | --- | --- | --- |
-| `results` | `CategorizeResponse[]` | Daftar hasil prediksi berurutan sesuai indeks input `texts`. |
+| `results` | `CategorizeResult[]` | Daftar hasil kategorisasi berurutan sesuai indeks input `texts`. |
+
+Setiap item di dalam `results` memiliki struktur:
+
+| Field | Tipe | Keterangan |
+| --- | --- | --- |
+| `type` | `"INCOME" \| "EXPENSE"` | Tipe transaksi hasil prediksi. |
+| `category` | `string` | Kategori hasil prediksi (mis. `"Penjualan Produk"`, `"Pembelian Bahan Baku"`). |
+| `channel` | `"OFFLINE" \| "SHOPEE" \| "GRAB" \| "WHATSAPP"` | Channel penjualan yang terdeteksi. |
+| `paymentMethod` | `"CASH" \| "QRIS" \| "TRANSFER"` | Metode pembayaran yang terdeteksi. |
+| `totalAmount` | `integer` | Total nominal transaksi dalam Rupiah (`sum(subtotal)` untuk `INCOME`, nominal teks untuk `EXPENSE`). |
+| `items` | `object[]` | Item yang cocok dengan katalog DB (`productId`, `productName`, `qty`, `unitPrice`, `subtotal`). |
+| `unmatchedItems` | `object[]` | Item pada transaksi `INCOME` yang tidak cocok dengan katalog (`name`, `qty`). |
 
 ```json
 {
   "results": [
     {
-      "raw_text": "2x Crispy Jamur Balado + Es Teh Manis",
-      "cleaned_text": "crispy jamur balado es teh manis",
-      "category": "Penjualan Produk",
       "type": "INCOME",
-      "confidence": 0.94,
-      "source": "local_model"
+      "category": "Penjualan Produk",
+      "channel": "OFFLINE",
+      "paymentMethod": "CASH",
+      "totalAmount": 41000,
+      "items": [
+        {
+          "productId": "prod_001",
+          "productName": "Crispy Jamur Balado",
+          "qty": 2,
+          "unitPrice": 18000,
+          "subtotal": 36000
+        },
+        {
+          "productId": "prod_005",
+          "productName": "Es Teh Manis",
+          "qty": 1,
+          "unitPrice": 5000,
+          "subtotal": 5000
+        }
+      ],
+      "unmatchedItems": []
     },
     {
-      "raw_text": "Beli minyak goreng 5 liter dan tepung bumbu",
-      "cleaned_text": "beli minyak goreng liter tepung bumbu",
-      "category": "Bahan Baku",
       "type": "EXPENSE",
-      "confidence": 0.91,
-      "source": "local_model"
+      "category": "Pembelian Bahan Baku",
+      "channel": "OFFLINE",
+      "paymentMethod": "TRANSFER",
+      "totalAmount": 95000,
+      "items": [],
+      "unmatchedItems": []
     }
   ]
 }
@@ -223,12 +195,12 @@ Memprediksi kategori dan tipe transaksi untuk banyak catatan sekaligus (1 hingga
 | Status | Kondisi | Contoh Response |
 | --- | --- | --- |
 | `401` | Header `X-API-Key` tidak ada atau salah | `{"detail": "Invalid or missing X-API-Key header."}` |
-| `422` | `texts` kosong, > 200 item, atau ada item kosong/spasi | `{"detail": "All transaction texts must be non-blank."}` |
-| `503` | Model ML lokal belum termuat | `{"detail": "Categorizer model is not loaded."}` |
+| `422` | `branchId` kosong/hanya spasi, atau `texts` kosong / > 200 item / berisi item kosong | `{"detail": "branchId and all transaction texts must be non-blank."}` |
+| `503` | Model ML lokal belum termuat atau koneksi DB / `DATABASE_URL` gagal | `{"detail": "Database connection failed while fetching branch products."}` |
 
 ---
 
-### 5. `POST /api/v1/ai/import-csv` — Impor & Normalisasi Transaksi dari CSV / XLSX
+### 4. `POST /api/v1/ai/import-csv` — Impor & Normalisasi Transaksi dari CSV / XLSX
 
 Mengunggah file laporan transaksi merchant/POS (`.csv` atau `.xlsx`), memetakan kolom secara otomatis via LLM, menormalisasi tanggal/nominal/channel/metode pembayaran, dan mengkategorikan seluruh baris secara batch.
 
@@ -315,7 +287,7 @@ Detail item di dalam `transactions`:
 
 ---
 
-### 6. `POST /api/v1/ai/financial-summary` — Buat Ringkasan Keuangan Eksekutif
+### 5. `POST /api/v1/ai/financial-summary` — Buat Ringkasan Keuangan Eksekutif
 
 Menghasilkan ringkasan performa keuangan eksekutif dan rekomendasi bisnis yang dapat ditindaklanjuti berdasarkan metrik periode tertentu via LLM.
 

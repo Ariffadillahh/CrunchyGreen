@@ -1,4 +1,4 @@
-"""Hybrid CSV Importer: 1x LLM header mapping per file + batch LocalCategorizer."""
+"""Importer CSV/XLSX hybrid: pemetaan kolom 1x via LLM + kategorisasi batch ML lokal."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ _ALLOWED_CHANNELS: set[str] = set(get_args(SalesChannelType))
 
 
 def _mock_column_mapping(columns: list[str]) -> CsvColumnMapping:
-    """Deterministic header mapper used when LLM_PROVIDER=mock."""
+    """Pemetaan header deterministik saat LLM_PROVIDER=mock."""
     lower_map = {col.lower().strip(): col for col in columns}
 
     def pick(candidates: tuple[str, ...]) -> str | None:
@@ -49,7 +49,6 @@ def _mock_column_mapping(columns: list[str]) -> CsvColumnMapping:
 
 
 def _read_tabular_bytes(raw_bytes: bytes, filename: str | None) -> pd.DataFrame:
-    """Validate and parse uploaded .csv or .xlsx bytes into a non-empty DataFrame."""
     lower_name = (filename or "").lower()
     if not lower_name.endswith((".csv", ".xlsx")):
         raise HTTPException(
@@ -103,7 +102,7 @@ def _read_tabular_bytes(raw_bytes: bytes, filename: str | None) -> pd.DataFrame:
 
 
 def _map_columns_with_llm(df: pd.DataFrame) -> CsvColumnMapping:
-    """Call LLM once per CSV using only headers and up to 3 sample rows."""
+    """Panggil LLM 1x per file hanya dengan header dan maksimal 3 baris sampel."""
     columns = [str(col) for col in df.columns]
     sample_rows = df.head(3).fillna("").to_dict(orient="records")
 
@@ -135,7 +134,6 @@ def _map_columns_with_llm(df: pd.DataFrame) -> CsvColumnMapping:
 
 
 def _parse_amount(value: Any) -> int:
-    """Parse numeric or formatted currency strings ('Rp 85.000', '170,000') into integer IDR."""
     if pd.isna(value):
         return 0
     if isinstance(value, (int, float)):
@@ -159,7 +157,6 @@ def _parse_amount(value: Any) -> int:
 
 
 def _parse_qty(value: Any) -> int:
-    """Parse quantity into positive integer >= 1."""
     if pd.isna(value):
         return 1
     try:
@@ -170,7 +167,6 @@ def _parse_qty(value: Any) -> int:
 
 
 def _parse_date(value: Any) -> str:
-    """Normalize date value into YYYY-MM-DD string."""
     if pd.isna(value) or not str(value).strip():
         return dt_date.today().isoformat()
     parsed = pd.to_datetime(str(value).strip(), errors="coerce")
@@ -180,7 +176,6 @@ def _parse_date(value: Any) -> str:
 
 
 def _normalize_channel(raw_value: Any, fallback_channel: str | None) -> SalesChannelType:
-    """Normalize channel into OFFLINE | SHOPEE | GRAB | WHATSAPP."""
     candidate = str(raw_value).strip() if not pd.isna(raw_value) else ""
     if not candidate and fallback_channel:
         candidate = fallback_channel.strip()
@@ -197,7 +192,6 @@ def _normalize_channel(raw_value: Any, fallback_channel: str | None) -> SalesCha
 
 
 def _normalize_payment_method(raw_value: Any, channel: str) -> PaymentMethodType:
-    """Normalize payment method into Prisma PaymentMethod enum: CASH | QRIS | TRANSFER."""
     if not pd.isna(raw_value):
         upper = str(raw_value).strip().upper()
         if "QRIS" in upper or "GOPAY" in upper or "SHOPEEPAY" in upper or "OVO" in upper:
@@ -210,7 +204,6 @@ def _normalize_payment_method(raw_value: Any, channel: str) -> PaymentMethodType
 
 
 def _normalize_for_match(text: str) -> str:
-    """Strip channel/qty noise for product catalog fuzzy matching."""
     cleaned = re.sub(r"\([^)]*\)", " ", text.lower())
     cleaned = re.sub(r"\bx\d+\b", " ", cleaned)
     cleaned = re.sub(r"[^a-z0-9\s]", " ", cleaned)
@@ -221,7 +214,7 @@ def _match_catalog_product(
     description: str,
     catalog: list[CatalogProductItem],
 ) -> tuple[str | None, str | None]:
-    """Find best matching DB product using token overlap and SequenceMatcher."""
+    """Cari produk katalog paling cocok menggunakan token overlap dan SequenceMatcher."""
     if not catalog:
         return None, None
 
@@ -260,7 +253,7 @@ def import_csv_transactions(
     categorizer: LocalCategorizer | None = None,
     catalog: list[CatalogProductItem] | None = None,
 ) -> ImportCsvResponse:
-    """Process an uploaded merchant/POS CSV or XLSX into standardized categorized transactions."""
+    """Proses file CSV/XLSX merchant menjadi daftar transaksi terstandarisasi."""
     if categorizer is None:
         categorizer = LocalCategorizer(get_settings().resolved_model_path)
         categorizer.load()

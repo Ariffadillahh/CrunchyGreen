@@ -1,4 +1,4 @@
-"""Executive Financial Summary service powered by Multi-Provider LLM Client."""
+"""Layanan ringkasan keuangan eksekutif berbasis LLM."""
 
 from __future__ import annotations
 
@@ -9,14 +9,12 @@ from app.services.llm_client import generate_structured, get_menu_context
 
 
 def _format_idr(amount: float) -> str:
-    """Format numeric value into Indonesian Rupiah string (e.g. Rp5.538.900)."""
     sign = "-" if amount < 0 else ""
     formatted = f"{abs(int(round(amount))):,}".replace(",", ".")
     return f"{sign}Rp{formatted}"
 
 
 def _mock_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
-    """Deterministic mock response used when LLM_PROVIDER=mock."""
     status_text = (
         f"mencatat surplus sebesar {_format_idr(payload.net_profit)}"
         if payload.net_profit >= 0
@@ -37,7 +35,6 @@ def _mock_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
 
 
 def generate_financial_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
-    """Generate executive financial evaluation and operational recommendation via LLM."""
     system_prompt = (
         "Kamu adalah konsultan bisnis dan keuangan F&B profesional untuk UMKM dessert & bakery "
         "Crunchy Green. "

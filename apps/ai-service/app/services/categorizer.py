@@ -1,4 +1,4 @@
-"""Local ML transaction categorizer service backed by the trained joblib pipeline."""
+"""Layanan kategorisasi transaksi ML lokal berbasis pipeline joblib."""
 
 from __future__ import annotations
 
@@ -13,12 +13,11 @@ from app.schemas import TransactionType
 
 
 def infer_transaction_type(category: str) -> TransactionType:
-    """Map predicted category name to INCOME or EXPENSE."""
     return "INCOME" if category.strip().lower().startswith("penjualan") else "EXPENSE"
 
 
 def _softmax_confidence(scores: list[float]) -> float:
-    """Convert raw decision_function margins into a bounded [0, 1] confidence score."""
+    """Ubah margin decision_function menjadi skor probabilitas [0, 1]."""
     if not scores:
         return 0.0
     if len(scores) == 1:
@@ -30,7 +29,7 @@ def _softmax_confidence(scores: list[float]) -> float:
 
 
 class LocalCategorizer:
-    """Wrapper around the persisted TF-IDF + classifier scikit-learn Pipeline."""
+    """Wrapper pipeline scikit-learn TF-IDF + classifier."""
 
     def __init__(self, model_path: Path) -> None:
         self.model_path = model_path
@@ -38,11 +37,9 @@ class LocalCategorizer:
 
     @property
     def is_loaded(self) -> bool:
-        """Return True when the model pipeline has been loaded into memory."""
         return self._pipeline is not None
 
     def load(self) -> bool:
-        """Load the joblib model if it exists on disk. Returns load status."""
         if not self.model_path.exists():
             self._pipeline = None
             return False
@@ -50,7 +47,6 @@ class LocalCategorizer:
         return True
 
     def _compute_confidence(self, cleaned_texts: list[str]) -> list[float]:
-        """Compute per-item confidence scores using predict_proba or decision_function."""
         assert self._pipeline is not None
         if hasattr(self._pipeline, "predict_proba"):
             probas = self._pipeline.predict_proba(cleaned_texts)
@@ -65,7 +61,6 @@ class LocalCategorizer:
         return [1.0 for _ in cleaned_texts]
 
     def predict(self, raw_texts: list[str]) -> list[dict[str, object]]:
-        """Clean raw texts and predict categories, transaction types, and confidence scores."""
         if self._pipeline is None:
             raise RuntimeError(f"Categorizer model is not loaded from {self.model_path}")
 

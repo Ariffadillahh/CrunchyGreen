@@ -13,6 +13,7 @@ RUN pip install --upgrade pip && pip install --no-cache-dir -r requirements.txt
 
 COPY --chown=user:user app/ ./app/
 COPY --chown=user:user models/ ./models/
+COPY --chown=user:user API_DOCS.md ./
 
 USER user
 
