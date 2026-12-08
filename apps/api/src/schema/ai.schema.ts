@@ -1,14 +1,19 @@
 import Joi from "joi";
 
-export const categorizeTransactionSchema = Joi.object({
-  text: Joi.string().trim().min(1).required().messages({
-    "string.empty": "Teks transaksi tidak boleh kosong",
-    "string.min": "Teks transaksi tidak boleh kosong",
-    "any.required": "Teks transaksi wajib diisi",
-  }),
-});
-
-export type CategorizeTransactionDTO = {
+export interface CategorizeTransactionDTO {
+  branchId: string;
   text: string;
-  branchId?: string;
-};
+}
+
+export const categorizeTransactionSchema = Joi.object<CategorizeTransactionDTO>(
+  {
+    branchId: Joi.string().trim().min(1).required().messages({
+      "any.required": "branchId wajib diisi",
+      "string.empty": "branchId tidak boleh kosong",
+    }),
+    text: Joi.string().trim().min(1).required().messages({
+      "any.required": "Catatan transaksi wajib diisi",
+      "string.empty": "Catatan transaksi tidak boleh kosong",
+    }),
+  },
+);

@@ -8,7 +8,6 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   Tag,
-  Cpu,
   Bot,
   User,
   Mic,
@@ -17,23 +16,27 @@ import {
 import toast from "react-hot-toast";
 import { useCategorizeTransaction } from "@/hooks/useAi";
 import { useInfiniteProducts } from "@/hooks/useProducts";
+import { usePosOptions } from "@/hooks/useTransactions"; // sesuaikan dengan hook yang mengambil discounts & taxes kamu
 import { CategorizeTransactionResult } from "@/types/aiTypes";
+import AiTransactionActionCard from "./AiTransactionActionCard";
 
 export interface CategorizeChatMessage {
   id: string;
   sender: "user" | "ai";
   text: string;
+  sourcePrompt?: string;
   result?: CategorizeTransactionResult;
+  isTransactionCreated?: boolean;
   timestamp: string;
 }
 
 interface CategorizeServiceViewProps {
+  branchId: string;
   messages: CategorizeChatMessage[];
   setMessages: React.Dispatch<React.SetStateAction<CategorizeChatMessage[]>>;
   isExpanded: boolean;
 }
 
-// Deklarasi tipe minimal Web Speech API agar aman di TypeScript strict
 interface SpeechRecognitionAlternative {
   transcript: string;
 }
@@ -78,7 +81,16 @@ function formatTime(date = new Date()) {
   }).format(date);
 }
 
+function formatRupiah(amount: number) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
 export default function CategorizeServiceView({
+  branchId,
   messages,
   setMessages,
   isExpanded,
@@ -103,6 +115,11 @@ export default function CategorizeServiceView({
       limit: 3,
     });
 
+  // Ambil daftar diskon & pajak aktif
+  const { data: posOptions } = usePosOptions();
+  const discounts = posOptions?.discounts ?? [];
+  const taxes = posOptions?.taxes ?? [];
+
   const samplePrompts = useMemo(() => {
     const products = productsData?.pages[0]?.data ?? [];
     const dynamicProductPrompts = products.map((product, index) => {
@@ -110,12 +127,9 @@ export default function CategorizeServiceView({
       return `${qty}x ${product.name}`;
     });
 
-    const incomeSamples =
-      dynamicProductPrompts.length > 0
-        ? dynamicProductPrompts
-        : ["2x Paket Menu Utama + Minuman"];
-
-    return [...incomeSamples];
+    return dynamicProductPrompts.length > 0
+      ? dynamicProductPrompts
+      : ["2x Paket Menu Utama + Minuman"];
   }, [productsData]);
 
   const { mutate: categorize, isPending } = useCategorizeTransaction();
@@ -129,7 +143,6 @@ export default function CategorizeServiceView({
     return () => clearTimeout(timer);
   }, []);
 
-  // Hentikan mikrofon otomatis jika komponen di-unmount
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop();
@@ -165,9 +178,7 @@ export default function CategorizeServiceView({
 
     baseInputRef.current = input.trim();
 
-    recognition.onstart = () => {
-      setIsListening(true);
-    };
+    recognition.onstart = () => setIsListening(true);
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
       let transcript = "";
@@ -204,6 +215,11 @@ export default function CategorizeServiceView({
     const trimmed = rawText.trim();
     if (!trimmed || isPending) return;
 
+    if (!branchId) {
+      toast.error("Pilih cabang aktif terlebih dahulu.");
+      return;
+    }
+
     if (isListening) {
       recognitionRef.current?.stop();
       setIsListening(false);
@@ -220,27 +236,32 @@ export default function CategorizeServiceView({
     setInput("");
 
     categorize(
-      { text: trimmed },
+      { branchId, text: trimmed },
       {
         onSuccess: (res) => {
           const aiMsg: CategorizeChatMessage = {
             id: nextMessageId("ai"),
             sender: "ai",
-            text: `Transaksi terdeteksi sebagai ${
+            text:
               res.type === "INCOME"
-                ? "Pemasukan (INCOME)"
-                : "Pengeluaran (EXPENSE)"
-            } pada kategori ${res.category}.`,
+                ? `Terdeteksi sebagai Pemasukan (${res.category}). Silakan sesuaikan pajak/diskon jika perlu sebelum membuat transaksi.`
+                : `Terdeteksi sebagai Pengeluaran (${res.category}) sebesar ${formatRupiah(res.totalAmount)}.`,
+            sourcePrompt: trimmed,
             result: res,
+            isTransactionCreated: false,
             timestamp: formatTime(),
           };
           setMessages((prev) => [...prev, aiMsg]);
         },
-        onError: () => {
+        onError: (err: unknown) => {
+          const errMessage =
+            err instanceof Error
+              ? err.message
+              : "Maaf, AI Service sedang tidak dapat memproses catatan tersebut.";
           const errMsg: CategorizeChatMessage = {
             id: nextMessageId("err"),
             sender: "ai",
-            text: "Maaf, AI Service sedang tidak dapat memproses catatan tersebut. Silakan coba lagi.",
+            text: errMessage,
             timestamp: formatTime(),
           };
           setMessages((prev) => [...prev, errMsg]);
@@ -261,7 +282,7 @@ export default function CategorizeServiceView({
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Area Chat */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/70">
+      <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-4 bg-slate-50/70">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center max-w-md mx-auto py-4 space-y-4">
             <div className="w-11 h-11 rounded-2xl bg-[#222222] text-white flex items-center justify-center shadow-sm">
@@ -270,11 +291,11 @@ export default function CategorizeServiceView({
 
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-neutral-900">
-                Kategorisasi Transaksi Instan
+                Kategorisasi &amp; Buat Transaksi Instan
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Ketik atau tekan ikon mikrofon untuk menyebutkan catatan pesanan
-                kasir maupun pengeluaran operasional.
+                Ketik atau tekan ikon mikrofon untuk menyebutkan pesanan kasir.
+                AI akan mencocokkan produk cabang dan menyiapkan transaksi.
               </p>
             </div>
 
@@ -298,7 +319,7 @@ export default function CategorizeServiceView({
                       key={sample}
                       type="button"
                       onClick={() => sendPrompt(sample)}
-                      className="px-2.5 py-1.5 text-[11px] font-medium text-neutral-800 bg-white hover:bg-[#222222] hover:text-white border border-slate-200/90 rounded-lg shadow-2xs transition-all cursor-pointer"
+                      className="px-2.5 py-1.5 text-[11px] font-medium text-neutral-800 bg-white hover:bg-[#222222] hover:text-white border border-slate-200/90 rounded-lg transition-colors cursor-pointer"
                     >
                       {sample}
                     </button>
@@ -335,84 +356,64 @@ export default function CategorizeServiceView({
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-1">
-                    <div className="bg-white border border-slate-200/90 rounded-2xl rounded-tl-sm p-3.5 shadow-2xs space-y-2.5">
+                    <div className="bg-white border border-slate-200/90 rounded-2xl rounded-tl-sm p-3.5 space-y-3">
                       <p className="text-xs text-neutral-800 leading-relaxed">
                         {msg.text}
                       </p>
 
                       {msg.result && (
                         <>
-                          <div
-                            className={`grid gap-2 pt-0.5 ${
-                              isExpanded
-                                ? "grid-cols-1 sm:grid-cols-3"
-                                : "grid-cols-1"
-                            }`}
-                          >
-                            <div className="grid grid-cols-2 gap-2">
-                              <div className="rounded-xl border border-slate-200/70 bg-white p-3 space-y-2">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                                  Tipe Transaksi
-                                </span>
-
+                          {/* Tipe & Kategori */}
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 space-y-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                Tipe Transaksi
+                              </span>
+                              <div>
                                 {msg.result.type === "INCOME" ? (
-                                  <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                                    <ArrowDownLeft className="h-3.5 w-3.5" />
+                                  <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                    <ArrowDownLeft className="h-3 w-3" />
                                     Pemasukan
                                   </span>
                                 ) : (
-                                  <span className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">
-                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                  <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                                    <ArrowUpRight className="h-3 w-3" />
                                     Pengeluaran
                                   </span>
                                 )}
                               </div>
-
-                              <div className="rounded-xl border border-slate-200/70 bg-white p-3 space-y-2">
-                                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                                  Kategori
-                                </span>
-
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                                  <Tag className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                                  <span className="truncate">
-                                    {msg.result.category}
-                                  </span>
-                                </div>
-                              </div>
                             </div>
 
-                            <div className="p-2 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                              <div className="flex items-center justify-between text-[10px]">
-                                <span className="font-medium text-slate-500">
-                                  Confidence
+                            <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 space-y-1.5">
+                              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                                Kategori
+                              </span>
+                              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                                <Tag className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                                <span className="truncate">
+                                  {msg.result.category}
                                 </span>
-                                <span className="font-bold text-neutral-900">
-                                  {Math.round(msg.result.confidence * 100)}%
-                                </span>
-                              </div>
-                              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-[#222222] rounded-full"
-                                  style={{
-                                    width: `${Math.round(
-                                      msg.result.confidence * 100,
-                                    )}%`,
-                                  }}
-                                />
                               </div>
                             </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-slate-100 text-[10px] text-slate-400">
-                            <span className="font-mono truncate">
-                              cleaned: &quot;{msg.result.cleaned_text}&quot;
-                            </span>
-                            <span className="inline-flex items-center gap-1 font-mono font-semibold text-slate-500 shrink-0">
-                              <Cpu className="w-3 h-3" />
-                              {msg.result.source}
-                            </span>
-                          </div>
+                          <AiTransactionActionCard
+                            branchId={branchId}
+                            sourcePrompt={msg.sourcePrompt ?? msg.text}
+                            result={msg.result}
+                            discounts={discounts}
+                            taxes={taxes}
+                            isCreated={Boolean(msg.isTransactionCreated)}
+                            onSuccessCreate={() =>
+                              setMessages((prev) =>
+                                prev.map((m) =>
+                                  m.id === msg.id
+                                    ? { ...m, isTransactionCreated: true }
+                                    : m,
+                                ),
+                              )
+                            }
+                          />
                         </>
                       )}
                     </div>

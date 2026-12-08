@@ -1,29 +1,31 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, {
+  useState,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import {
   Sparkles,
   RotateCcw,
   X,
   Maximize2,
   Minimize2,
-  Layers,
   FileSpreadsheet,
   BarChart3,
   MessageSquareText,
+  Store,
 } from "lucide-react";
+import { useBranches } from "@/hooks/useBranches";
+import { UserState } from "@/types/navigationTypes";
 import CategorizeServiceView, {
   CategorizeChatMessage,
 } from "./services/CategorizeServiceView";
-import BatchCategorizeServiceView from "./services/BatchCategorizeServiceView";
 import ImportCsvServiceView from "./services/ImportCsvServiceView";
 import FinancialSummaryServiceView from "./services/FinancialSummaryServiceView";
 
-export type AiServiceMode =
-  | "CATEGORIZE"
-  | "CATEGORIZE_BATCH"
-  | "IMPORT_CSV"
-  | "FINANCIAL_SUMMARY";
+export type AiServiceMode = "CATEGORIZE" | "IMPORT_CSV" | "FINANCIAL_SUMMARY";
 
 const AI_SERVICES: {
   id: AiServiceMode;
@@ -38,13 +40,6 @@ const AI_SERVICES: {
     subtitle: "Deteksi tipe & kategori transaksi otomatis",
     icon: MessageSquareText,
     ready: true,
-  },
-  {
-    id: "CATEGORIZE_BATCH",
-    shortLabel: "Batch",
-    subtitle: "Kategorisasi hingga 200 catatan sekaligus",
-    icon: Layers,
-    ready: false,
   },
   {
     id: "IMPORT_CSV",
@@ -62,15 +57,67 @@ const AI_SERVICES: {
   },
 ];
 
+const emptySubscribe = () => () => {};
+let cachedUserRaw: string | null = null;
+let cachedUserSnapshot: UserState | null = null;
+
+function getStoredUserSnapshot(): UserState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
+    if (raw === cachedUserRaw) return cachedUserSnapshot;
+    cachedUserRaw = raw;
+    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
+    return cachedUserSnapshot;
+  } catch {
+    return null;
+  }
+}
+
 export default function AiChatBubbleWidget() {
+  const currentUser = useSyncExternalStore(
+    emptySubscribe,
+    getStoredUserSnapshot,
+    () => null,
+  );
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
   const [activeService, setActiveService] =
     useState<AiServiceMode>("CATEGORIZE");
+  const [selectedBranchId, setSelectedBranchId] = useState("");
 
   const [categorizeMessages, setCategorizeMessages] = useState<
     CategorizeChatMessage[]
   >([]);
+
+  const orgRole =
+    currentUser?.organizationMemberships?.[0]?.role ||
+    currentUser?.organizations?.[0]?.role;
+  const isOrgAdmin = orgRole === "OWNER" || orgRole === "ADMIN";
+
+  const userBranchMembership =
+    currentUser?.branchMemberships?.[0] || currentUser?.branches?.[0];
+  const managerBranchId = userBranchMembership?.branch?.id;
+  const managerBranchName = userBranchMembership?.branch?.name || "Cabang Anda";
+
+  const { data: branches = [], isLoading: isLoadingBranches } =
+    useBranches(false);
+
+  const resolvedAdminBranchId = useMemo(() => {
+    if (branches.length === 0) return "";
+    const exists = branches.some((b) => b.id === selectedBranchId);
+    return exists ? selectedBranchId : branches[0].id;
+  }, [branches, selectedBranchId]);
+
+  const effectiveBranchId = isOrgAdmin
+    ? resolvedAdminBranchId
+    : managerBranchId || resolvedAdminBranchId;
 
   const activeConfig =
     AI_SERVICES.find((s) => s.id === activeService) ?? AI_SERVICES[0];
@@ -115,24 +162,21 @@ export default function AiChatBubbleWidget() {
         <span className="text-xs font-bold tracking-wide">AI Assistant</span>
       </button>
 
-      {/* Backdrop hanya muncul saat mode diperbesar (Expanded) */}
       {isOpen && isExpanded && (
         <div
           onClick={() => setIsExpanded(false)}
-          className="fixed inset-0 z-50 bg-black/35 backdrop-blur-[1px] transition-opacity"
+          className="fixed inset-0 z-50 bg-black/40"
         />
       )}
 
-      {/* Chat Window (Default Compact, Bisa Diperbesar) */}
       {isOpen && (
         <div
-          className={`fixed z-50 bg-white border border-slate-200/90 shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
+          className={`fixed z-50 bg-white border border-slate-200/90 flex flex-col overflow-hidden transform-gpu transition-[inset,width,height,border-radius] duration-200 ease-out ${
             isExpanded
-              ? "inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl"
-              : "bottom-6 right-6 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl"
+              ? "inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl shadow-lg"
+              : "bottom-6 right-6 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl shadow-2xl"
           }`}
         >
-          {/* Header */}
           <div className="px-4 py-3.5 bg-[#222222] text-white flex items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
@@ -190,7 +234,6 @@ export default function AiChatBubbleWidget() {
             </div>
           </div>
 
-          {/* Service Switcher Tabs */}
           <div className="px-3 py-2 bg-neutral-900 flex items-center gap-1.5 overflow-x-auto custom-scrollbar shrink-0">
             {AI_SERVICES.map((service) => {
               const Icon = service.icon;
@@ -214,18 +257,48 @@ export default function AiChatBubbleWidget() {
             })}
           </div>
 
-          {/* Active Service Content */}
+          <div className="px-3.5 py-2 bg-slate-100/90 border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
+              <Store className="w-3.5 h-3.5 text-slate-500" />
+              Cabang:
+            </span>
+
+            {!isHydrated || (isLoadingBranches && isOrgAdmin) ? (
+              <div className="h-5 w-32 rounded bg-slate-200 animate-pulse" />
+            ) : isOrgAdmin ? (
+              <select
+                value={resolvedAdminBranchId}
+                onChange={(e) => {
+                  setSelectedBranchId(e.target.value);
+                  setCategorizeMessages([]);
+                }}
+                disabled={branches.length === 0}
+                aria-label="Pilih cabang transaksi"
+                className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
+              >
+                {branches.length === 0 ? (
+                  <option value="">Belum ada cabang</option>
+                ) : (
+                  branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            ) : (
+              <span className="font-semibold text-neutral-900 truncate">
+                {managerBranchName}
+              </span>
+            )}
+          </div>
+
           {activeService === "CATEGORIZE" && (
             <CategorizeServiceView
+              branchId={effectiveBranchId}
               messages={categorizeMessages}
               setMessages={setCategorizeMessages}
               isExpanded={isExpanded}
-            />
-          )}
-
-          {activeService === "CATEGORIZE_BATCH" && (
-            <BatchCategorizeServiceView
-              onBackToCategorize={() => setActiveService("CATEGORIZE")}
             />
           )}
 

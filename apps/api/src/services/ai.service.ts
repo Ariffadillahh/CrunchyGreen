@@ -6,16 +6,31 @@ const AI_SERVICE_URL = (
 
 const AI_SERVICE_API_KEY = process.env.AI_SERVICE_API_KEY || "";
 
-export interface CategorizeResult {
-  raw_text: string;
-  cleaned_text: string;
-  category: string;
-  type: "INCOME" | "EXPENSE";
-  confidence: number;
-  source: string;
+export interface CategorizedItem {
+  productId: string;
+  productName: string;
+  qty: number;
+  unitPrice: number;
+  subtotal: number;
 }
 
-interface AiErrorResponse {
+export interface UnmatchedItem {
+  name: string;
+  qty: number;
+}
+
+export interface CategorizeResult {
+  type: "INCOME" | "EXPENSE";
+  category: string;
+  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  paymentMethod: "CASH" | "QRIS" | "TRANSFER";
+  totalAmount: number;
+  items: CategorizedItem[];
+  unmatchedItems: UnmatchedItem[];
+}
+
+interface AiServiceResponse {
+  results?: CategorizeResult[];
   detail?: unknown;
 }
 
@@ -32,7 +47,7 @@ export const categorizeTransaction = async (
   payload: CategorizeTransactionDTO,
 ): Promise<CategorizeResult> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeout = setTimeout(() => controller.abort(), 15_000);
 
   try {
     const response = await fetch(`${AI_SERVICE_URL}/api/v1/ai/categorize`, {
@@ -41,23 +56,28 @@ export const categorizeTransaction = async (
         "Content-Type": "application/json",
         "X-API-Key": AI_SERVICE_API_KEY,
       },
-      body: JSON.stringify({ text: payload.text, branchId: payload.branchId }),
+      body: JSON.stringify({
+        branchId: payload.branchId,
+        texts: [payload.text],
+      }),
       signal: controller.signal,
     });
 
-    const data = (await response.json().catch(() => null)) as
-      | (CategorizeResult & AiErrorResponse)
-      | null;
+    const data = (await response
+      .json()
+      .catch(() => null)) as AiServiceResponse | null;
 
-    if (!response.ok || !data) {
+    if (!response.ok || !data?.results?.[0]) {
       const detailMessage =
         typeof data?.detail === "string"
           ? data.detail
-          : "Gagal memproses kategorisasi transaksi pada AI Service";
-      throw new AiServiceError(response.status, detailMessage);
+          : Array.isArray(data?.detail)
+            ? data.detail.map((d: { msg?: string }) => d.msg).join(", ")
+            : "Gagal memproses kategorisasi transaksi pada AI Service";
+      throw new AiServiceError(response.status || 502, detailMessage);
     }
 
-    return data;
+    return data.results[0];
   } catch (error) {
     if (error instanceof AiServiceError) {
       throw error;
