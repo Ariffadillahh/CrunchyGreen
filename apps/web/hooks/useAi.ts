@@ -1,28 +1,20 @@
 import { useMutation } from "@tanstack/react-query";
-import { AxiosError } from "axios";
-import toast from "react-hot-toast";
 import { aiService } from "@/services/aiService";
 import {
   CategorizeTransactionPayload,
-  CategorizeTransactionResult,
+  FinancialSummaryPayload,
 } from "@/types/aiTypes";
 
-interface ApiErrorResponse {
-  message?: string;
-}
-
-export function useCategorizeTransaction() {
-  return useMutation<
-    CategorizeTransactionResult,
-    AxiosError<ApiErrorResponse>,
-    CategorizeTransactionPayload
-  >({
-    mutationFn: (payload) => aiService.categorizeTransaction(payload),
-    onError: (error) => {
-      const msg =
-        error.response?.data?.message ||
-        "Gagal mengkategorikan catatan transaksi";
-      toast.error(msg);
-    },
+export const useCategorizeTransaction = () => {
+  return useMutation({
+    mutationFn: (payload: CategorizeTransactionPayload) =>
+      aiService.categorizeTransaction(payload),
   });
-}
+};
+
+export const useFinancialSummary = () => {
+  return useMutation({
+    mutationFn: (payload: FinancialSummaryPayload) =>
+      aiService.generateFinancialSummary(payload),
+  });
+};

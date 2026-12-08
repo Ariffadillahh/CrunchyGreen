@@ -16,7 +16,7 @@ import {
 import toast from "react-hot-toast";
 import { useCategorizeTransaction } from "@/hooks/useAi";
 import { useInfiniteProducts } from "@/hooks/useProducts";
-import { usePosOptions } from "@/hooks/useTransactions"; // sesuaikan dengan hook yang mengambil discounts & taxes kamu
+import { usePosOptions } from "@/hooks/useTransactions";
 import { CategorizeTransactionResult } from "@/types/aiTypes";
 import AiTransactionActionCard from "./AiTransactionActionCard";
 
@@ -109,11 +109,18 @@ export default function CategorizeServiceView({
     return `${prefix}-${msgCounterRef.current}`;
   };
 
+  // Query produk cabang aktif: /api/products?page=1&limit=100&status=ACTIVE&branchId=...
   const { data: productsData, isLoading: isLoadingProducts } =
     useInfiniteProducts({
+      branchId: branchId || undefined,
       status: "ACTIVE",
-      limit: 3,
+      limit: 100,
     });
+
+  const branchProductsList = useMemo(
+    () => productsData?.pages.flatMap((page) => page.data) ?? [],
+    [productsData],
+  );
 
   // Ambil daftar diskon & pajak aktif
   const { data: posOptions } = usePosOptions();
@@ -121,16 +128,28 @@ export default function CategorizeServiceView({
   const taxes = posOptions?.taxes ?? [];
 
   const samplePrompts = useMemo(() => {
-    const products = productsData?.pages[0]?.data ?? [];
-    const dynamicProductPrompts = products.map((product, index) => {
-      const qty = index === 0 ? 2 : 1;
+    const availableProducts = branchProductsList
+      .filter((product) => {
+        const bp =
+          product.branchProducts?.find((item) => item.branchId === branchId) ??
+          product.branchProducts?.[0];
+        return (bp?.stock ?? 0) > 0;
+      })
+      .slice(0, 3);
+
+    const dynamicProductPrompts = availableProducts.map((product, index) => {
+      const bp =
+        product.branchProducts?.find((item) => item.branchId === branchId) ??
+        product.branchProducts?.[0];
+      const maxStock = bp?.stock ?? 1;
+      const qty = index === 0 && maxStock >= 2 ? 2 : 1;
       return `${qty}x ${product.name}`;
     });
 
     return dynamicProductPrompts.length > 0
       ? dynamicProductPrompts
       : ["2x Paket Menu Utama + Minuman"];
-  }, [productsData]);
+  }, [branchProductsList, branchId]);
 
   const { mutate: categorize, isPending } = useCategorizeTransaction();
 
@@ -244,7 +263,7 @@ export default function CategorizeServiceView({
             sender: "ai",
             text:
               res.type === "INCOME"
-                ? `Terdeteksi sebagai Pemasukan (${res.category}). Silakan sesuaikan pajak/diskon jika perlu sebelum membuat transaksi.`
+                ? `Terdeteksi sebagai Pemasukan (${res.category}). Silakan periksa rincian, stok, serta pajak/diskon sebelum membuat transaksi.`
                 : `Terdeteksi sebagai Pengeluaran (${res.category}) sebesar ${formatRupiah(res.totalAmount)}.`,
             sourcePrompt: trimmed,
             result: res,
@@ -363,7 +382,6 @@ export default function CategorizeServiceView({
 
                       {msg.result && (
                         <>
-                          {/* Tipe & Kategori */}
                           <div className="grid grid-cols-2 gap-2">
                             <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 space-y-1.5">
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -372,12 +390,12 @@ export default function CategorizeServiceView({
                               <div>
                                 {msg.result.type === "INCOME" ? (
                                   <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                                    <ArrowDownLeft className="h-3 w-3" />
+                                    <ArrowUpRight className="h-3 w-3" />
                                     Pemasukan
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                                    <ArrowUpRight className="h-3 w-3" />
+                                    <ArrowDownLeft className="h-3 w-3" />
                                     Pengeluaran
                                   </span>
                                 )}
@@ -401,6 +419,7 @@ export default function CategorizeServiceView({
                             branchId={branchId}
                             sourcePrompt={msg.sourcePrompt ?? msg.text}
                             result={msg.result}
+                            products={branchProductsList}
                             discounts={discounts}
                             taxes={taxes}
                             isCreated={Boolean(msg.isTransactionCreated)}

@@ -10,13 +10,15 @@ import {
   TicketPercent,
   Loader2,
   X,
+  Ban,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
   useCreateTransaction,
   useValidateVoucher,
 } from "@/hooks/useTransactions";
-import { CategorizeTransactionResult } from "@/types/aiTypes";
+import { CategorizeTransactionResult, StockWarningItem } from "@/types/aiTypes";
+import { ProductItem } from "@/types/productTypes";
 import {
   CreateTransactionPayload,
   PosDiscountOption,
@@ -28,6 +30,7 @@ interface AiTransactionActionCardProps {
   branchId: string;
   sourcePrompt: string;
   result: CategorizeTransactionResult;
+  products: ProductItem[];
   discounts: PosDiscountOption[];
   taxes: PosTaxOption[];
   isCreated: boolean;
@@ -46,13 +49,13 @@ export default function AiTransactionActionCard({
   branchId,
   sourcePrompt,
   result,
+  products,
   discounts,
   taxes,
   isCreated,
   onSuccessCreate,
 }: AiTransactionActionCardProps) {
   const [selectedDiscountId, setSelectedDiscountId] = useState<string>("");
-  // Default pakai pajak pertama jika ada (misal PPN 11%), bisa diubah ke "" (Tanpa Pajak)
   const [selectedTaxId, setSelectedTaxId] = useState<string>(
     taxes[0]?.id ?? "",
   );
@@ -67,6 +70,94 @@ export default function AiTransactionActionCard({
   const { mutateAsync: createTransaction, isPending: isCreating } =
     useCreateTransaction();
   const validateVoucherMutation = useValidateVoucher();
+
+  // Cari info stok dari daftar produk cabang (cocokkan by productId atau nama)
+  const getItemStockInfo = useMemo(() => {
+    return (productId: string, productName: string) => {
+      const matchedProduct =
+        products.find((p) => p.id === productId) ??
+        products.find(
+          (p) =>
+            p.name.trim().toLowerCase() === productName.trim().toLowerCase(),
+        );
+
+      if (!matchedProduct) return null;
+
+      const bp =
+        matchedProduct.branchProducts?.find(
+          (item) => item.branchId === branchId,
+        ) ?? matchedProduct.branchProducts?.[0];
+
+      // Antisipasi jika backend menaruh stock di branchProducts[0].stock atau langsung di root product.stock
+      const rawProduct = matchedProduct as ProductItem & {
+        stock?: number;
+        isAvailable?: boolean;
+      };
+
+      const stock =
+        bp?.stock !== undefined
+          ? Number(bp.stock)
+          : rawProduct.stock !== undefined
+            ? Number(rawProduct.stock)
+            : null;
+
+      if (stock === null) return null;
+
+      const isAvailable =
+        bp?.isAvailable !== undefined
+          ? bp.isAvailable
+          : rawProduct.isAvailable !== undefined
+            ? rawProduct.isAvailable
+            : true;
+
+      return { stock, isAvailable };
+    };
+  }, [products, branchId]);
+
+  // Gabungkan stockWarnings dari response AI + validasi real-time dari katalog cabang
+  const effectiveStockWarnings = useMemo(() => {
+    const warningsMap = new Map<string, StockWarningItem>();
+
+    // 1. Dari response AI (stockWarnings)
+    for (const w of result.stockWarnings ?? []) {
+      warningsMap.set(w.productId || w.productName, w);
+    }
+
+    // 2. Validasi langsung dari stok produk cabang
+    for (const item of result.items) {
+      if (
+        warningsMap.has(item.productId) ||
+        warningsMap.has(item.productName)
+      ) {
+        continue;
+      }
+
+      const stockInfo = getItemStockInfo(item.productId, item.productName);
+      if (stockInfo !== null) {
+        if (!stockInfo.isAvailable || stockInfo.stock <= 0) {
+          warningsMap.set(item.productId, {
+            productId: item.productId,
+            productName: item.productName,
+            requestedQty: item.qty,
+            availableStock: 0,
+            message: `Stok untuk menu ${item.productName} habis / tidak tersedia di cabang ini.`,
+          });
+        } else if (item.qty > stockInfo.stock) {
+          warningsMap.set(item.productId, {
+            productId: item.productId,
+            productName: item.productName,
+            requestedQty: item.qty,
+            availableStock: stockInfo.stock,
+            message: `Stok untuk menu ${item.productName} tidak mencukupi (tersisa ${stockInfo.stock}, diminta ${item.qty}).`,
+          });
+        }
+      }
+    }
+
+    return Array.from(warningsMap.values());
+  }, [result.stockWarnings, result.items, getItemStockInfo]);
+
+  const hasStockExceeded = effectiveStockWarnings.length > 0;
 
   const subtotal = result.totalAmount;
 
@@ -133,6 +224,13 @@ export default function AiTransactionActionCard({
 
   const handleCreate = async () => {
     if (isCreated || isCreating) return;
+    if (hasStockExceeded) {
+      toast.error(
+        effectiveStockWarnings[0]?.message ||
+          "Stok produk tidak mencukupi untuk membuat transaksi.",
+      );
+      return;
+    }
     if (!branchId) {
       toast.error("Cabang aktif tidak ditemukan.");
       return;
@@ -187,29 +285,51 @@ export default function AiTransactionActionCard({
           </span>
         </div>
 
-        {result.type === "INCOME" && result.items.length > 0 && !isCreated && (
-          <button
-            type="button"
-            onClick={() => setShowPromoTax((prev) => !prev)}
-            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-              showPromoTax ||
-              selectedDiscountId ||
-              selectedTaxId ||
-              appliedVoucher
-                ? "bg-neutral-900 text-white border-neutral-900"
-                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
-            }`}
-          >
-            <TicketPercent className="w-3 h-3" />
-            <span>Promo &amp; Pajak</span>
-          </button>
-        )}
+        {result.type === "INCOME" &&
+          result.items.length > 0 &&
+          !isCreated &&
+          !hasStockExceeded && (
+            <button
+              type="button"
+              onClick={() => setShowPromoTax((prev) => !prev)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                showPromoTax ||
+                selectedDiscountId ||
+                selectedTaxId ||
+                appliedVoucher
+                  ? "bg-neutral-900 text-white border-neutral-900"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              <TicketPercent className="w-3 h-3" />
+              <span>Promo &amp; Pajak</span>
+            </button>
+          )}
       </div>
 
-      {/* Pilihan Diskon, Pajak & Voucher (Persis seperti PaymentConfirmationModal) */}
+      {/* Peringatan Stok Tidak Mencukupi */}
+      {hasStockExceeded && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5 text-[11px] text-rose-800">
+          <div className="flex items-center gap-1.5 font-bold text-rose-700">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>Stok Tidak Mencukupi</span>
+          </div>
+          <ul className="space-y-1 pl-5 list-disc text-rose-700">
+            {effectiveStockWarnings.map((w, i) => (
+              <li key={w.productId || i}>
+                {w.message ||
+                  `Stok untuk menu ${w.productName} tidak mencukupi (tersisa ${w.availableStock}, diminta ${w.requestedQty}).`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Pilihan Diskon, Pajak & Voucher */}
       {result.type === "INCOME" &&
         result.items.length > 0 &&
         !isCreated &&
+        !hasStockExceeded &&
         showPromoTax && (
           <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
             {(discounts.length > 0 || taxes.length > 0) && (
@@ -300,7 +420,7 @@ export default function AiTransactionActionCard({
           </div>
         )}
 
-      {/* Daftar Item & Kalkulasi Subtotal / Diskon / Pajak / Total */}
+      {/* Daftar Item & Kalkulasi */}
       {result.items.length > 0 && (
         <div className="rounded-xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -308,26 +428,54 @@ export default function AiTransactionActionCard({
             Rincian Produk ({result.items.length})
           </div>
 
-          {result.items.map((item, idx) => (
-            <div
-              key={`${item.productId}-${idx}`}
-              className="px-3 py-2 flex items-center justify-between gap-2 text-xs"
-            >
-              <div className="min-w-0">
-                <p className="font-semibold text-neutral-900 truncate">
-                  {item.productName}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {item.qty}x @ {formatRupiah(item.unitPrice)}
-                </p>
-              </div>
-              <span className="font-bold text-neutral-900 shrink-0">
-                {formatRupiah(item.subtotal)}
-              </span>
-            </div>
-          ))}
+          {result.items.map((item, idx) => {
+            const stockInfo = getItemStockInfo(
+              item.productId,
+              item.productName,
+            );
+            const warning = effectiveStockWarnings.find(
+              (w) =>
+                w.productId === item.productId ||
+                w.productName.toLowerCase() === item.productName.toLowerCase(),
+            );
+            const displayStock =
+              stockInfo !== null ? stockInfo.stock : warning?.availableStock;
 
-          {/* Ringkasan Kalkulasi */}
+            return (
+              <div
+                key={`${item.productId}-${idx}`}
+                className={`px-3 py-2 flex items-center justify-between gap-2 text-xs ${
+                  warning ? "bg-rose-50/40" : ""
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-semibold text-neutral-900 truncate">
+                      {item.productName}
+                    </p>
+                    {displayStock !== undefined && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                          warning
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        Stok: {displayStock}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {item.qty}x @ {formatRupiah(item.unitPrice)}
+                  </p>
+                </div>
+                <span className="font-bold text-neutral-900 shrink-0">
+                  {formatRupiah(item.subtotal)}
+                </span>
+              </div>
+            );
+          })}
+
           <div className="px-3 py-2 bg-slate-50/80 space-y-1 text-xs">
             <div className="flex items-center justify-between text-slate-500">
               <span>Subtotal</span>
@@ -390,7 +538,7 @@ export default function AiTransactionActionCard({
         </div>
       )}
 
-      {/* Tombol Buat Transaksi (Nominal otomatis mengikuti grandTotal setelah pajak/diskon) */}
+      {/* Tombol Buat Transaksi */}
       {result.type === "INCOME" && result.items.length > 0 && (
         <div className="pt-0.5">
           {isCreated ? (
@@ -398,6 +546,15 @@ export default function AiTransactionActionCard({
               <CheckCircle2 className="w-4 h-4" />
               <span>Transaksi Sudah Dibuat ({formatRupiah(grandTotal)})</span>
             </div>
+          ) : hasStockExceeded ? (
+            <button
+              type="button"
+              disabled
+              className="w-full py-2.5 px-3.5 rounded-xl bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-not-allowed"
+            >
+              <Ban className="w-3.5 h-3.5" />
+              <span>Tidak Dapat Membuat Transaksi (Stok Kurang)</span>
+            </button>
           ) : (
             <button
               type="button"

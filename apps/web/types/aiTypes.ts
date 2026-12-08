@@ -1,4 +1,4 @@
-export interface CategorizedTransactionItem {
+export interface CategorizedItem {
   productId: string;
   productName: string;
   qty: number;
@@ -6,9 +6,22 @@ export interface CategorizedTransactionItem {
   subtotal: number;
 }
 
-export interface UnmatchedTransactionItem {
+export interface UnmatchedItem {
   name: string;
   qty: number;
+}
+
+export interface StockWarningItem {
+  productId: string;
+  productName: string;
+  requestedQty: number;
+  availableStock: number;
+  message: string;
+}
+
+export interface CategorizeTransactionPayload {
+  branchId: string;
+  text: string;
 }
 
 export interface CategorizeTransactionResult {
@@ -17,11 +30,30 @@ export interface CategorizeTransactionResult {
   channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
   paymentMethod: "CASH" | "QRIS" | "TRANSFER";
   totalAmount: number;
-  items: CategorizedTransactionItem[];
-  unmatchedItems: UnmatchedTransactionItem[];
+  items: CategorizedItem[];
+  unmatchedItems: UnmatchedItem[];
+  stockWarnings?: StockWarningItem[];
 }
 
-export interface CategorizeTransactionPayload {
-  branchId: string;
-  text: string;
+export interface FinancialSummaryPayload {
+  month: number;
+  year: number;
+  branchId?: string;
+}
+
+export interface FinancialMetricsData {
+  period: string;
+  total_revenue: number;
+  total_expense: number;
+  net_profit: number;
+  top_branch: string;
+  best_selling_product: string;
+  top_payment_method: string;
+}
+
+export interface FinancialSummaryResult {
+  metrics: FinancialMetricsData;
+  summary: string;
+  recommendation: string;
+  providerUsed?: string | null;
 }
