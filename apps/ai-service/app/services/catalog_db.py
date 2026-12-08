@@ -17,7 +17,8 @@ _BRANCH_PRODUCTS_SQL = """
 SELECT
     p."id" AS product_id,
     p."name" AS product_name,
-    bp."price" AS price
+    bp."price" AS price,
+    bp."stock" AS stock
 FROM "BranchProduct" bp
 INNER JOIN "Product" p ON p."id" = bp."productId"
 WHERE bp."branchId" = %s
@@ -33,6 +34,7 @@ class BranchProductItem:
     product_id: str
     product_name: str
     unit_price: int
+    stock: int = 0
 
 
 _UNSUPPORTED_URI_PARAMS = {
@@ -85,6 +87,7 @@ def fetch_branch_products(branch_id: str) -> list[BranchProductItem]:
             product_id=str(product_id),
             product_name=str(product_name),
             unit_price=int(round(float(price))),
+            stock=int(stock or 0),
         )
-        for product_id, product_name, price in rows
+        for product_id, product_name, price, stock in rows
     ]

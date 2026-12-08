@@ -111,6 +111,16 @@ class UnmatchedItemResponse(BaseModel):
     qty: int = Field(..., ge=1, description="Kuantitas item (minimal `1`).")
 
 
+class StockWarningResponse(BaseModel):
+    """Peringatan stok produk di cabang ketika stok habis atau tidak mencukupi."""
+
+    productId: str = Field(..., description="ID produk di database (`Product.id`).")
+    productName: str = Field(..., description="Nama produk di database (`Product.name`).")
+    requestedQty: int = Field(..., ge=1, description="Jumlah pesanan yang diminta pada catatan transaksi.")
+    availableStock: int = Field(..., ge=0, description="Jumlah stok tersedia di cabang (`BranchProduct.stock`).")
+    message: str = Field(..., description="Pesan peringatan status stok produk.")
+
+
 class CategorizeResult(BaseModel):
     """Hasil kategorisasi, ekstraksi item katalog DB, dan kalkulasi total untuk satu catatan transaksi."""
 
@@ -121,6 +131,7 @@ class CategorizeResult(BaseModel):
     totalAmount: int = Field(..., ge=0, description="Total nominal transaksi dalam Rupiah.")
     items: list[CategorizeItemResponse] = Field(default_factory=list, description="Daftar item yang cocok dengan katalog produk cabang.")
     unmatchedItems: list[UnmatchedItemResponse] = Field(default_factory=list, description="Daftar item yang tidak cocok dengan katalog produk cabang.")
+    stockWarnings: list[StockWarningResponse] = Field(default_factory=list, description="Daftar peringatan stok jika ada menu yang stoknya habis atau kurang.")
 
 
 class CategorizeResponse(BaseModel):
@@ -158,6 +169,7 @@ class CategorizeResponse(BaseModel):
                             },
                         ],
                         "unmatchedItems": [],
+                        "stockWarnings": [],
                     }
                 ]
             }
