@@ -64,3 +64,4 @@ temp/
 # AE
 apps/ai-service/dokumen
 apps/ai-service/task
+apps/ai-service/tests

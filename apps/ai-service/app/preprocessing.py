@@ -1,4 +1,4 @@
-"""Text preprocessing and normalization utilities for CrunchyGreen cashier notes."""
+"""Utilitas pembersihan dan normalisasi teks catatan kasir."""
 
 import re
 
@@ -35,7 +35,6 @@ _WHITESPACE_RE = re.compile(r"\s+")
 
 
 def _expand_rupiah_suffix(match: re.Match[str]) -> str:
-    """Convert shorthand amounts like '150rb', '150k', or '1.5jt' into full integer strings."""
     raw_num = match.group(1).replace(",", ".")
     unit = match.group(2).lower()
     multiplier = 1_000_000 if unit in {"jt", "juta"} else 1_000
@@ -47,22 +46,11 @@ def _expand_rupiah_suffix(match: re.Match[str]) -> str:
 
 
 def _strip_thousand_dots(match: re.Match[str]) -> str:
-    """Convert dot-separated Indonesian numbers like '340.500' into '340500'."""
     return match.group(1).replace(".", "")
 
 
 def clean_text(text: str) -> str:
-    """Normalize raw cashier note or transaction description for ML classification.
-
-    Steps:
-    1. Case folding (lowercase).
-    2. Strip attached currency prefix ('Rp150rb', 'Rp. 340.500' -> '150rb', '340.500').
-    3. Normalize shorthand rupiah ('150rb', '150k' -> '150000', '1.5jt' -> '1500000')
-       and thousand dots ('340.500' -> '340500').
-    4. Remove symbols (@, &, (, ), -), punctuation, and emojis.
-    5. Expand common Indonesian cashier abbreviations (e.g. 'sm' -> 'sama', 'tf' -> 'transfer').
-    6. Collapse extra whitespace.
-    """
+    """Normalisasi teks kasir: case folding, ekspansi nominal rupiah, dan perluas singkatan."""
     if not isinstance(text, str) or not text:
         return ""
 

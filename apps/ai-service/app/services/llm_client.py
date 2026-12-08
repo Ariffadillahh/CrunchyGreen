@@ -1,4 +1,4 @@
-"""Multi-provider LLM client with Structured JSON Output and anti-limit fallback chain."""
+"""Client LLM multi-provider dengan output JSON terstruktur dan fallback chain."""
 
 from __future__ import annotations
 
@@ -23,13 +23,12 @@ _last_used_provider: ContextVar[str] = ContextVar("last_used_provider", default=
 
 
 def get_last_used_provider() -> str:
-    """Return the provider/model label that served the most recent LLM call."""
     return _last_used_provider.get()
 
 
 @lru_cache
 def get_menu_context() -> str:
-    """Load product catalog from Daftar_Menu_Produk sheet for LLM system instruction."""
+    """Ambil daftar menu produk untuk konteks prompt LLM."""
     dataset_path = get_settings().resolved_dataset_path
     if not dataset_path.exists():
         return "Produk Crunchy Green antara lain: Brownie Moods, Burnt Cheesecake D10, Classic Tiramisu."
@@ -53,7 +52,6 @@ def _call_gemini(
     user_prompt: str,
     response_model: type[T],
 ) -> T:
-    """Invoke Google Gemini API using google-genai with Pydantic structured output."""
     client = genai.Client(api_key=api_key)
     response = client.models.generate_content(
         model=model_name,
@@ -71,7 +69,7 @@ def _call_gemini(
 
 
 def _extract_json_text(raw: str) -> str:
-    """Strip <think> blocks and markdown code fences from LLM JSON responses."""
+    """Bersihkan blok <think> dan markdown code fence dari respons LLM."""
     cleaned = re.sub(r"<think>.*?</think>", "", raw, flags=re.DOTALL | re.IGNORECASE).strip()
     fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", cleaned, flags=re.IGNORECASE)
     if fence_match:
@@ -87,7 +85,6 @@ def _call_deepseek(
     user_prompt: str,
     response_model: type[T],
 ) -> T:
-    """Invoke DeepSeek OpenAI-compatible chat completions endpoint with JSON mode."""
     schema_hint = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
     enriched_system = (
         f"{system_prompt}\n\n"
@@ -112,7 +109,7 @@ def _call_deepseek(
     with httpx.Client(timeout=30.0) as client:
         resp = client.post(f"{base_url.rstrip('/')}/chat/completions", json=payload, headers=headers)
         if resp.status_code == 400 and "response_format" in payload:
-            # Some OpenAI-compatible / OpenRouter free models reject json_object mode
+            # Beberapa model kompatibel OpenAI menolak parameter json_object
             payload.pop("response_format", None)
             resp = client.post(f"{base_url.rstrip('/')}/chat/completions", json=payload, headers=headers)
         resp.raise_for_status()
@@ -127,10 +124,7 @@ def generate_structured(
     response_model: type[T],
     mock_factory: Callable[[], T],
 ) -> T:
-    """Execute structured JSON generation with fallback chain: Gemini -> Gemini Lite -> DeepSeek.
-
-    Uses `mock_factory()` immediately when `LLM_PROVIDER=mock`.
-    """
+    """Jalankan LLM dengan fallback berantai: Gemini -> Gemini Fallback -> DeepSeek."""
     settings = get_settings()
     provider = settings.llm_provider.strip().lower()
 

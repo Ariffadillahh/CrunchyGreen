@@ -1,6 +1,6 @@
-"""FastAPI entry point for CrunchyGreen AI Service."""
+"""Entry point FastAPI untuk CrunchyGreen AI Service."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 import secrets
@@ -14,8 +14,6 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.config import Settings, get_settings
 from app.schemas import (
-    BatchCategorizeRequest,
-    BatchCategorizeResponse,
     CatalogProductItem,
     CategorizeRequest,
     CategorizeResponse,
@@ -26,16 +24,17 @@ from app.schemas import (
     ImportCsvResponse,
     RootResponse,
 )
+from app.services.catalog_db import BranchProductItem, fetch_branch_products
 from app.services.categorizer import LocalCategorizer
 from app.services.csv_importer import import_csv_transactions
 from app.services.llm_client import get_last_used_provider
 from app.services.summarizer import generate_financial_summary
+from app.services.transaction_parser import categorize_batch_with_catalog
 
 _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
 def get_categorizer(settings: Settings = Depends(get_settings)) -> LocalCategorizer:
-    """Return initialized categorizer instance, loading from disk if not yet loaded."""
     categorizer: LocalCategorizer | None = getattr(app.state, "categorizer", None)
     if categorizer is None or categorizer.model_path != settings.resolved_model_path:
         categorizer = LocalCategorizer(settings.resolved_model_path)
@@ -46,11 +45,14 @@ def get_categorizer(settings: Settings = Depends(get_settings)) -> LocalCategori
     return categorizer
 
 
+def get_branch_catalog_loader() -> Callable[[str], list[BranchProductItem]]:
+    return fetch_branch_products
+
+
 def verify_api_key(
     api_key: str | None = Security(_api_key_header),
     settings: Settings = Depends(get_settings),
 ) -> str:
-    """Validate service-to-service API key for /api/v1/ai/* endpoints."""
     if not api_key or not secrets.compare_digest(api_key, settings.ai_service_api_key):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -61,7 +63,7 @@ def verify_api_key(
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-    """Load local ML categorizer model during application startup."""
+    """Muat model ML lokal ke memori saat startup."""
     current = get_settings()
     categorizer = LocalCategorizer(current.resolved_model_path)
     categorizer.load()
@@ -101,7 +103,7 @@ Setiap error mengembalikan JSON dengan format:
 *(Catatan: error validasi skema `422` bawaan FastAPI mengembalikan array detail validasi per field).*
 
 ### Custom Response Header
-Endpoint yang memanggil LLM (`/api/v1/ai/import-csv` dan `/api/v1/ai/financial-summary`) menyertakan header:
+Endpoint yang memanggil LLM (`/api/v1/ai/categorize`, `/api/v1/ai/import-csv`, dan `/api/v1/ai/financial-summary`) menyertakan header:
 - `X-LLM-Provider-Used`: Nama provider LLM yang benar-benar digunakan pada permintaan tersebut.
 """.strip()
 
@@ -154,7 +156,6 @@ _API_DOCS_PATH = Path(__file__).resolve().parent.parent / "API_DOCS.md"
 
 @app.get("/docs/markdown", include_in_schema=False)
 def get_markdown_docs() -> PlainTextResponse:
-    """Return full API documentation as plain-text Markdown for easy copying."""
     if not _API_DOCS_PATH.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -168,7 +169,7 @@ def get_markdown_docs() -> PlainTextResponse:
 
 @app.get("/docs", include_in_schema=False)
 def custom_swagger_ui_html() -> HTMLResponse:
-    """Render Swagger UI with a one-click 'Copy All Docs (Markdown)' toolbar."""
+    """Render Swagger UI dengan toolbar salin dokumentasi Markdown."""
     swagger_response = get_swagger_ui_html(
         openapi_url=app.openapi_url or "/openapi.json",
         title=f"{settings.app_name} - Swagger UI",
@@ -243,7 +244,6 @@ app.add_middleware(
     response_description="Metadata layanan berhasil diambil.",
 )
 def root() -> dict[str, str]:
-    """Return basic service metadata and documentation links."""
     return {
         "service": settings.app_name,
         "version": settings.app_version,
@@ -267,7 +267,6 @@ def health_check(
     app_settings: Settings = Depends(get_settings),
     categorizer: LocalCategorizer = Depends(get_categorizer),
 ) -> HealthResponse:
-    """Return public service health status, model readiness, and LLM configuration."""
     return HealthResponse(
         status="ok",
         model_loaded=categorizer.is_loaded,
@@ -281,79 +280,48 @@ def health_check(
     response_model=CategorizeResponse,
     tags=["AI Services"],
     dependencies=[Depends(verify_api_key)],
-    summary="Kategorisasi Satu Catatan Transaksi",
+    summary="Kategorisasi & Ekstraksi Item Catatan Transaksi (1 - 200 Item)",
     description=(
-        "Memprediksi **kategori** dan **tipe transaksi (`INCOME` / `EXPENSE`)** untuk satu catatan transaksi mentah dari kasir "
-        "menggunakan model ML lokal.\n\n"
-        "**Wajib:** Header `X-API-Key` dan field `text` yang tidak boleh kosong atau hanya berisi spasi."
+        "Memprediksi **kategori** dan **tipe transaksi (`INCOME` / `EXPENSE`)** untuk satu atau banyak catatan transaksi "
+        "(minimal **1**, maksimal **200** item) menggunakan model ML lokal, mengambil katalog produk aktif cabang (`branchId`) "
+        "dari PostgreSQL (1x query per request), lalu mengekstrak `channel`, `paymentMethod`, daftar `items` beserta harga & subtotal, "
+        "`unmatchedItems`, dan `totalAmount` secara batch.\n\n"
+        "**Wajib:** Header `X-API-Key`, field `branchId` non-blank, dan array `texts` (1–200 item non-blank)."
     ),
-    response_description="Hasil prediksi kategori, tipe transaksi, teks bersih, dan skor confidence.",
+    response_description="Daftar hasil kategorisasi, item produk yang cocok dengan katalog DB, dan kalkulasi total transaksi.",
     responses={
+        status.HTTP_200_OK: {
+            "description": "Seluruh catatan transaksi berhasil dikategorikan dan dicocokkan dengan katalog cabang.",
+            "headers": _LLM_HEADER_SPEC,
+        },
         **_COMMON_AUTH_ERROR,
         status.HTTP_422_UNPROCESSABLE_CONTENT: _error_response(
-            "Validasi gagal: field `text` kosong, hanya spasi, atau tidak sesuai skema.",
-            "Transaction text must not be blank.",
+            "Validasi gagal: `branchId` kosong/hanya spasi, atau `texts` kosong, melebihi 200 item, atau berisi elemen kosong/hanya spasi.",
+            "branchId and all transaction texts must be non-blank.",
         ),
         **_MODEL_UNAVAILABLE_ERROR,
     },
 )
-def categorize_transaction(
+def categorize_transactions(
     payload: CategorizeRequest,
+    response: Response,
     categorizer: LocalCategorizer = Depends(get_categorizer),
+    branch_catalog_loader: Callable[[str], list[BranchProductItem]] = Depends(get_branch_catalog_loader),
 ) -> CategorizeResponse:
-    """Predict transaction category and INCOME/EXPENSE type for a single raw cashier note."""
-    if not payload.text.strip():
+    if not payload.branchId.strip() or any(not item.strip() for item in payload.texts):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Transaction text must not be blank.",
+            detail="branchId and all transaction texts must be non-blank.",
         )
     if not categorizer.is_loaded:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Categorizer model is not loaded.",
         )
-    result = categorizer.predict([payload.text])[0]
-    return CategorizeResponse(**result)
-
-
-@app.post(
-    "/api/v1/ai/categorize/batch",
-    response_model=BatchCategorizeResponse,
-    tags=["AI Services"],
-    dependencies=[Depends(verify_api_key)],
-    summary="Kategorisasi Banyak Catatan Transaksi (Batch)",
-    description=(
-        "Memprediksi kategori dan tipe transaksi (`INCOME` / `EXPENSE`) untuk daftar catatan transaksi sekaligus "
-        "(minimal **1** item, maksimal **200** item per permintaan).\n\n"
-        "**Wajib:** Header `X-API-Key` dan seluruh elemen di dalam array `texts` tidak boleh kosong atau hanya berisi spasi."
-    ),
-    response_description="Daftar hasil prediksi yang urutannya sesuai dengan array input `texts`.",
-    responses={
-        **_COMMON_AUTH_ERROR,
-        status.HTTP_422_UNPROCESSABLE_CONTENT: _error_response(
-            "Validasi gagal: array `texts` kosong, melebihi 200 item, atau terdapat elemen kosong/hanya spasi.",
-            "All transaction texts must be non-blank.",
-        ),
-        **_MODEL_UNAVAILABLE_ERROR,
-    },
-)
-def categorize_transactions_batch(
-    payload: BatchCategorizeRequest,
-    categorizer: LocalCategorizer = Depends(get_categorizer),
-) -> BatchCategorizeResponse:
-    """Predict transaction categories and types for multiple raw cashier notes."""
-    if any(not item.strip() for item in payload.texts):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="All transaction texts must be non-blank.",
-        )
-    if not categorizer.is_loaded:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Categorizer model is not loaded.",
-        )
-    results = [CategorizeResponse(**item) for item in categorizer.predict(payload.texts)]
-    return BatchCategorizeResponse(results=results)
+    branch_products = branch_catalog_loader(payload.branchId.strip())
+    result = categorize_batch_with_catalog(payload.texts, categorizer, branch_products)
+    response.headers["X-LLM-Provider-Used"] = get_last_used_provider()
+    return result
 
 
 _catalog_adapter = TypeAdapter(list[CatalogProductItem])
@@ -410,7 +378,6 @@ async def import_csv(
     ),
     categorizer: LocalCategorizer = Depends(get_categorizer),
 ) -> ImportCsvResponse:
-    """Import merchant/POS CSV or XLSX, map columns once via LLM, and categorize rows in batch."""
     parsed_catalog: list[CatalogProductItem] | None = None
     if catalog and catalog.strip():
         try:
@@ -461,7 +428,6 @@ def financial_summary(
     payload: FinancialSummaryRequest,
     response: Response,
 ) -> FinancialSummaryResponse:
-    """Generate executive financial summary and actionable recommendation via LLM."""
     result = generate_financial_summary(payload)
     response.headers["X-LLM-Provider-Used"] = get_last_used_provider()
     return result
