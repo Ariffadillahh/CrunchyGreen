@@ -118,13 +118,18 @@ def _call_deepseek(
     return response_model.model_validate_json(_extract_json_text(content))
 
 
+def _secondary_provider_label(base_url: str, model: str) -> str:
+    prefix = "openrouter" if "openrouter" in base_url.lower() else "deepseek"
+    return f"{prefix}:{model}"
+
+
 def generate_structured(
     system_prompt: str,
     user_prompt: str,
     response_model: type[T],
     mock_factory: Callable[[], T],
 ) -> T:
-    """Jalankan LLM dengan fallback berantai: Gemini -> Gemini Fallback -> DeepSeek."""
+    """Jalankan LLM dengan fallback berantai: Gemini -> Gemini Fallback -> OpenRouter/DeepSeek."""
     settings = get_settings()
     provider = settings.llm_provider.strip().lower()
 
@@ -133,73 +138,52 @@ def generate_structured(
         logger.info("LLM request served by: mock")
         return mock_factory()
 
-    attempts: list[tuple[str, Callable[[], T]]] = []
     gemini_key = settings.effective_gemini_key
     deepseek_key = settings.deepseek_api_key
 
-    if provider == "deepseek":
-        if deepseek_key:
-            attempts.append(
-                (
-                    f"deepseek:{settings.deepseek_model}",
-                    lambda: _call_deepseek(
-                        deepseek_key,
-                        settings.deepseek_base_url,
-                        settings.deepseek_model,
-                        system_prompt,
-                        user_prompt,
-                        response_model,
-                    ),
-                )
+    gemini_attempts: list[tuple[str, Callable[[], T]]] = []
+    if gemini_key:
+        primary_model = settings.llm_model_name
+        gemini_attempts.append(
+            (
+                f"gemini:{primary_model}",
+                lambda m=primary_model: _call_gemini(
+                    gemini_key, m, system_prompt, user_prompt, response_model
+                ),
             )
-        if gemini_key:
-            attempts.append(
+        )
+        fallback_model = settings.llm_fallback_model_name
+        if fallback_model and fallback_model != primary_model:
+            gemini_attempts.append(
                 (
-                    f"gemini:{settings.llm_model_name}",
-                    lambda: _call_gemini(
-                        gemini_key,
-                        settings.llm_model_name,
-                        system_prompt,
-                        user_prompt,
-                        response_model,
-                    ),
-                )
-            )
-    else:
-        if gemini_key:
-            primary_model = settings.llm_model_name
-            attempts.append(
-                (
-                    f"gemini:{primary_model}",
-                    lambda m=primary_model: _call_gemini(
+                    f"gemini:{fallback_model}",
+                    lambda m=fallback_model: _call_gemini(
                         gemini_key, m, system_prompt, user_prompt, response_model
                     ),
                 )
             )
-            fallback_model = settings.llm_fallback_model_name
-            if fallback_model and fallback_model != primary_model:
-                attempts.append(
-                    (
-                        f"gemini:{fallback_model}",
-                        lambda m=fallback_model: _call_gemini(
-                            gemini_key, m, system_prompt, user_prompt, response_model
-                        ),
-                    )
-                )
-        if deepseek_key:
-            attempts.append(
-                (
-                    f"deepseek:{settings.deepseek_model}",
-                    lambda: _call_deepseek(
-                        deepseek_key,
-                        settings.deepseek_base_url,
-                        settings.deepseek_model,
-                        system_prompt,
-                        user_prompt,
-                        response_model,
-                    ),
-                )
+
+    secondary_attempts: list[tuple[str, Callable[[], T]]] = []
+    if deepseek_key:
+        sec_label = _secondary_provider_label(settings.deepseek_base_url, settings.deepseek_model)
+        secondary_attempts.append(
+            (
+                sec_label,
+                lambda: _call_deepseek(
+                    deepseek_key,
+                    settings.deepseek_base_url,
+                    settings.deepseek_model,
+                    system_prompt,
+                    user_prompt,
+                    response_model,
+                ),
             )
+        )
+
+    if provider in {"deepseek", "openrouter"}:
+        attempts = secondary_attempts + gemini_attempts
+    else:
+        attempts = gemini_attempts + secondary_attempts
 
     if not attempts:
         raise RuntimeError(
@@ -208,11 +192,14 @@ def generate_structured(
         )
 
     errors: list[str] = []
-    for label, call_fn in attempts:
+    for idx, (label, call_fn) in enumerate(attempts):
         try:
             result = call_fn()
             _last_used_provider.set(label)
-            logger.info("LLM request served by: %s", label)
+            if idx > 0:
+                logger.warning("LLM fallback aktif -> berhasil dilayani oleh: %s", label)
+            else:
+                logger.info("LLM request served by: %s", label)
             return result
         except Exception as exc:
             logger.warning("LLM provider '%s' failed: %s", label, exc)
