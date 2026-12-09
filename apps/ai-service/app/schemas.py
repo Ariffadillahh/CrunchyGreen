@@ -229,51 +229,55 @@ class ImportedTransaction(BaseModel):
     """Satu baris transaksi ternormalisasi pada respons POST /api/v1/ai/import-csv."""
 
     date: str = Field(..., description="Tanggal transaksi ternormalisasi (format `YYYY-MM-DD`).")
-    description: str = Field(..., description="Deskripsi produk atau catatan transaksi.")
-    qty: int = Field(ge=1, description="Kuantitas item (minimal `1`).")
-    amount: int = Field(..., description="Total nominal transaksi dalam Rupiah (bilangan bulat).")
     type: TransactionType = Field(..., description="Tipe transaksi (`INCOME` atau `EXPENSE`).")
     category: str = Field(..., description="Kategori hasil prediksi model lokal.")
     channel: SalesChannelType = Field(..., description="Channel penjualan (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).")
     paymentMethod: PaymentMethodType = Field(..., description="Metode pembayaran (`CASH`, `QRIS`, atau `TRANSFER`).")
-    matchedProductId: str | None = Field(default=None, description="ID produk yang cocok dari `catalog` (jika dikirim dan ditemukan kecocokan).")
-    matchedProductName: str | None = Field(default=None, description="Nama produk yang cocok dari `catalog` (jika ditemukan).")
+    totalAmount: int = Field(..., ge=0, description="Total nominal transaksi dalam Rupiah (`sum(subtotal)` untuk `INCOME`, nominal CSV untuk `EXPENSE`).")
+    items: list[CategorizeItemResponse] = Field(default_factory=list, description="Daftar item yang cocok dengan katalog produk cabang.")
+    unmatchedItems: list[UnmatchedItemResponse] = Field(default_factory=list, description="Daftar item yang tidak cocok dengan katalog produk cabang.")
 
 
 class ImportCsvResponse(BaseModel):
     """Skema respons untuk endpoint POST /api/v1/ai/import-csv."""
 
     total_rows: int = Field(..., description="Jumlah total baris transaksi yang berhasil diproses.")
-    transactions: list[ImportedTransaction] = Field(..., description="Daftar transaksi yang sudah dinormalisasi dan dikategorikan.")
+    totalAmount: int = Field(..., ge=0, description="Akumulasi total nominal seluruh transaksi dalam Rupiah (`sum(totalAmount)` dari `results`).")
+    results: list[ImportedTransaction] = Field(..., description="Daftar hasil transaksi yang sudah dinormalisasi, dikategorikan, dan dicocokkan dengan katalog cabang.")
 
     model_config = ConfigDict(
         json_schema_extra={
             "example": {
                 "total_rows": 2,
-                "transactions": [
+                "totalAmount": 131000,
+                "results": [
                     {
                         "date": "2026-05-01",
-                        "description": "Crispy Jamur Balado",
-                        "qty": 2,
-                        "amount": 36000,
                         "type": "INCOME",
                         "category": "Penjualan Produk",
                         "channel": "SHOPEE",
                         "paymentMethod": "QRIS",
-                        "matchedProductId": "prod_001",
-                        "matchedProductName": "Crispy Jamur Balado",
+                        "totalAmount": 36000,
+                        "items": [
+                            {
+                                "productId": "prod_001",
+                                "productName": "Crispy Jamur Balado",
+                                "qty": 2,
+                                "unitPrice": 18000,
+                                "subtotal": 36000,
+                            }
+                        ],
+                        "unmatchedItems": [],
                     },
                     {
                         "date": "2026-05-01",
-                        "description": "Beli minyak goreng 5L",
-                        "qty": 1,
-                        "amount": 95000,
                         "type": "EXPENSE",
-                        "category": "Bahan Baku",
+                        "category": "Pembelian Bahan Baku",
                         "channel": "OFFLINE",
                         "paymentMethod": "CASH",
-                        "matchedProductId": None,
-                        "matchedProductName": None,
+                        "totalAmount": 95000,
+                        "items": [],
+                        "unmatchedItems": [],
                     },
                 ],
             }

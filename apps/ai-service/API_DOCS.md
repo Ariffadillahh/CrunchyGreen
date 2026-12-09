@@ -205,7 +205,7 @@ Setiap item di dalam `results` memiliki struktur:
 
 ### 4. `POST /api/v1/ai/import-csv` — Impor & Normalisasi Transaksi dari CSV / XLSX
 
-Mengunggah file laporan transaksi merchant/POS (`.csv` atau `.xlsx`), memetakan kolom secara otomatis via LLM, menormalisasi tanggal/nominal/channel/metode pembayaran, dan mengkategorikan seluruh baris secara batch.
+Mengunggah file laporan transaksi merchant/POS (`.csv` atau `.xlsx`), memetakan kolom secara otomatis via LLM, menormalisasi tanggal/channel/metode pembayaran, mengkategorikan seluruh baris secara batch, serta mencocokkan item ke katalog aktif cabang (`branchId`) di PostgreSQL (tanpa validasi stok).
 
 - **Auth:** Wajib header `X-API-Key`
 - **Content-Type:** `multipart/form-data`
@@ -215,64 +215,86 @@ Mengunggah file laporan transaksi merchant/POS (`.csv` atau `.xlsx`), memetakan 
 | Field | Tipe | Wajib | Keterangan |
 | --- | --- | --- | --- |
 | `file` | `File` (`.csv` / `.xlsx`) | Ya | File laporan transaksi merchant/POS. |
+| `branchId` | `string` | Ya | ID cabang (`Branch.id`) untuk mengambil katalog produk aktif dan harga cabang dari database. |
 | `channel` | `string` | Tidak | Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`). |
-| `catalog` | `string` (JSON) | Tidak | JSON array berisi daftar produk DB untuk smart product matching. Format: `[{"id": "prod_001", "name": "Crispy Jamur Balado"}]`. |
+
+**Contoh Request (`curl` `multipart/form-data`):**
+
+```bash
+curl -X POST "http://localhost:7860/api/v1/ai/import-csv" \
+  -H "X-API-Key: <AI_SERVICE_API_KEY>" \
+  -F "file=@laporan_shopee.csv" \
+  -F "branchId=217f3fa7-ff67-41ee-afb6-04cfc29ce428" \
+  -F "channel=SHOPEE"
+```
+
+**Contoh Isi `laporan_shopee.csv`:**
+
+```csv
+Tanggal,Produk,Qty,Total,Metode Pembayaran
+2026-05-01,Crispy Jamur Balado,2,36000,QRIS
+2026-05-01,Beli minyak goreng 5L,1,95000,CASH
+```
 
 #### Response Headers (`200 OK`)
 
 | Header | Keterangan |
 | --- | --- |
-| `X-LLM-Provider-Used` | Nama provider LLM yang digunakan (mis. `gemini`, `openrouter`, `openai`, atau `fallback`). |
+| `X-LLM-Provider-Used` | Nama provider LLM yang digunakan (mis. `gemini:...`, `openrouter:...`, atau `mock`). |
 
 #### Response `200 OK`
 
 | Field | Tipe | Keterangan |
 | --- | --- | --- |
 | `total_rows` | `integer` | Jumlah total baris transaksi yang berhasil diproses. |
-| `transactions` | `ImportedTransaction[]` | Daftar transaksi yang sudah dinormalisasi & dikategorikan. |
+| `totalAmount` | `integer` | Akumulasi total nominal seluruh transaksi dari `results` (Rupiah). |
+| `results` | `ImportedTransaction[]` | Daftar hasil transaksi yang sudah dinormalisasi, dikategorikan, dan dicocokkan dengan katalog cabang. |
 
-Detail item di dalam `transactions`:
+Detail item di dalam `results`:
 
 | Field | Tipe | Keterangan |
 | --- | --- | --- |
 | `date` | `string` | Tanggal transaksi ternormalisasi (`YYYY-MM-DD`). |
-| `description` | `string` | Deskripsi produk atau catatan transaksi. |
-| `qty` | `integer` | Kuantitas item (minimal `1`). |
-| `amount` | `integer` | Total nominal transaksi dalam Rupiah (bilangan bulat). |
 | `type` | `"INCOME" \| "EXPENSE"` | Tipe transaksi hasil prediksi. |
 | `category` | `string` | Kategori hasil prediksi model lokal. |
 | `channel` | `"OFFLINE" \| "SHOPEE" \| "GRAB" \| "WHATSAPP"` | Channel penjualan. |
 | `paymentMethod` | `"CASH" \| "QRIS" \| "TRANSFER"` | Metode pembayaran. |
-| `matchedProductId` | `string \| null` | ID produk yang cocok dari `catalog` (jika ditemukan). |
-| `matchedProductName` | `string \| null` | Nama produk yang cocok dari `catalog` (jika ditemukan). |
+| `totalAmount` | `integer` | Total nominal transaksi dalam Rupiah (`sum(subtotal)` DB untuk `INCOME`, nominal CSV untuk `EXPENSE`). |
+| `items` | `object[]` | Item yang cocok dengan katalog DB (`productId`, `productName`, `qty`, `unitPrice`, `subtotal`). |
+| `unmatchedItems` | `object[]` | Item pada transaksi `INCOME` yang tidak cocok dengan katalog (`name`, `qty`). |
 
 ```json
 {
   "total_rows": 2,
-  "transactions": [
+  "totalAmount": 131000,
+  "results": [
     {
       "date": "2026-05-01",
-      "description": "Crispy Jamur Balado",
-      "qty": 2,
-      "amount": 36000,
       "type": "INCOME",
       "category": "Penjualan Produk",
       "channel": "SHOPEE",
       "paymentMethod": "QRIS",
-      "matchedProductId": "prod_001",
-      "matchedProductName": "Crispy Jamur Balado"
+      "totalAmount": 36000,
+      "items": [
+        {
+          "productId": "prod_001",
+          "productName": "Crispy Jamur Balado",
+          "qty": 2,
+          "unitPrice": 18000,
+          "subtotal": 36000
+        }
+      ],
+      "unmatchedItems": []
     },
     {
       "date": "2026-05-01",
-      "description": "Beli minyak goreng 5L",
-      "qty": 1,
-      "amount": 95000,
       "type": "EXPENSE",
-      "category": "Bahan Baku",
+      "category": "Pembelian Bahan Baku",
       "channel": "OFFLINE",
       "paymentMethod": "CASH",
-      "matchedProductId": null,
-      "matchedProductName": null
+      "totalAmount": 95000,
+      "items": [],
+      "unmatchedItems": []
     }
   ]
 }
@@ -282,11 +304,11 @@ Detail item di dalam `transactions`:
 
 | Status | Kondisi | Contoh Response |
 | --- | --- | --- |
-| `400` | Format bukan `.csv`/`.xlsx`, file kosong, encoding tidak didukung, kolom deskripsi/nominal/channel tidak ditemukan, atau JSON `catalog` tidak valid | `{"detail": "Format JSON 'catalog' tidak valid. Gunakan array [{id, name}]."}` |
+| `400` | Format bukan `.csv`/`.xlsx`, file kosong, encoding tidak didukung, atau kolom deskripsi/nominal/channel tidak ditemukan | `{"detail": "Kolom deskripsi/produk tidak ditemukan di file CSV."}` |
 | `401` | Header `X-API-Key` tidak ada atau salah | `{"detail": "Invalid or missing X-API-Key header."}` |
-| `422` | Field wajib `file` tidak dikirim | Array error validasi FastAPI |
+| `422` | Field wajib `file`/`branchId` tidak dikirim atau `branchId` kosong/spasi | `{"detail": "branchId must not be blank."}` |
 | `502` | Gagal memetakan kolom file via LLM | `{"detail": "Gagal memetakan kolom CSV via LLM: connection timeout"}` |
-| `503` | Model ML lokal belum termuat | `{"detail": "Categorizer model is not loaded."}` |
+| `503` | Model ML lokal belum termuat atau koneksi DB / `DATABASE_URL` gagal | `{"detail": "Database connection failed while fetching branch products."}` |
 
 ---
 
