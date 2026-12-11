@@ -15,12 +15,15 @@ import pandas as pd
 from app.config import get_settings
 from app.schemas import (
     CatalogProductItem,
+    CategorizeItemResponse,
     CsvColumnMapping,
     ImportCsvResponse,
     ImportedTransaction,
     PaymentMethodType,
     SalesChannelType,
+    UnmatchedItemResponse,
 )
+from app.services.catalog_db import BranchProductItem
 from app.services.categorizer import LocalCategorizer, infer_transaction_type
 from app.services.llm_client import generate_structured, get_menu_context
 
@@ -246,12 +249,56 @@ def _match_catalog_product(
     return None, None
 
 
+def _match_csv_income_items(
+    description: str,
+    row_qty: int,
+    by_id: dict[str, BranchProductItem],
+    catalog_items: list[CatalogProductItem],
+) -> tuple[list[CategorizeItemResponse], list[UnmatchedItemResponse]]:
+    """Cocokkan deskripsi baris CSV ke katalog produk cabang tanpa validasi stok."""
+    from app.services.transaction_parser import _parse_segment_qty_and_name, _split_item_segments
+
+    segments = _split_item_segments(description)
+    if not segments:
+        segments = [description.strip()]
+
+    has_inline_qty = bool(
+        re.search(r"(?:^|\s)\d+\s*(?:x|pcs|porsi|cup|box)\b|\bx\s*\d+\b", description, flags=re.IGNORECASE)
+    )
+
+    matched_by_id: dict[str, CategorizeItemResponse] = {}
+    unmatched_items: list[UnmatchedItemResponse] = []
+
+    for segment in segments:
+        parsed_qty, item_name = _parse_segment_qty_and_name(segment)
+        if not item_name:
+            continue
+        qty = parsed_qty if (len(segments) > 1 or has_inline_qty) else max(1, row_qty)
+        matched_id, _ = _match_catalog_product(item_name, catalog_items)
+        matched_bp = by_id.get(matched_id) if matched_id else None
+
+        if matched_bp is not None:
+            existing = matched_by_id.get(matched_bp.product_id)
+            new_qty = (existing.qty + qty) if existing else qty
+            matched_by_id[matched_bp.product_id] = CategorizeItemResponse(
+                productId=matched_bp.product_id,
+                productName=matched_bp.product_name,
+                qty=new_qty,
+                unitPrice=matched_bp.unit_price,
+                subtotal=new_qty * matched_bp.unit_price,
+            )
+        else:
+            unmatched_items.append(UnmatchedItemResponse(name=item_name, qty=qty))
+
+    return list(matched_by_id.values()), unmatched_items
+
+
 def import_csv_transactions(
     raw_bytes: bytes,
     filename: str | None,
+    branch_products: list[BranchProductItem] | None = None,
     channel_override: str | None = None,
     categorizer: LocalCategorizer | None = None,
-    catalog: list[CatalogProductItem] | None = None,
 ) -> ImportCsvResponse:
     """Proses file CSV/XLSX merchant menjadi daftar transaksi terstandarisasi."""
     if categorizer is None:
@@ -272,12 +319,8 @@ def import_csv_transactions(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Kolom deskripsi/produk tidak ditemukan di file CSV.",
         )
-    if not mapping.amount_col or mapping.amount_col not in df.columns:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Kolom nominal/amount tidak ditemukan di file CSV.",
-        )
 
+    has_amount_col = bool(mapping.amount_col and mapping.amount_col in df.columns)
     has_channel_col = bool(mapping.channel_col and mapping.channel_col in df.columns)
     normalized_override = channel_override.strip().upper() if channel_override and channel_override.strip() else None
     if not has_channel_col and not normalized_override:
@@ -292,7 +335,14 @@ def import_csv_transactions(
     ]
     predictions = categorizer.predict(descriptions)
 
-    transactions: list[ImportedTransaction] = []
+    products = branch_products or []
+    by_id = {item.product_id: item for item in products}
+    catalog_items = [
+        CatalogProductItem(id=item.product_id, name=item.product_name)
+        for item in products
+    ]
+
+    results: list[ImportedTransaction] = []
     for idx, (_, row) in enumerate(df.iterrows()):
         description = descriptions[idx]
         category = str(predictions[idx]["category"])
@@ -306,25 +356,33 @@ def import_csv_transactions(
 
         raw_date = row[mapping.date_col] if (mapping.date_col and mapping.date_col in df.columns) else None
         raw_qty = row[mapping.qty_col] if (mapping.qty_col and mapping.qty_col in df.columns) else 1
-        matched_id, matched_name = (
-            _match_catalog_product(description, catalog or [])
-            if tx_type == "INCOME"
-            else (None, None)
-        )
+        row_qty = _parse_qty(raw_qty)
 
-        transactions.append(
+        if tx_type == "INCOME":
+            items, unmatched_items = _match_csv_income_items(
+                description=description,
+                row_qty=row_qty,
+                by_id=by_id,
+                catalog_items=catalog_items,
+            )
+            total_amount = sum(item.subtotal for item in items)
+        else:
+            items = []
+            unmatched_items = []
+            total_amount = _parse_amount(row[mapping.amount_col]) if has_amount_col else 0
+
+        results.append(
             ImportedTransaction(
                 date=_parse_date(raw_date),
-                description=description,
-                qty=_parse_qty(raw_qty),
-                amount=_parse_amount(row[mapping.amount_col]),
                 type=tx_type,
                 category=category,
                 channel=channel,
                 paymentMethod=payment_method,
-                matchedProductId=matched_id,
-                matchedProductName=matched_name,
+                totalAmount=total_amount,
+                items=items,
+                unmatchedItems=unmatched_items,
             )
         )
 
-    return ImportCsvResponse(total_rows=len(transactions), transactions=transactions)
+    total_amount_all = sum(item.totalAmount for item in results)
+    return ImportCsvResponse(total_rows=len(results), totalAmount=total_amount_all, results=results)

@@ -10,11 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from fastapi.security import APIKeyHeader
-from pydantic import TypeAdapter, ValidationError
 
 from app.config import Settings, get_settings
 from app.schemas import (
-    CatalogProductItem,
     CategorizeRequest,
     CategorizeResponse,
     ErrorResponse,
@@ -324,9 +322,6 @@ def categorize_transactions(
     return result
 
 
-_catalog_adapter = TypeAdapter(list[CatalogProductItem])
-
-
 @app.post(
     "/api/v1/ai/import-csv",
     response_model=ImportCsvResponse,
@@ -335,13 +330,22 @@ _catalog_adapter = TypeAdapter(list[CatalogProductItem])
     summary="Impor & Normalisasi Transaksi dari CSV / XLSX",
     description=(
         "Mengunggah file laporan transaksi merchant/POS berformat `.csv` atau `.xlsx`, memetakan nama kolom secara otomatis "
-        "menggunakan LLM, menormalisasi format tanggal/nominal/channel/metode pembayaran, lalu mengkategorikan seluruh baris "
-        "secara batch menggunakan model ML lokal.\n\n"
-        "Jika field form `catalog` disertakan, layanan juga akan melakukan **smart product matching** untuk mengisi "
-        "`matchedProductId` dan `matchedProductName`.\n\n"
+        "menggunakan LLM, menormalisasi tanggal/channel/metode pembayaran, mengkategorikan seluruh baris "
+        "secara batch menggunakan model ML lokal, serta mencocokkan produk ke katalog aktif cabang (`branchId`) dari PostgreSQL "
+        "untuk menghasilkan `items`, `unmatchedItems`, dan `totalAmount` (tanpa validasi stok).\n\n"
+        "**Contoh Request (`multipart/form-data`):**\n"
+        "- `file`: `laporan_shopee.csv`\n"
+        "- `branchId`: `217f3fa7-ff67-41ee-afb6-04cfc29ce428`\n"
+        "- `channel` *(opsional)*: `SHOPEE`\n\n"
+        "**Contoh Isi File CSV:**\n"
+        "```csv\n"
+        "Tanggal,Produk,Qty,Total,Metode Pembayaran\n"
+        "2026-05-01,Crispy Jamur Balado,2,36000,QRIS\n"
+        "2026-05-01,Beli minyak goreng 5L,1,95000,CASH\n"
+        "```\n\n"
         "**Response Header:** Mengembalikan `X-LLM-Provider-Used` yang menunjukkan provider LLM yang dipakai."
     ),
-    response_description="Total baris dan daftar transaksi yang telah dinormalisasi serta dikategorikan.",
+    response_description="Total baris dan daftar hasil transaksi (`results`) yang telah dinormalisasi serta dicocokkan dengan katalog cabang.",
     responses={
         status.HTTP_200_OK: {
             "description": "File berhasil diproses dan seluruh baris transaksi telah dinormalisasi.",
@@ -349,10 +353,14 @@ _catalog_adapter = TypeAdapter(list[CatalogProductItem])
         },
         status.HTTP_400_BAD_REQUEST: _error_response(
             "Permintaan tidak valid: format file bukan `.csv`/`.xlsx`, file kosong, encoding tidak didukung, "
-            "kolom wajib (deskripsi/nominal/channel) tidak ditemukan, atau format JSON `catalog` salah.",
-            "Format JSON 'catalog' tidak valid. Gunakan array [{id, name}].",
+            "atau kolom wajib (deskripsi/nominal/channel) tidak ditemukan.",
+            "Kolom deskripsi/produk tidak ditemukan di file CSV.",
         ),
         **_COMMON_AUTH_ERROR,
+        status.HTTP_422_UNPROCESSABLE_CONTENT: _error_response(
+            "Validasi gagal: `branchId` kosong atau hanya berisi spasi.",
+            "branchId must not be blank.",
+        ),
         status.HTTP_502_BAD_GATEWAY: _error_response(
             "Gagal memetakan header kolom file CSV/XLSX melalui provider LLM.",
             "Gagal memetakan kolom CSV via LLM: connection timeout",
@@ -366,35 +374,33 @@ async def import_csv(
         ...,
         description="File transaksi merchant/POS yang akan diimpor (wajib berformat `.csv` atau `.xlsx`).",
     ),
+    branchId: str = Form(
+        ...,
+        description="Wajib. ID cabang (`Branch.id`) untuk mengambil daftar produk aktif dan harga cabang dari database.",
+        examples=["branch_001"],
+    ),
     channel: str | None = Form(
         default=None,
         description="Opsional. Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).",
         examples=["SHOPEE"],
     ),
-    catalog: str | None = Form(
-        default=None,
-        description='Opsional. JSON string berisi array katalog produk untuk smart product matching, format: `[{"id": "prod_001", "name": "Crispy Jamur Balado"}]`.',
-        examples=['[{"id": "prod_001", "name": "Crispy Jamur Balado"}]'],
-    ),
     categorizer: LocalCategorizer = Depends(get_categorizer),
+    branch_catalog_loader: Callable[[str], list[BranchProductItem]] = Depends(get_branch_catalog_loader),
 ) -> ImportCsvResponse:
-    parsed_catalog: list[CatalogProductItem] | None = None
-    if catalog and catalog.strip():
-        try:
-            parsed_catalog = _catalog_adapter.validate_json(catalog)
-        except ValidationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Format JSON 'catalog' tidak valid. Gunakan array [{id, name}].",
-            ) from exc
+    if not branchId.strip():
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="branchId must not be blank.",
+        )
 
+    branch_products = branch_catalog_loader(branchId.strip())
     raw_bytes = await file.read()
     result = import_csv_transactions(
         raw_bytes=raw_bytes,
         filename=file.filename,
+        branch_products=branch_products,
         channel_override=channel,
         categorizer=categorizer,
-        catalog=parsed_catalog,
     )
     response.headers["X-LLM-Provider-Used"] = get_last_used_provider()
     return result
