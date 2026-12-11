@@ -1,31 +1,19 @@
 import { Request, Response } from "express";
 import { prisma } from "../lib/prisma.js";
-import { OrganizationRole, BranchRole } from "@crunchygreen/database";
 import {
   CategorizeTransactionDTO,
   categorizeTransactionSchema,
   FinancialSummaryRequestDTO,
   financialSummarySchema,
+  ImportCsvRequestDTO,
+  importCsvSchema,
 } from "../schema/ai.schema.js";
 import {
   AiServiceError,
   categorizeTransaction,
   generateFinancialSummary,
+  importCsvTransactions,
 } from "../services/ai.service.js";
-
-interface AuthenticatedUser {
-  id: string;
-  organizationId?: string;
-  organizationMemberships?: {
-    organizationId: string;
-    role: OrganizationRole;
-  }[];
-  branchMemberships?: {
-    branchId: string;
-    role: BranchRole;
-    branch?: { organizationId: string };
-  }[];
-}
 
 export const handleCategorizeTransaction = async (
   req: Request,
@@ -73,6 +61,57 @@ export const handleCategorizeTransaction = async (
   }
 };
 
+export const handleImportCsv = async (req: Request, res: Response) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "File laporan (.csv atau .xlsx) wajib diunggah",
+      });
+    }
+
+    const { error, value } = importCsvSchema.validate(req.body, {
+      abortEarly: false,
+      stripUnknown: true,
+    });
+
+    if (error) {
+      return res.status(422).json({
+        success: false,
+        message: error.details[0]?.message || "Input tidak valid",
+        errors: error.details.map((d) => ({
+          field: d.path.join("."),
+          message: d.message,
+        })),
+      });
+    }
+
+    const result = await importCsvTransactions(
+      req.file,
+      value as ImportCsvRequestDTO,
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: `Berhasil memproses ${result.total_rows} baris transaksi`,
+      data: result,
+    });
+  } catch (err) {
+    if (err instanceof AiServiceError) {
+      return res.status(err.statusCode).json({
+        success: false,
+        message: err.message,
+      });
+    }
+
+    console.error("[AI_IMPORT_CSV_ERROR]:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Terjadi kesalahan internal server",
+    });
+  }
+};
+
 export const handleFinancialSummary = async (req: Request, res: Response) => {
   try {
     const { error, value } = financialSummarySchema.validate(req.body, {
@@ -99,44 +138,22 @@ export const handleFinancialSummary = async (req: Request, res: Response) => {
     ).user;
 
     const userId = authUser?.id || authUser?.userId || authUser?.sub;
-
     let organizationId: string | undefined;
-    let effectiveBranchId: string | undefined = dto.branchId || undefined;
 
     if (userId) {
       const [orgMember, branchMember] = await Promise.all([
         prisma.organizationMember.findFirst({
           where: { userId },
-          select: { organizationId: true, role: true },
+          select: { organizationId: true },
         }),
         prisma.branchMember.findFirst({
           where: { userId },
-          select: {
-            branchId: true,
-            role: true,
-            branch: { select: { organizationId: true } },
-          },
+          select: { branch: { select: { organizationId: true } } },
         }),
       ]);
 
-      const isOrgAdmin =
-        orgMember?.role === OrganizationRole.OWNER ||
-        orgMember?.role === OrganizationRole.ADMIN;
-
       organizationId =
         orgMember?.organizationId || branchMember?.branch?.organizationId;
-
-      if (!isOrgAdmin && branchMember?.branchId) {
-        effectiveBranchId = branchMember.branchId;
-      }
-    }
-
-    if (!organizationId && effectiveBranchId) {
-      const branch = await prisma.branch.findUnique({
-        where: { id: effectiveBranchId },
-        select: { organizationId: true },
-      });
-      organizationId = branch?.organizationId;
     }
 
     if (!organizationId) {
@@ -146,10 +163,7 @@ export const handleFinancialSummary = async (req: Request, res: Response) => {
       });
     }
 
-    const result = await generateFinancialSummary(organizationId, {
-      ...dto,
-      branchId: effectiveBranchId,
-    });
+    const result = await generateFinancialSummary(organizationId, dto);
 
     return res.status(200).json({
       success: true,

@@ -62,6 +62,32 @@ const imageOnlyFilter = (
   }
 };
 
+const spreadsheetOnlyFilter = (
+  req: any,
+  file: Express.Multer.File,
+  cb: multer.FileFilterCallback,
+) => {
+  const allowedMimeTypes = [
+    "text/csv",
+    "application/csv",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ];
+  const isAllowedExt = /\.(csv|xlsx)$/i.test(file.originalname);
+
+  if (allowedMimeTypes.includes(file.mimetype) || isAllowedExt) {
+    cb(null, true);
+  } else {
+    cb(
+      new AppError(
+        "Format file tidak didukung! Hanya file .csv dan .xlsx yang diperbolehkan.",
+        400,
+      ) as any,
+      false,
+    );
+  }
+};
+
 export const upload = multer({
   storage,
   fileFilter,
@@ -72,6 +98,12 @@ export const uploadImageOnly = multer({
   storage,
   fileFilter: imageOnlyFilter,
   limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+export const uploadSpreadsheetOnly = multer({
+  storage,
+  fileFilter: spreadsheetOnlyFilter,
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 const compressImage = async (buffer: Buffer): Promise<Buffer> => {

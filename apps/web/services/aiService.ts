@@ -4,6 +4,8 @@ import {
   CategorizeTransactionResult,
   FinancialSummaryPayload,
   FinancialSummaryResult,
+  ImportCsvPayload,
+  ImportCsvResult,
 } from "@/types/aiTypes";
 
 export const aiService = {
@@ -18,6 +20,20 @@ export const aiService = {
         ? data.stockWarnings
         : [],
     };
+  },
+
+  async importCsv(payload: ImportCsvPayload): Promise<ImportCsvResult> {
+    const formData = new FormData();
+    formData.append("file", payload.file);
+    formData.append("branchId", payload.branchId);
+    if (payload.channel) {
+      formData.append("channel", payload.channel);
+    }
+
+    const res = await axiosInstance.post("/ai/import-csv", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data?.data ?? res.data;
   },
 
   async generateFinancialSummary(

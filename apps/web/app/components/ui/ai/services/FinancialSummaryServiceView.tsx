@@ -12,7 +12,6 @@ import {
   FileText,
   Copy,
   Check,
-  Store,
   ShoppingBag,
   CreditCard,
   Calendar,
@@ -22,9 +21,6 @@ import { useFinancialSummary } from "@/hooks/useAi";
 import { FinancialSummaryResult } from "@/types/aiTypes";
 
 interface FinancialSummaryServiceViewProps {
-  branchId?: string;
-  branchName?: string;
-  isOrgAdmin?: boolean;
   isExpanded?: boolean;
   onBackToCategorize: () => void;
 }
@@ -53,9 +49,6 @@ function formatRupiah(amount: number) {
 }
 
 export default function FinancialSummaryServiceView({
-  branchId,
-  branchName,
-  isOrgAdmin = false,
   isExpanded = false,
 }: FinancialSummaryServiceViewProps) {
   const now = new Date();
@@ -63,7 +56,6 @@ export default function FinancialSummaryServiceView({
     now.getMonth() + 1,
   );
   const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
-  const [scopeAllBranches, setScopeAllBranches] = useState<boolean>(isOrgAdmin);
 
   const [result, setResult] = useState<FinancialSummaryResult | null>(null);
   const [copied, setCopied] = useState(false);
@@ -79,14 +71,10 @@ export default function FinancialSummaryServiceView({
   const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const effectiveBranchId =
-      isOrgAdmin && scopeAllBranches ? undefined : branchId || undefined;
-
     generateSummary(
       {
         month: selectedMonth,
         year: selectedYear,
-        branchId: effectiveBranchId,
       },
       {
         onSuccess: (res) => {
@@ -112,8 +100,7 @@ export default function FinancialSummaryServiceView({
       `• Pendapatan: ${formatRupiah(metrics.total_revenue)}`,
       `• Refund / Pengeluaran: ${formatRupiah(metrics.total_expense)}`,
       `• Laba Bersih: ${formatRupiah(metrics.net_profit)}`,
-      `• Cabang Terbaik: ${metrics.top_branch}`,
-      `• Produk Terlaris: ${metrics.best_selling_product}`,
+      `• Produk Terlaris (${metrics.period}): ${metrics.best_selling_product}`,
       `• Metode Pembayaran Dominan: ${metrics.top_payment_method}`,
       "",
       `Ringkasan:`,
@@ -138,7 +125,6 @@ export default function FinancialSummaryServiceView({
       <div
         className={`mx-auto space-y-4 ${isExpanded ? "max-w-3xl" : "w-full"}`}
       >
-        {/* Form Pilih Periode */}
         <form
           onSubmit={handleGenerate}
           className="bg-white border border-slate-200/80 rounded-2xl p-3.5 space-y-3"
@@ -152,8 +138,8 @@ export default function FinancialSummaryServiceView({
                 Ringkasan Keuangan Eksekutif
               </h3>
               <p className="text-[11px] text-slate-500">
-                Pilih periode bulan &amp; tahun, metrik diambil otomatis dari
-                transaksi.
+                Pilih bulan &amp; tahun untuk menganalisis omzet serta produk
+                terlaris periode tersebut.
               </p>
             </div>
           </div>
@@ -198,33 +184,6 @@ export default function FinancialSummaryServiceView({
               </select>
             </div>
           </div>
-
-          {isOrgAdmin && (
-            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 border border-slate-200/70 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setScopeAllBranches(true)}
-                className={`py-1.5 px-2.5 rounded-lg font-semibold transition-colors cursor-pointer ${
-                  scopeAllBranches
-                    ? "bg-white text-neutral-900 shadow-2xs"
-                    : "text-slate-600 hover:text-neutral-900"
-                }`}
-              >
-                Semua Cabang
-              </button>
-              <button
-                type="button"
-                onClick={() => setScopeAllBranches(false)}
-                className={`py-1.5 px-2.5 rounded-lg font-semibold truncate transition-colors cursor-pointer ${
-                  !scopeAllBranches
-                    ? "bg-white text-neutral-900 shadow-2xs"
-                    : "text-slate-600 hover:text-neutral-900"
-                }`}
-              >
-                {branchName || "Cabang Terpilih"}
-              </button>
-            </div>
-          )}
 
           <button
             type="submit"
@@ -314,12 +273,8 @@ export default function FinancialSummaryServiceView({
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
-                <Store className="w-3 h-3 text-slate-500" />
-                {result.metrics.top_branch}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
                 <ShoppingBag className="w-3 h-3 text-slate-500" />
-                {result.metrics.best_selling_product}
+                Terlaris: {result.metrics.best_selling_product}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
                 <CreditCard className="w-3 h-3 text-slate-500" />

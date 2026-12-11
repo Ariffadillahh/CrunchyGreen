@@ -53,7 +53,7 @@ const AI_SERVICES: {
     shortLabel: "Ringkasan",
     subtitle: "Analisis performa & rekomendasi bisnis",
     icon: BarChart3,
-    ready: false,
+    ready: true,
   },
 ];
 
@@ -179,9 +179,6 @@ export default function AiChatBubbleWidget() {
         >
           <div className="px-4 py-3.5 bg-[#222222] text-white flex items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-              </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h2 className="text-xs sm:text-sm font-bold truncate">
@@ -257,41 +254,43 @@ export default function AiChatBubbleWidget() {
             })}
           </div>
 
-          <div className="px-3.5 py-2 bg-slate-100/90 border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] shrink-0">
-            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
-              <Store className="w-3.5 h-3.5 text-slate-500" />
-              Cabang:
-            </span>
-
-            {!isHydrated || (isLoadingBranches && isOrgAdmin) ? (
-              <div className="h-5 w-32 rounded bg-slate-200 animate-pulse" />
-            ) : isOrgAdmin ? (
-              <select
-                value={resolvedAdminBranchId}
-                onChange={(e) => {
-                  setSelectedBranchId(e.target.value);
-                  setCategorizeMessages([]);
-                }}
-                disabled={branches.length === 0}
-                aria-label="Pilih cabang transaksi"
-                className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
-              >
-                {branches.length === 0 ? (
-                  <option value="">Belum ada cabang</option>
-                ) : (
-                  branches.map((branch) => (
-                    <option key={branch.id} value={branch.id}>
-                      {branch.name}
-                    </option>
-                  ))
-                )}
-              </select>
-            ) : (
-              <span className="font-semibold text-neutral-900 truncate">
-                {managerBranchName}
+          {activeService !== "FINANCIAL_SUMMARY" && (
+            <div className="px-3.5 py-2 bg-slate-100/90 border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] shrink-0">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
+                <Store className="w-3.5 h-3.5 text-slate-500" />
+                Cabang:
               </span>
-            )}
-          </div>
+
+              {!isHydrated || (isLoadingBranches && isOrgAdmin) ? (
+                <div className="h-5 w-32 rounded bg-slate-200 animate-pulse" />
+              ) : isOrgAdmin ? (
+                <select
+                  value={resolvedAdminBranchId}
+                  onChange={(e) => {
+                    setSelectedBranchId(e.target.value);
+                    setCategorizeMessages([]);
+                  }}
+                  disabled={branches.length === 0}
+                  aria-label="Pilih cabang transaksi"
+                  className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
+                >
+                  {branches.length === 0 ? (
+                    <option value="">Belum ada cabang</option>
+                  ) : (
+                    branches.map((branch) => (
+                      <option key={branch.id} value={branch.id}>
+                        {branch.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              ) : (
+                <span className="font-semibold text-neutral-900 truncate">
+                  {managerBranchName}
+                </span>
+              )}
+            </div>
+          )}
 
           {activeService === "CATEGORIZE" && (
             <CategorizeServiceView
@@ -310,6 +309,7 @@ export default function AiChatBubbleWidget() {
 
           {activeService === "FINANCIAL_SUMMARY" && (
             <FinancialSummaryServiceView
+              isExpanded={isExpanded}
               onBackToCategorize={() => setActiveService("CATEGORIZE")}
             />
           )}

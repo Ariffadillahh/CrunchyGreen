@@ -8,7 +8,11 @@ export interface CategorizeTransactionDTO {
 export interface FinancialSummaryRequestDTO {
   month: number;
   year: number;
-  branchId?: string;
+}
+
+export interface ImportCsvRequestDTO {
+  branchId: string;
+  channel?: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
 }
 
 export const categorizeTransactionSchema = Joi.object<CategorizeTransactionDTO>(
@@ -27,5 +31,15 @@ export const financialSummarySchema = Joi.object<FinancialSummaryRequestDTO>({
     "number.base": "Tahun harus berupa angka valid",
     "any.required": "Tahun periode wajib dipilih",
   }),
-  branchId: Joi.string().trim().optional().allow("", null),
+});
+
+export const importCsvSchema = Joi.object<ImportCsvRequestDTO>({
+  branchId: Joi.string().trim().min(1).required().messages({
+    "string.empty": "Cabang wajib dipilih",
+    "any.required": "Cabang wajib dipilih",
+  }),
+  channel: Joi.string()
+    .valid("OFFLINE", "SHOPEE", "GRAB", "WHATSAPP")
+    .optional()
+    .allow("", null),
 });

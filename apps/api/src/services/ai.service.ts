@@ -7,6 +7,7 @@ import {
 import {
   CategorizeTransactionDTO,
   FinancialSummaryRequestDTO,
+  ImportCsvRequestDTO,
 } from "../schema/ai.schema.js";
 
 const AI_SERVICE_URL = (
@@ -45,6 +46,24 @@ export interface CategorizeResult {
   items: CategorizedItem[];
   unmatchedItems: UnmatchedItem[];
   stockWarnings: StockWarningItem[];
+}
+
+export interface ImportedTransactionItem {
+  date: string;
+  type: "INCOME" | "EXPENSE";
+  category: string;
+  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  paymentMethod: "CASH" | "QRIS" | "TRANSFER";
+  totalAmount: number;
+  items: CategorizedItem[];
+  unmatchedItems: UnmatchedItem[];
+}
+
+export interface ImportCsvResult {
+  total_rows: number;
+  totalAmount: number;
+  results: ImportedTransactionItem[];
+  providerUsed?: string | null;
 }
 
 export interface FinancialMetricsPayload {
@@ -151,17 +170,78 @@ export const categorizeTransaction = async (
   }
 };
 
+export const importCsvTransactions = async (
+  file: Express.Multer.File,
+  dto: ImportCsvRequestDTO,
+): Promise<ImportCsvResult> => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 45_000);
+
+  try {
+    const formData = new FormData();
+    const fileBlob = new Blob([new Uint8Array(file.buffer)], {
+      type: file.mimetype || "application/octet-stream",
+    });
+
+    formData.append("file", fileBlob, file.originalname);
+    formData.append("branchId", dto.branchId);
+    if (dto.channel) {
+      formData.append("channel", dto.channel);
+    }
+
+    const response = await fetch(`${AI_SERVICE_URL}/api/v1/ai/import-csv`, {
+      method: "POST",
+      headers: {
+        "X-API-Key": AI_SERVICE_API_KEY,
+      },
+      body: formData,
+      signal: controller.signal,
+    });
+
+    const data = (await response.json().catch(() => null)) as {
+      total_rows?: number;
+      totalAmount?: number;
+      results?: ImportedTransactionItem[];
+      detail?: unknown;
+    } | null;
+
+    if (!response.ok || !Array.isArray(data?.results)) {
+      const detailMessage = extractFastApiError(
+        data?.detail,
+        "Gagal memproses file CSV/XLSX pada AI Service",
+      );
+      throw new AiServiceError(response.status || 502, detailMessage);
+    }
+
+    return {
+      total_rows: data.total_rows ?? data.results.length,
+      totalAmount: data.totalAmount ?? 0,
+      results: data.results,
+      providerUsed: response.headers.get("X-LLM-Provider-Used"),
+    };
+  } catch (error) {
+    if (error instanceof AiServiceError) throw error;
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new AiServiceError(504, "Proses impor CSV pada AI Service timeout");
+    }
+    throw new AiServiceError(503, "AI Service tidak dapat dihubungi");
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
 export const generateFinancialSummary = async (
   organizationId: string,
   dto: FinancialSummaryRequestDTO,
 ): Promise<FinancialSummaryResponse> => {
-  const startDate = new Date(Date.UTC(dto.year, dto.month - 1, 1, 0, 0, 0));
-  const endDate = new Date(Date.UTC(dto.year, dto.month, 1, 0, 0, 0));
+  // Rentang waktu penuh bulan & tahun dalam WIB (UTC+7)
+  const startDate = new Date(Date.UTC(dto.year, dto.month - 1, 1, -7, 0, 0));
+  const endDate = new Date(Date.UTC(dto.year, dto.month, 1, -7, 0, 0));
   const periodLabel = `${MONTH_NAMES_ID[dto.month - 1]} ${dto.year}`;
 
+  // Global seluruh organisasi (tanpa filter per cabang)
   const txWhere = {
     organizationId,
-    ...(dto.branchId ? { branchId: dto.branchId } : {}),
     status: {
       in: [TransactionStatus.COMPLETED, TransactionStatus.PARTIALLY_REFUNDED],
     },
@@ -171,67 +251,52 @@ export const generateFinancialSummary = async (
     },
   };
 
-  const [
-    revenueAgg,
-    refundAgg,
-    branchGroups,
-    productGroups,
-    paymentGroups,
-    selectedBranch,
-  ] = await Promise.all([
-    prisma.transaction.aggregate({
-      where: txWhere,
-      _sum: { totalAmount: true },
-    }),
-    prisma.refund.aggregate({
-      where: {
-        status: RefundStatus.COMPLETED,
-        createdAt: { gte: startDate, lt: endDate },
-        transaction: {
-          organizationId,
-          ...(dto.branchId ? { branchId: dto.branchId } : {}),
+  const [revenueAgg, refundAgg, branchGroups, productGroups, paymentGroups] =
+    await Promise.all([
+      prisma.transaction.aggregate({
+        where: txWhere,
+        _sum: { totalAmount: true },
+      }),
+      prisma.refund.aggregate({
+        where: {
+          status: RefundStatus.COMPLETED,
+          createdAt: { gte: startDate, lt: endDate },
+          transaction: { organizationId },
         },
-      },
-      _sum: { amount: true },
-    }),
-    prisma.transaction.groupBy({
-      by: ["branchId"],
-      where: txWhere,
-      _sum: { totalAmount: true },
-      orderBy: { _sum: { totalAmount: "desc" } },
-      take: 1,
-    }),
-    prisma.transactionItem.groupBy({
-      by: ["productName"],
-      where: { transaction: txWhere },
-      _sum: { quantity: true },
-      orderBy: { _sum: { quantity: "desc" } },
-      take: 1,
-    }),
-    prisma.payment.groupBy({
-      by: ["method"],
-      where: {
-        status: PaymentStatus.SUCCESS,
-        transaction: txWhere,
-      },
-      _count: { method: true },
-      orderBy: { _count: { method: "desc" } },
-      take: 1,
-    }),
-    dto.branchId
-      ? prisma.branch.findUnique({
-          where: { id: dto.branchId },
-          select: { name: true },
-        })
-      : Promise.resolve(null),
-  ]);
+        _sum: { amount: true },
+      }),
+      prisma.transaction.groupBy({
+        by: ["branchId"],
+        where: txWhere,
+        _sum: { totalAmount: true },
+        orderBy: { _sum: { totalAmount: "desc" } },
+        take: 1,
+      }),
+      prisma.transactionItem.groupBy({
+        by: ["productName"],
+        where: { transaction: txWhere },
+        _sum: { quantity: true },
+        orderBy: { _sum: { quantity: "desc" } },
+        take: 1,
+      }),
+      prisma.payment.groupBy({
+        by: ["method"],
+        where: {
+          status: PaymentStatus.SUCCESS,
+          transaction: txWhere,
+        },
+        _count: { method: true },
+        orderBy: { _count: { method: "desc" } },
+        take: 1,
+      }),
+    ]);
 
   const totalRevenue = Math.round(Number(revenueAgg._sum.totalAmount ?? 0));
   const totalExpense = Math.round(Number(refundAgg._sum.amount ?? 0));
   const netProfit = totalRevenue - totalExpense;
 
-  let topBranchName = selectedBranch?.name || "Belum ada transaksi";
-  if (!dto.branchId && branchGroups[0]?.branchId) {
+  let topBranchName = "Seluruh Cabang";
+  if (branchGroups[0]?.branchId) {
     const branchRecord = await prisma.branch.findUnique({
       where: { id: branchGroups[0].branchId },
       select: { name: true },

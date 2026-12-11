@@ -35,10 +35,33 @@ export interface CategorizeTransactionResult {
   stockWarnings?: StockWarningItem[];
 }
 
+export interface ImportCsvPayload {
+  file: File;
+  branchId: string;
+  channel?: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+}
+
+export interface ImportedTransactionItem {
+  date: string;
+  type: "INCOME" | "EXPENSE";
+  category: string;
+  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  paymentMethod: "CASH" | "QRIS" | "TRANSFER";
+  totalAmount: number;
+  items: CategorizedItem[];
+  unmatchedItems: UnmatchedItem[];
+}
+
+export interface ImportCsvResult {
+  total_rows: number;
+  totalAmount: number;
+  results: ImportedTransactionItem[];
+  providerUsed?: string | null;
+}
+
 export interface FinancialSummaryPayload {
   month: number;
   year: number;
-  branchId?: string;
 }
 
 export interface FinancialMetricsData {
