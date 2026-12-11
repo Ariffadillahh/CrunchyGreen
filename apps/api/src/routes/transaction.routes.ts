@@ -4,6 +4,7 @@ import { authenticate } from "../middlewares/authMiddleware.js";
 import { validate } from "../middlewares/validationMiddleware.js";
 import {
   addPaymentSchema,
+  bulkCreateTransactionsSchema,
   cancelTransactionSchema,
   createDiscountSchema,
   createRefundSchema,
@@ -112,11 +113,7 @@ transactionRouter.patch(
   TransactionController.updateRefundStatus,
 );
 
-transactionRouter.get(
-  "/",
-  authenticate,
-  TransactionController.getTransactions,
-);
+transactionRouter.get("/", authenticate, TransactionController.getTransactions);
 
 transactionRouter.post(
   "/",
@@ -163,6 +160,13 @@ transactionRouter.post(
   authenticate,
   validate(createRefundSchema),
   TransactionController.createRefund,
+);
+
+transactionRouter.post(
+  "/bulk",
+  authenticate,
+  validate(bulkCreateTransactionsSchema),
+  TransactionController.bulkCreateTransactions,
 );
 
 export default transactionRouter;

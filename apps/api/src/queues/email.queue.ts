@@ -34,6 +34,8 @@ export type EmailJobData =
 
 export const EMAIL_QUEUE_NAME = "email-notifications";
 
+const sanitizeJobIdPart = (val: string) => val.replace(/[^a-zA-Z0-9_-]/g, "_");
+
 export const emailQueue = new Queue<EmailJobData>(EMAIL_QUEUE_NAME, {
   connection: createBullMQConnection(),
   defaultJobOptions: {
@@ -51,15 +53,14 @@ export const enqueueForgotPasswordEmail = async (
   data: ForgotPasswordEmailJobData,
 ): Promise<void> => {
   await emailQueue.add("send-forgot-password", data, {
-    jobId: `forgot-pwd-${data.email}-${Date.now()}`,
+    jobId: `forgot-pwd-${sanitizeJobIdPart(data.email)}-${Date.now()}`,
   });
 };
-
 export const enqueueMemberCredentialsEmail = async (
   data: MemberCredentialsEmailJobData,
 ): Promise<void> => {
   await emailQueue.add("send-member-credentials", data, {
-    jobId: `member-cred-${data.email}-${Date.now()}`,
+    jobId: `member-cred-${sanitizeJobIdPart(data.email)}-${Date.now()}`,
   });
 };
 

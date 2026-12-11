@@ -16,6 +16,7 @@ import {
   BarChart3,
   MessageSquareText,
   Store,
+  ChevronLeft,
 } from "lucide-react";
 import { useBranches } from "@/hooks/useBranches";
 import { UserState } from "@/types/navigationTypes";
@@ -46,7 +47,7 @@ const AI_SERVICES: {
     shortLabel: "Impor CSV",
     subtitle: "Normalisasi laporan POS .csv / .xlsx",
     icon: FileSpreadsheet,
-    ready: false,
+    ready: true,
   },
   {
     id: "FINANCIAL_SUMMARY",
@@ -56,6 +57,8 @@ const AI_SERVICES: {
     ready: true,
   },
 ];
+
+const CHAT_STORAGE_PREFIX = "cg_ai_categorize_history_v1";
 
 const emptySubscribe = () => () => {};
 let cachedUserRaw: string | null = null;
@@ -71,6 +74,18 @@ function getStoredUserSnapshot(): UserState | null {
     return cachedUserSnapshot;
   } catch {
     return null;
+  }
+}
+
+function loadChatHistory(storageKey: string): CategorizeChatMessage[] {
+  if (typeof window === "undefined" || !storageKey) return [];
+  try {
+    const raw = sessionStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
 }
 
@@ -91,10 +106,6 @@ export default function AiChatBubbleWidget() {
   const [activeService, setActiveService] =
     useState<AiServiceMode>("CATEGORIZE");
   const [selectedBranchId, setSelectedBranchId] = useState("");
-
-  const [categorizeMessages, setCategorizeMessages] = useState<
-    CategorizeChatMessage[]
-  >([]);
 
   const orgRole =
     currentUser?.organizationMemberships?.[0]?.role ||
@@ -119,6 +130,49 @@ export default function AiChatBubbleWidget() {
     ? resolvedAdminBranchId
     : managerBranchId || resolvedAdminBranchId;
 
+  const historyStorageKey = useMemo(() => {
+    const uid = currentUser?.id || "guest";
+    const bid = effectiveBranchId || "default";
+    return `${CHAT_STORAGE_PREFIX}:${uid}:${bid}`;
+  }, [currentUser?.id, effectiveBranchId]);
+
+  const [messagesByKey, setMessagesByKey] = useState<
+    Record<string, CategorizeChatMessage[]>
+  >({});
+
+  const categorizeMessages = useMemo(() => {
+    if (messagesByKey[historyStorageKey]) {
+      return messagesByKey[historyStorageKey];
+    }
+    if (!isHydrated) return [];
+    return loadChatHistory(historyStorageKey);
+  }, [messagesByKey, historyStorageKey, isHydrated]);
+
+  const setCategorizeMessages: React.Dispatch<
+    React.SetStateAction<CategorizeChatMessage[]>
+  > = (updater) => {
+    setMessagesByKey((prev) => {
+      const current =
+        prev[historyStorageKey] ?? loadChatHistory(historyStorageKey);
+      const next = typeof updater === "function" ? updater(current) : updater;
+
+      try {
+        if (next.length === 0) {
+          sessionStorage.removeItem(historyStorageKey);
+        } else {
+          sessionStorage.setItem(historyStorageKey, JSON.stringify(next));
+        }
+      } catch {
+        // abaikan jika storage penuh
+      }
+
+      return {
+        ...prev,
+        [historyStorageKey]: next,
+      };
+    });
+  };
+
   const activeConfig =
     AI_SERVICES.find((s) => s.id === activeService) ?? AI_SERVICES[0];
 
@@ -142,39 +196,42 @@ export default function AiChatBubbleWidget() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setIsOpen(true);
-          setIsExpanded(false);
-        }}
-        aria-label="Buka CrunchyGreen AI Assistant"
-        className={`fixed bottom-6 right-6 z-40 flex items-center gap-2.5 px-4 py-3.5 rounded-full bg-[#222222] hover:bg-black text-white shadow-xl shadow-black/20 transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer ${
-          isOpen
-            ? "scale-0 opacity-0 pointer-events-none"
-            : "scale-100 opacity-100"
-        }`}
-      >
-        <div className="relative flex items-center justify-center">
-          <Sparkles className="w-4 h-4 text-white" />
-          <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400" />
-        </div>
-        <span className="text-xs font-bold tracking-wide">AI Assistant</span>
-      </button>
+      {!isOpen && (
+        <button
+          type="button"
+          onClick={() => {
+            setIsOpen(true);
+            setIsExpanded(false);
+          }}
+          title="Buka CrunchyGreen AI Assistant"
+          aria-label="Buka CrunchyGreen AI Assistant"
+          className="group fixed right-0 bottom-0 -translate-y-1/2 z-40 flex items-center gap-1.5 pl-2.5 pr-2 py-3 rounded-l-2xl bg-[#222222]/90 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 cursor-pointer"
+        >
+          <ChevronLeft className="w-3 h-3 text-neutral-400 group-hover:text-white transition-transform duration-200 group-hover:-translate-x-0.5" />
+          <div className="relative flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-white" />
+            <span className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          </div>
+          <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-bold tracking-wide opacity-0 transition-all duration-200 group-hover:max-w-[32px] group-hover:opacity-100 group-hover:ml-0.5">
+            AI
+          </span>
+        </button>
+      )}
 
       {isOpen && isExpanded && (
         <div
           onClick={() => setIsExpanded(false)}
-          className="fixed inset-0 z-50 bg-black/40"
+          className="fixed inset-0 z-50 bg-black/45"
         />
       )}
 
       {isOpen && (
         <div
-          className={`fixed z-50 bg-white border border-slate-200/90 flex flex-col overflow-hidden transform-gpu transition-[inset,width,height,border-radius] duration-200 ease-out ${
+          style={{ contain: "layout paint" }}
+          className={`fixed z-50 bg-white border border-slate-200 flex flex-col overflow-hidden ${
             isExpanded
-              ? "inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl shadow-lg"
-              : "bottom-6 right-6 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl shadow-2xl"
+              ? "inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl shadow-xl"
+              : "bottom-5 right-5 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl shadow-xl"
           }`}
         >
           <div className="px-4 py-3.5 bg-[#222222] text-white flex items-center justify-between gap-2.5 shrink-0">
@@ -255,7 +312,7 @@ export default function AiChatBubbleWidget() {
           </div>
 
           {activeService !== "FINANCIAL_SUMMARY" && (
-            <div className="px-3.5 py-2 bg-slate-100/90 border-b border-slate-200/80 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-[11px] shrink-0">
               <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
                 <Store className="w-3.5 h-3.5 text-slate-500" />
                 Cabang:
@@ -266,10 +323,7 @@ export default function AiChatBubbleWidget() {
               ) : isOrgAdmin ? (
                 <select
                   value={resolvedAdminBranchId}
-                  onChange={(e) => {
-                    setSelectedBranchId(e.target.value);
-                    setCategorizeMessages([]);
-                  }}
+                  onChange={(e) => setSelectedBranchId(e.target.value)}
                   disabled={branches.length === 0}
                   aria-label="Pilih cabang transaksi"
                   className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
@@ -303,6 +357,8 @@ export default function AiChatBubbleWidget() {
 
           {activeService === "IMPORT_CSV" && (
             <ImportCsvServiceView
+              branchId={effectiveBranchId}
+              isExpanded={isExpanded}
               onBackToCategorize={() => setActiveService("CATEGORIZE")}
             />
           )}

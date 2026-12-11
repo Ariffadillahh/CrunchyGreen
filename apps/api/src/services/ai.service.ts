@@ -177,6 +177,13 @@ export const importCsvTransactions = async (
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 45_000);
 
+  // 🔍 LOG PAYLOAD DI EXPRESS
+  const filePreview = file.buffer
+    .toString("utf-8")
+    .split(/\r?\n/)
+    .slice(0, 5)
+    .join("\n");
+
   try {
     const formData = new FormData();
     const fileBlob = new Blob([new Uint8Array(file.buffer)], {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useSyncExternalStore } from "react";
 import {
   FileSpreadsheet,
   Upload,
@@ -13,10 +13,11 @@ import {
   Store,
   CreditCard,
   X,
+  RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useImportCsv } from "@/hooks/useAi";
-import { useCreateTransaction } from "@/hooks/useTransactions";
+import { useBulkCreateTransactions } from "@/hooks/useTransactions";
 import { ImportCsvResult } from "@/types/aiTypes";
 
 interface ImportCsvServiceViewProps {
@@ -26,6 +27,53 @@ interface ImportCsvServiceViewProps {
 }
 
 type ChannelOption = "" | "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+
+interface StoredImportCsvState {
+  fileName: string | null;
+  fileSize: number | null;
+  channelOverride: ChannelOption;
+  result: ImportCsvResult | null;
+  createdIndexes: number[];
+}
+
+const STORAGE_PREFIX = "cg_ai_import_csv_state_v1";
+
+const emptySubscribe = () => () => {};
+const snapshotCache = new Map<
+  string,
+  { raw: string | null; value: StoredImportCsvState | null }
+>();
+
+function getStoredImportSnapshot(key: string): StoredImportCsvState | null {
+  if (typeof window === "undefined" || !key) return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    const cached = snapshotCache.get(key);
+    if (cached && cached.raw === raw) return cached.value;
+
+    const value = raw ? (JSON.parse(raw) as StoredImportCsvState) : null;
+    snapshotCache.set(key, { raw, value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredImportState(key: string, next: StoredImportCsvState | null) {
+  if (typeof window === "undefined" || !key) return;
+  try {
+    if (!next) {
+      sessionStorage.removeItem(key);
+      snapshotCache.set(key, { raw: null, value: null });
+    } else {
+      const raw = JSON.stringify(next);
+      sessionStorage.setItem(key, raw);
+      snapshotCache.set(key, { raw, value: next });
+    }
+  } catch {
+    // abaikan jika storage penuh
+  }
+}
 
 function formatRupiah(amount: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -39,15 +87,54 @@ export default function ImportCsvServiceView({
   branchId,
   isExpanded = false,
 }: ImportCsvServiceViewProps) {
+  const storageKey = `${STORAGE_PREFIX}:${branchId || "default"}`;
+
+  const storedState = useSyncExternalStore(
+    emptySubscribe,
+    () => getStoredImportSnapshot(storageKey),
+    () => null,
+  );
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [channelOverride, setChannelOverride] = useState<ChannelOption>("");
-  const [result, setResult] = useState<ImportCsvResult | null>(null);
-  const [createdIndexes, setCreatedIndexes] = useState<number[]>([]);
-  const [isSavingAll, setIsSavingAll] = useState(false);
+  const [overridesByKey, setOverridesByKey] = useState<
+    Record<string, StoredImportCsvState>
+  >({});
+
+  const activeState: StoredImportCsvState = overridesByKey[storageKey] ??
+    storedState ?? {
+      fileName: null,
+      fileSize: null,
+      channelOverride: "",
+      result: null,
+      createdIndexes: [],
+    };
+
+  const { fileName, fileSize, channelOverride, result, createdIndexes } =
+    activeState;
+
+  const updateState = (next: StoredImportCsvState) => {
+    setOverridesByKey((prev) => ({ ...prev, [storageKey]: next }));
+    saveStoredImportState(storageKey, next);
+  };
+
+  const resetAll = () => {
+    const emptyState: StoredImportCsvState = {
+      fileName: null,
+      fileSize: null,
+      channelOverride: "",
+      result: null,
+      createdIndexes: [],
+    };
+    setSelectedFile(null);
+    setOverridesByKey((prev) => ({ ...prev, [storageKey]: emptyState }));
+    saveStoredImportState(storageKey, null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
 
   const { mutate: importCsv, isPending } = useImportCsv();
-  const { mutateAsync: createTransaction } = useCreateTransaction();
+  const { mutateAsync: bulkCreateTransactions, isPending: isSavingAll } =
+    useBulkCreateTransactions();
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -59,14 +146,19 @@ export default function ImportCsvServiceView({
     }
 
     setSelectedFile(file);
-    setResult(null);
-    setCreatedIndexes([]);
+    updateState({
+      fileName: file.name,
+      fileSize: file.size,
+      channelOverride,
+      result: null,
+      createdIndexes: [],
+    });
   };
 
   const handleUpload = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedFile) {
-      toast.error("Pilih file .csv atau .xlsx terlebih dahulu.");
+      toast.error("Pilih ulang file .csv atau .xlsx terlebih dahulu.");
       return;
     }
     if (!branchId) {
@@ -82,8 +174,13 @@ export default function ImportCsvServiceView({
       },
       {
         onSuccess: (res) => {
-          setResult(res);
-          setCreatedIndexes([]);
+          updateState({
+            fileName: selectedFile.name,
+            fileSize: selectedFile.size,
+            channelOverride,
+            result: res,
+            createdIndexes: [],
+          });
           toast.success(`Berhasil menganalisis ${res.total_rows} baris!`);
         },
         onError: (err: unknown) => {
@@ -110,13 +207,11 @@ export default function ImportCsvServiceView({
   const handleSaveAllTransactions = async () => {
     if (!branchId || validIncomeRows.length === 0 || isSavingAll) return;
 
-    setIsSavingAll(true);
-    let successCount = 0;
-
-    for (const { row, idx } of validIncomeRows) {
-      try {
-        await createTransaction({
-          branchId,
+    try {
+      await bulkCreateTransactions({
+        branchId,
+        transactions: validIncomeRows.map(({ row }) => ({
+          date: row.date,
           items: row.items.map((item) => ({
             productId: item.productId,
             quantity: item.qty,
@@ -129,23 +224,23 @@ export default function ImportCsvServiceView({
               status: "SUCCESS",
             },
           ],
-        });
-        setCreatedIndexes((prev) => [...prev, idx]);
-        successCount += 1;
-      } catch {
-        // lanjutkan baris berikutnya jika satu baris gagal
-      }
-    }
+        })),
+      });
 
-    setIsSavingAll(false);
-    if (successCount > 0) {
-      toast.success(
-        `${successCount} transaksi pemasukan berhasil disimpan ke cabang!`,
-      );
-    } else {
-      toast.error("Gagal menyimpan transaksi dari hasil impor.");
+      updateState({
+        ...activeState,
+        createdIndexes: [
+          ...createdIndexes,
+          ...validIncomeRows.map(({ idx }) => idx),
+        ],
+      });
+    } catch {
+      // Toast error sudah ditangani di transactionService.bulkCreateTransactions
     }
   };
+
+  const displayFileName = selectedFile?.name ?? fileName;
+  const displayFileSize = selectedFile?.size ?? fileSize;
 
   return (
     <div className="flex-1 overflow-y-auto overscroll-contain p-4 bg-slate-50/70">
@@ -156,19 +251,33 @@ export default function ImportCsvServiceView({
           onSubmit={handleUpload}
           className="bg-white border border-slate-200/80 rounded-2xl p-3.5 space-y-3"
         >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#222222] text-white flex items-center justify-center shrink-0">
-              <FileSpreadsheet className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#222222] text-white flex items-center justify-center shrink-0">
+                <FileSpreadsheet className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-neutral-900">
+                  Impor Laporan CSV / XLSX
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Unggah laporan POS/Marketplace (.csv / .xlsx) untuk dicocokkan
+                  ke katalog cabang.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-xs font-bold text-neutral-900">
-                Impor Laporan CSV / XLSX
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Unggah laporan POS/Marketplace (.csv / .xlsx) untuk dicocokkan
-                ke katalog cabang.
-              </p>
-            </div>
+
+            {result && (
+              <button
+                type="button"
+                disabled={isPending || isSavingAll}
+                onClick={resetAll}
+                title="Bersihkan hasil impor"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           <input
@@ -179,25 +288,23 @@ export default function ImportCsvServiceView({
             className="hidden"
           />
 
-          {selectedFile ? (
+          {displayFileName ? (
             <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <FileSpreadsheet className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span className="font-semibold text-neutral-900 truncate">
-                  {selectedFile.name}
+                  {displayFileName}
                 </span>
-                <span className="text-[10px] text-slate-400 shrink-0">
-                  ({(selectedFile.size / 1024).toFixed(1)} KB)
-                </span>
+                {typeof displayFileSize === "number" && (
+                  <span className="text-[10px] text-slate-400 shrink-0">
+                    ({(displayFileSize / 1024).toFixed(1)} KB)
+                  </span>
+                )}
               </div>
               <button
                 type="button"
-                disabled={isPending}
-                onClick={() => {
-                  setSelectedFile(null);
-                  setResult(null);
-                  if (fileInputRef.current) fileInputRef.current.value = "";
-                }}
+                disabled={isPending || isSavingAll}
+                onClick={resetAll}
                 className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
@@ -226,9 +333,12 @@ export default function ImportCsvServiceView({
             <select
               value={channelOverride}
               onChange={(e) =>
-                setChannelOverride(e.target.value as ChannelOption)
+                updateState({
+                  ...activeState,
+                  channelOverride: e.target.value as ChannelOption,
+                })
               }
-              disabled={isPending}
+              disabled={isPending || isSavingAll}
               className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
             >
               <option value="">Deteksi Otomatis dari File</option>
@@ -241,7 +351,7 @@ export default function ImportCsvServiceView({
 
           <button
             type="submit"
-            disabled={isPending || !selectedFile}
+            disabled={isPending || isSavingAll || !selectedFile}
             className="w-full py-2.5 px-4 rounded-xl bg-[#222222] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
           >
             {isPending ? (
@@ -310,12 +420,12 @@ export default function ImportCsvServiceView({
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {row.type === "INCOME" ? (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
-                            <ArrowDownLeft className="w-2.5 h-2.5" />
+                            <ArrowUpRight className="w-2.5 h-2.5" />
                             Pemasukan
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold">
-                            <ArrowUpRight className="w-2.5 h-2.5" />
+                            <ArrowDownLeft className="w-2.5 h-2.5" />
                             Pengeluaran
                           </span>
                         )}

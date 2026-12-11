@@ -359,10 +359,11 @@ export default function Header({
             </label>
             <input
               type="email"
-              required
+              readOnly
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-neutral-900"
+              className="w-full h-10 px-3 text-xs border border-slate-200 rounded-xl 
+              bg-slate-50 text-slate-500 cursor-not-allowed
+              focus:outline-none"
               placeholder="Masukkan alamat email"
             />
           </div>

@@ -2,8 +2,8 @@ import { prisma } from "../lib/prisma.js";
 import { OrganizationRole, BranchRole } from "@crunchygreen/database";
 
 export const findUserByEmail = (email: string) => {
-  return prisma.user.findUnique({
-    where: { email },
+  return prisma.user.findFirst({
+    where: { email, deletedAt: null },
     include: {
       organizationMemberships: {
         include: {
@@ -28,14 +28,15 @@ export const findUserByEmailExcludingId = (
   return prisma.user.findFirst({
     where: {
       email,
+      deletedAt: null,
       NOT: { id: excludeUserId },
     },
   });
 };
 
 export const findUserById = (id: string) => {
-  return prisma.user.findUnique({
-    where: { id },
+  return prisma.user.findFirst({
+    where: { id, deletedAt: null },
     include: {
       organizationMemberships: true,
       branchMemberships: {
@@ -336,31 +337,42 @@ export const softDeleteMemberAndRevokeSessions = (
   userId: string,
   organizationId: string,
 ) => {
-  return prisma.$transaction([
+  return prisma.$transaction(async (tx) => {
+    const targetUser = await tx.user.findUnique({
+      where: { id: userId },
+      select: { email: true, deletedAt: true },
+    });
+
     // Hapus membership dari organisasi & cabang
-    prisma.organizationMember.deleteMany({
+    await tx.organizationMember.deleteMany({
       where: { userId, organizationId },
-    }),
-    prisma.branchMember.deleteMany({
+    });
+
+    await tx.branchMember.deleteMany({
       where: {
         userId,
         branch: { organizationId },
       },
-    }),
-    // Soft delete user & ubah email agar jika suatu saat didaftarkan ulang tidak bentrok @unique
-    prisma.user.update({
-      where: { id: userId },
-      data: {
-        isActive: false,
-        deletedAt: new Date(),
-      },
-    }),
+    });
+
+    // Soft delete user & ubah email agar jika didaftarkan ulang tidak bentrok @unique
+    if (targetUser && !targetUser.deletedAt) {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          isActive: false,
+          deletedAt: new Date(),
+          email: `${targetUser.email}__deleted_${Date.now()}`,
+        },
+      });
+    }
+
     // Cabut semua sesi aktif
-    prisma.authentication.updateMany({
+    await tx.authentication.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },
-    }),
-  ]);
+    });
+  });
 };
 
 export const findBranchMembers = async (

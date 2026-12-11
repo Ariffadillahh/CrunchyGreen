@@ -341,3 +341,23 @@ export const deleteVoucher = async (
     next(err);
   }
 };
+
+export const bulkCreateTransactions = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.bulkCreateTransactions(
+      req.user,
+      req.body,
+    );
+    res.status(201).json({
+      success: true,
+      message: `${result.totalCreated} transaksi berhasil dibuat`,
+      data: result,
+    });
+  } catch (err) {
+    next(err);
+  }
+};

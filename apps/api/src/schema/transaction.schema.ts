@@ -306,3 +306,78 @@ export const updateVoucherSchema = Joi.object({
   startsAt: Joi.date().iso().allow(null, "").optional(),
   endsAt: Joi.date().iso().allow(null, "").optional(),
 });
+
+export interface BulkTransactionItemInput {
+  productId: string;
+  quantity: number;
+}
+
+export interface BulkTransactionPaymentInput {
+  method: PaymentMethod;
+  amount: number;
+  status?: PaymentStatus;
+  reference?: string | null;
+}
+
+export interface BulkTransactionEntryDTO {
+  date?: string | null;
+  items: BulkTransactionItemInput[];
+  discountId?: string | null;
+  taxId?: string | null;
+  voucherCode?: string | null;
+  notes?: string | null;
+  payments?: BulkTransactionPaymentInput[];
+}
+
+export interface BulkCreateTransactionsDTO {
+  branchId: string;
+  transactions: BulkTransactionEntryDTO[];
+}
+
+export const bulkCreateTransactionsSchema =
+  Joi.object<BulkCreateTransactionsDTO>({
+    branchId: Joi.string().trim().min(1).required().messages({
+      "string.empty": "Cabang wajib dipilih",
+      "any.required": "Cabang wajib dipilih",
+    }),
+    transactions: Joi.array()
+      .min(1)
+      .max(200)
+      .items(
+        Joi.object<BulkTransactionEntryDTO>({
+          date: Joi.string().trim().optional().allow("", null),
+          items: Joi.array()
+            .min(1)
+            .items(
+              Joi.object<BulkTransactionItemInput>({
+                productId: Joi.string().trim().min(1).required(),
+                quantity: Joi.number().integer().min(1).required(),
+              }),
+            )
+            .required(),
+          discountId: Joi.string().trim().optional().allow("", null),
+          taxId: Joi.string().trim().optional().allow("", null),
+          voucherCode: Joi.string().trim().optional().allow("", null),
+          notes: Joi.string().trim().max(500).optional().allow("", null),
+          payments: Joi.array()
+            .items(
+              Joi.object<BulkTransactionPaymentInput>({
+                method: Joi.string()
+                  .valid(...Object.values(PaymentMethod))
+                  .required(),
+                amount: Joi.number().min(0).required(),
+                status: Joi.string()
+                  .valid(...Object.values(PaymentStatus))
+                  .optional(),
+                reference: Joi.string().trim().optional().allow("", null),
+              }),
+            )
+            .optional(),
+        }),
+      )
+      .required()
+      .messages({
+        "array.min": "Minimal harus ada 1 transaksi untuk disimpan",
+        "array.max": "Maksimal 200 transaksi dalam sekali proses bulk",
+      }),
+  });

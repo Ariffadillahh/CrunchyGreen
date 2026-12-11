@@ -479,3 +479,41 @@ export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   QRIS: "QRIS",
   TRANSFER: "Transfer",
 };
+
+export interface BulkTransactionItemInput {
+  productId: string;
+  quantity: number;
+}
+
+export interface BulkTransactionPaymentInput {
+  method: "CASH" | "QRIS" | "TRANSFER";
+  amount: number;
+  status?: "PENDING" | "SUCCESS" | "FAILED" | "REFUNDED" | "PARTIALLY_REFUNDED";
+  reference?: string | null;
+}
+
+export interface BulkTransactionEntryPayload {
+  date?: string | null;
+  items: BulkTransactionItemInput[];
+  discountId?: string | null;
+  taxId?: string | null;
+  voucherCode?: string | null;
+  notes?: string | null;
+  payments?: BulkTransactionPaymentInput[];
+}
+
+export interface BulkCreateTransactionsPayload {
+  branchId: string;
+  transactions: BulkTransactionEntryPayload[];
+}
+
+export interface BulkCreateTransactionsResponse {
+  totalCreated: number;
+  transactions: {
+    id: string;
+    transactionNumber: string;
+    totalAmount: number;
+    status: string;
+    createdAt: string;
+  }[];
+}

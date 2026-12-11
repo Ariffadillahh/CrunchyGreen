@@ -3,7 +3,10 @@ export {
   getPosOptions,
   validateVoucher,
 } from "./transaction/transaction.pos.service.js";
-export { createTransaction } from "./transaction/transaction.checkout.service.js";
+export {
+  createTransaction,
+  bulkCreateTransactions,
+} from "./transaction/transaction.checkout.service.js";
 export {
   addPayment,
   updatePaymentStatus,

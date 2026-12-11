@@ -74,6 +74,19 @@ interface SpeechRecognitionInstance extends EventTarget {
 
 type SpeechRecognitionConstructor = new () => SpeechRecognitionInstance;
 
+let globalMessageSeq = 0;
+
+function createMessageId(prefix: string): string {
+  globalMessageSeq += 1;
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
+    return `${prefix}-${crypto.randomUUID()}`;
+  }
+  return `${prefix}-${Date.now()}-${globalMessageSeq}`;
+}
+
 function formatTime(date = new Date()) {
   return new Intl.DateTimeFormat("id-ID", {
     hour: "2-digit",
@@ -98,16 +111,10 @@ export default function CategorizeServiceView({
   const [input, setInput] = useState("");
   const [isListening, setIsListening] = useState(false);
 
-  const msgCounterRef = useRef(0);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const baseInputRef = useRef("");
-
-  const nextMessageId = (prefix: string) => {
-    msgCounterRef.current += 1;
-    return `${prefix}-${msgCounterRef.current}`;
-  };
 
   // Query produk cabang aktif: /api/products?page=1&limit=100&status=ACTIVE&branchId=...
   const { data: productsData, isLoading: isLoadingProducts } =
@@ -245,7 +252,7 @@ export default function CategorizeServiceView({
     }
 
     const userMsg: CategorizeChatMessage = {
-      id: nextMessageId("user"),
+      id: createMessageId("user"),
       sender: "user",
       text: trimmed,
       timestamp: formatTime(),
@@ -259,7 +266,7 @@ export default function CategorizeServiceView({
       {
         onSuccess: (res) => {
           const aiMsg: CategorizeChatMessage = {
-            id: nextMessageId("ai"),
+            id: createMessageId("ai"),
             sender: "ai",
             text:
               res.type === "INCOME"
@@ -278,7 +285,7 @@ export default function CategorizeServiceView({
               ? err.message
               : "Maaf, AI Service sedang tidak dapat memproses catatan tersebut.";
           const errMsg: CategorizeChatMessage = {
-            id: nextMessageId("err"),
+            id: createMessageId("err"),
             sender: "ai",
             text: errMessage,
             timestamp: formatTime(),

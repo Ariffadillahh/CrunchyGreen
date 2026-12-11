@@ -1,3 +1,4 @@
+import { randomInt, randomUUID } from "node:crypto";
 import { prisma } from "../../lib/prisma.js";
 import {
   PaymentMethod,
@@ -7,7 +8,10 @@ import {
 } from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
-import { CreateTransactionDTO } from "../../schema/transaction.schema.js";
+import {
+  BulkCreateTransactionsDTO,
+  CreateTransactionDTO,
+} from "../../schema/transaction.schema.js";
 import {
   TransactionUserContext,
   calculateDiscountValue,
@@ -355,4 +359,266 @@ export const createTransaction = async (
   );
 
   return created;
+};
+
+export const bulkCreateTransactions = async (
+  user: TransactionUserContext | undefined,
+  dto: BulkCreateTransactionsDTO,
+) => {
+  const access = await resolveUserAccess(user);
+  const organizationId = access.organizationId;
+  const branchId = await resolveBranchId(access, dto.branchId);
+
+  const allProductIds = Array.from(
+    new Set(
+      dto.transactions.flatMap((t) => t.items.map((item) => item.productId)),
+    ),
+  );
+
+  // 1. Validasi cabang & ambil katalog produk cabang sebelum masuk transaksi DB
+  const [branch, branchProducts] = await Promise.all([
+    prisma.branch.findFirst({
+      where: { id: branchId, organizationId, isActive: true },
+      select: { id: true, code: true, name: true },
+    }),
+    prisma.branchProduct.findMany({
+      where: {
+        branchId,
+        productId: { in: allProductIds },
+        product: { organizationId },
+      },
+      include: {
+        product: {
+          select: {
+            id: true,
+            name: true,
+            sku: true,
+            status: true,
+          },
+        },
+      },
+    }),
+  ]);
+
+  if (!branch) {
+    throw new AppError("Cabang tidak ditemukan atau sedang tidak aktif", 404);
+  }
+
+  const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
+  const cleanBranchCode = branch.code
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase();
+  const todayPart = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  const usedNumbers = new Set<string>();
+
+  const transactionsToInsert: Array<{
+    id: string;
+    organizationId: string;
+    branchId: string;
+    createdById: string;
+    transactionNumber: string;
+    status: TransactionStatus;
+    subtotal: number;
+    discountAmount: number;
+    voucherDiscountAmount: number;
+    taxAmount: number;
+    totalAmount: number;
+    paidAmount: number;
+    changeAmount: number;
+    notes: string | null;
+    createdAt: Date;
+    completedAt: Date | null;
+  }> = [];
+
+  const allItemsToInsert: Array<{
+    transactionId: string;
+    productId: string;
+    productName: string;
+    productSku: string;
+    price: number;
+    quantity: number;
+    subtotal: number;
+  }> = [];
+
+  const allPaymentsToInsert: Array<{
+    transactionId: string;
+    method: PaymentMethod;
+    status: PaymentStatus;
+    amount: number;
+    reference: string | null;
+    paidAt: Date | null;
+  }> = [];
+
+  // 2. Siapkan seluruh payload & UUID di memori (0 query DB di dalam loop)
+  for (let idx = 0; idx < dto.transactions.length; idx++) {
+    const entry = dto.transactions[idx];
+
+    const mergedItemsMap = new Map<string, number>();
+    for (const item of entry.items) {
+      mergedItemsMap.set(
+        item.productId,
+        (mergedItemsMap.get(item.productId) || 0) + item.quantity,
+      );
+    }
+
+    let subtotal = 0;
+    const pendingItems: Array<{
+      productId: string;
+      productName: string;
+      productSku: string;
+      price: number;
+      quantity: number;
+      subtotal: number;
+    }> = [];
+
+    for (const [productId, quantity] of mergedItemsMap.entries()) {
+      const bp = bpMap.get(productId);
+      if (!bp) {
+        throw new AppError(
+          `Baris #${idx + 1}: Produk dengan ID ${productId} tidak tersedia di cabang ini`,
+          400,
+        );
+      }
+      if (bp.product.status !== ProductStatus.ACTIVE) {
+        throw new AppError(
+          `Baris #${idx + 1}: Produk "${bp.product.name}" sedang tidak aktif`,
+          400,
+        );
+      }
+
+      const unitPrice = toNumber(bp.price);
+      const itemSubtotal = roundMoney(unitPrice * quantity);
+      subtotal = roundMoney(subtotal + itemSubtotal);
+
+      pendingItems.push({
+        productId: bp.product.id,
+        productName: bp.product.name,
+        productSku: bp.product.sku,
+        price: unitPrice,
+        quantity,
+        subtotal: itemSubtotal,
+      });
+    }
+
+    const parsedDate =
+      entry.date && /^\d{4}-\d{2}-\d{2}$/.test(entry.date.trim())
+        ? new Date(`${entry.date.trim()}T12:00:00+07:00`)
+        : new Date();
+    const txTimestamp = Number.isNaN(parsedDate.getTime())
+      ? new Date()
+      : parsedDate;
+
+    const totalAmount = subtotal;
+    const incomingPayments = entry.payments || [];
+    let paidAmount = 0;
+    let hasCashPayment = false;
+    let totalSubmittedAmount = 0;
+
+    for (const p of incomingPayments) {
+      const amt = roundMoney(p.amount);
+      totalSubmittedAmount = roundMoney(totalSubmittedAmount + amt);
+      if (p.method === PaymentMethod.CASH) {
+        hasCashPayment = true;
+      }
+      const pStatus = p.status ?? PaymentStatus.SUCCESS;
+      if (pStatus === PaymentStatus.SUCCESS) {
+        paidAmount = roundMoney(paidAmount + amt);
+      }
+    }
+
+    if (!hasCashPayment && totalSubmittedAmount > totalAmount) {
+      throw new AppError(
+        `Baris #${idx + 1}: Nominal pembayaran non-tunai melebihi total tagihan`,
+        400,
+      );
+    }
+
+    const isFullyPaid = paidAmount >= totalAmount;
+    const changeAmount = isFullyPaid
+      ? roundMoney(Math.max(0, paidAmount - totalAmount))
+      : 0;
+    const transactionStatus = isFullyPaid
+      ? TransactionStatus.COMPLETED
+      : TransactionStatus.PENDING;
+
+    let transactionNumber = "";
+    do {
+      const seq = randomInt(100000, 999999);
+      transactionNumber = `TRX-${cleanBranchCode}-${todayPart}-${seq}`;
+    } while (usedNumbers.has(transactionNumber));
+    usedNumbers.add(transactionNumber);
+
+    const transactionId = randomUUID();
+
+    transactionsToInsert.push({
+      id: transactionId,
+      organizationId,
+      branchId: branch.id,
+      createdById: access.userId,
+      transactionNumber,
+      status: transactionStatus,
+      subtotal,
+      discountAmount: 0,
+      voucherDiscountAmount: 0,
+      taxAmount: 0,
+      totalAmount,
+      paidAmount,
+      changeAmount,
+      notes: entry.notes?.trim() || null,
+      createdAt: txTimestamp,
+      completedAt: isFullyPaid ? txTimestamp : null,
+    });
+
+    for (const item of pendingItems) {
+      allItemsToInsert.push({
+        transactionId,
+        ...item,
+      });
+    }
+
+    for (const p of incomingPayments) {
+      const pStatus = p.status ?? PaymentStatus.SUCCESS;
+      allPaymentsToInsert.push({
+        transactionId,
+        method: p.method,
+        status: pStatus,
+        amount: roundMoney(p.amount),
+        reference: p.reference?.trim() || null,
+        paidAt: pStatus === PaymentStatus.SUCCESS ? txTimestamp : null,
+      });
+    }
+  }
+
+  // 3. Eksekusi hanya 3 query batch di dalam $transaction
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.transaction.createMany({
+        data: transactionsToInsert,
+      });
+
+      if (allItemsToInsert.length > 0) {
+        await tx.transactionItem.createMany({
+          data: allItemsToInsert,
+        });
+      }
+
+      if (allPaymentsToInsert.length > 0) {
+        await tx.payment.createMany({
+          data: allPaymentsToInsert,
+        });
+      }
+    },
+    { timeout: 30_000 },
+  );
+
+  return {
+    totalCreated: transactionsToInsert.length,
+    transactions: transactionsToInsert.map((t) => ({
+      id: t.id,
+      transactionNumber: t.transactionNumber,
+      totalAmount: t.totalAmount,
+      status: t.status,
+      createdAt: t.createdAt,
+    })),
+  };
 };

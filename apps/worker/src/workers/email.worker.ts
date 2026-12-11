@@ -40,9 +40,13 @@ type EmailJobData =
   | LowStockEmailJobData;
 
 export const startEmailWorker = () => {
+  const connection = createBullMQConnection();
+  console.log("[EmailWorker] Menjalankan worker pada queue:", EMAIL_QUEUE_NAME);
+
   const worker = new Worker<EmailJobData>(
     EMAIL_QUEUE_NAME,
     async (job: Job<EmailJobData>) => {
+      console.log(`[EmailWorker] Memproses job ${job.id} (${job.name})...`);
       const frontendUrl = (
         process.env.FRONTEND_URL || "http://localhost:3000"
       ).replace(/\/$/, "");
@@ -57,9 +61,7 @@ export const startEmailWorker = () => {
           name,
           resetUrl,
         });
-      }
-
-      if (job.name === "send-member-credentials") {
+      } else if (job.name === "send-member-credentials") {
         const { email, name, temporaryPassword, roleLabel, branchName } =
           job.data as MemberCredentialsEmailJobData;
 
@@ -72,9 +74,7 @@ export const startEmailWorker = () => {
           branchName,
           loginUrl: `${frontendUrl}/auth/sign-in`,
         });
-      }
-
-      if (job.name === "send-low-stock-email") {
+      } else if (job.name === "send-low-stock-email") {
         const {
           email,
           name,
@@ -98,13 +98,19 @@ export const startEmailWorker = () => {
           reminderCount,
           maxReminders,
         });
+      } else {
+        throw new Error(`Nama job email tidak dikenal: ${job.name}`);
       }
     },
     {
-      connection: createBullMQConnection(),
+      connection,
       concurrency: 5,
     },
   );
+
+  worker.on("ready", () => {
+    console.log("[EmailWorker] Terhubung ke Redis dan siap mengirim email");
+  });
 
   worker.on("completed", (job) => {
     console.log(`[EmailWorker] Job ${job.id} (${job.name}) selesai dikirim`);
@@ -112,6 +118,10 @@ export const startEmailWorker = () => {
 
   worker.on("failed", (job, err) => {
     console.error(`[EmailWorker] Job ${job?.id} (${job?.name}) gagal:`, err);
+  });
+
+  worker.on("error", (err) => {
+    console.error("[EmailWorker] Koneksi Redis error:", err);
   });
 
   return worker;

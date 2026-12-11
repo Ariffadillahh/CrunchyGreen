@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import {
   BarChart3,
   Sparkles,
@@ -15,6 +15,7 @@ import {
   ShoppingBag,
   CreditCard,
   Calendar,
+  RotateCcw,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useFinancialSummary } from "@/hooks/useAi";
@@ -24,6 +25,14 @@ interface FinancialSummaryServiceViewProps {
   isExpanded?: boolean;
   onBackToCategorize: () => void;
 }
+
+interface StoredFinancialSummaryState {
+  month: number;
+  year: number;
+  result: FinancialSummaryResult | null;
+}
+
+const STORAGE_KEY = "cg_ai_financial_summary_state_v1";
 
 const MONTHS = [
   { value: 1, label: "Januari" },
@@ -40,6 +49,43 @@ const MONTHS = [
   { value: 12, label: "Desember" },
 ];
 
+const emptySubscribe = () => () => {};
+let cachedRaw: string | null = null;
+let cachedSnapshot: StoredFinancialSummaryState | null = null;
+
+function getStoredSummarySnapshot(): StoredFinancialSummaryState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(STORAGE_KEY);
+    if (raw === cachedRaw) return cachedSnapshot;
+    cachedRaw = raw;
+    cachedSnapshot = raw
+      ? (JSON.parse(raw) as StoredFinancialSummaryState)
+      : null;
+    return cachedSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function saveStoredSummaryState(next: StoredFinancialSummaryState | null) {
+  if (typeof window === "undefined") return;
+  try {
+    if (!next) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      cachedRaw = null;
+      cachedSnapshot = null;
+    } else {
+      const serialized = JSON.stringify(next);
+      sessionStorage.setItem(STORAGE_KEY, serialized);
+      cachedRaw = serialized;
+      cachedSnapshot = next;
+    }
+  } catch {
+    // abaikan jika storage penuh
+  }
+}
+
 function formatRupiah(amount: number) {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
@@ -51,22 +97,39 @@ function formatRupiah(amount: number) {
 export default function FinancialSummaryServiceView({
   isExpanded = false,
 }: FinancialSummaryServiceViewProps) {
-  const now = new Date();
-  const [selectedMonth, setSelectedMonth] = useState<number>(
-    now.getMonth() + 1,
+  const storedState = useSyncExternalStore(
+    emptySubscribe,
+    getStoredSummarySnapshot,
+    () => null,
   );
-  const [selectedYear, setSelectedYear] = useState<number>(now.getFullYear());
 
-  const [result, setResult] = useState<FinancialSummaryResult | null>(null);
+  const now = new Date();
+  const defaultMonth = now.getMonth() + 1;
+  const defaultYear = now.getFullYear();
+
+  const [overrideState, setOverrideState] =
+    useState<StoredFinancialSummaryState | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const activeState: StoredFinancialSummaryState = overrideState ??
+    storedState ?? {
+      month: defaultMonth,
+      year: defaultYear,
+      result: null,
+    };
+
+  const selectedMonth = activeState.month;
+  const selectedYear = activeState.year;
+  const result = activeState.result;
+
+  const updateState = (next: StoredFinancialSummaryState) => {
+    setOverrideState(next);
+    saveStoredSummaryState(next);
+  };
 
   const { mutate: generateSummary, isPending } = useFinancialSummary();
 
-  const years = [
-    now.getFullYear() - 1,
-    now.getFullYear(),
-    now.getFullYear() + 1,
-  ];
+  const years = [defaultYear - 1, defaultYear, defaultYear + 1];
 
   const handleGenerate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +141,11 @@ export default function FinancialSummaryServiceView({
       },
       {
         onSuccess: (res) => {
-          setResult(res);
+          updateState({
+            month: selectedMonth,
+            year: selectedYear,
+            result: res,
+          });
           toast.success("Ringkasan keuangan berhasil dibuat!");
         },
         onError: (err: unknown) => {
@@ -90,6 +157,16 @@ export default function FinancialSummaryServiceView({
         },
       },
     );
+  };
+
+  const handleResetResult = () => {
+    const resetVal: StoredFinancialSummaryState = {
+      month: defaultMonth,
+      year: defaultYear,
+      result: null,
+    };
+    setOverrideState(resetVal);
+    saveStoredSummaryState(null);
   };
 
   const handleCopyReport = async () => {
@@ -129,19 +206,32 @@ export default function FinancialSummaryServiceView({
           onSubmit={handleGenerate}
           className="bg-white border border-slate-200/80 rounded-2xl p-3.5 space-y-3"
         >
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#222222] text-white flex items-center justify-center shrink-0">
-              <BarChart3 className="w-4 h-4" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-[#222222] text-white flex items-center justify-center shrink-0">
+                <BarChart3 className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-neutral-900">
+                  Ringkasan Keuangan Eksekutif
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Pilih bulan &amp; tahun untuk menganalisis omzet serta produk
+                  terlaris periode tersebut.
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-xs font-bold text-neutral-900">
-                Ringkasan Keuangan Eksekutif
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                Pilih bulan &amp; tahun untuk menganalisis omzet serta produk
-                terlaris periode tersebut.
-              </p>
-            </div>
+
+            {result && (
+              <button
+                type="button"
+                onClick={handleResetResult}
+                title="Hapus laporan tersimpan"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -153,7 +243,12 @@ export default function FinancialSummaryServiceView({
                 <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <select
                   value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                  onChange={(e) =>
+                    updateState({
+                      ...activeState,
+                      month: Number(e.target.value),
+                    })
+                  }
                   disabled={isPending}
                   className="w-full pl-8 pr-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
                 >
@@ -172,7 +267,12 @@ export default function FinancialSummaryServiceView({
               </label>
               <select
                 value={selectedYear}
-                onChange={(e) => setSelectedYear(Number(e.target.value))}
+                onChange={(e) =>
+                  updateState({
+                    ...activeState,
+                    year: Number(e.target.value),
+                  })
+                }
                 disabled={isPending}
                 className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
               >

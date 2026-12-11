@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import argon2 from "argon2";
-import jwt from "jsonwebtoken";
+import jwt, { SignOptions } from "jsonwebtoken";
 import { redis } from "../lib/redis.js";
 import * as authRepo from "../repositories/auth.repository.js";
 import {
@@ -18,16 +18,39 @@ import {
   enqueueMemberCredentialsEmail,
 } from "../queues/email.queue.js";
 
-const ACCESS_TOKEN_EXPIRES_IN = "15m";
-const REFRESH_TOKEN_DAYS_DEFAULT = 7;
-const REFRESH_TOKEN_DAYS_REMEMBER = 30;
-
 const getAccessTokenSecret = (): string => {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) {
     throw new Error("JWT_ACCESS_SECRET belum diatur di environment variables");
   }
   return secret;
+};
+
+const getRefreshTokenSecret = (): string => {
+  const secret = process.env.JWT_REFRESH_SECRET;
+  if (!secret) {
+    throw new Error("JWT_REFRESH_SECRET belum diatur di environment variables");
+  }
+  return secret;
+};
+
+const getAccessTokenExpiresIn = (): SignOptions["expiresIn"] => {
+  return (process.env.JWT_ACCESS_EXPIRES_IN ||
+    "1h") as SignOptions["expiresIn"];
+};
+
+const parseDurationToMs = (duration: string, fallbackMs: number): number => {
+  const match = duration.trim().match(/^(\d+)([smhd])$/i);
+  if (!match) return fallbackMs;
+  const value = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const multipliers: Record<string, number> = {
+    s: 1000,
+    m: 60 * 1000,
+    h: 60 * 60 * 1000,
+    d: 24 * 60 * 60 * 1000,
+  };
+  return value * (multipliers[unit] ?? 1000);
 };
 
 class AppError extends Error {
@@ -39,7 +62,10 @@ class AppError extends Error {
 }
 
 const hashToken = (token: string): string => {
-  return crypto.createHash("sha256").update(token).digest("hex");
+  return crypto
+    .createHmac("sha256", getRefreshTokenSecret())
+    .update(token)
+    .digest("hex");
 };
 
 const generateTokens = async (
@@ -76,15 +102,21 @@ const generateTokens = async (
       branchRole,
     },
     getAccessTokenSecret(),
-    { expiresIn: ACCESS_TOKEN_EXPIRES_IN },
+    { expiresIn: getAccessTokenExpiresIn() },
   );
 
   const rawRefreshToken = crypto.randomBytes(40).toString("hex");
   const refreshTokenHash = hashToken(rawRefreshToken);
-  const refreshDays = rememberMe
-    ? REFRESH_TOKEN_DAYS_REMEMBER
-    : REFRESH_TOKEN_DAYS_DEFAULT;
-  const expiresAt = new Date(Date.now() + refreshDays * 24 * 60 * 60 * 1000);
+
+  const defaultRefreshMs = parseDurationToMs(
+    process.env.JWT_REFRESH_EXPIRES_IN || "7d",
+    7 * 24 * 60 * 60 * 1000,
+  );
+  const refreshDurationMs = rememberMe
+    ? 30 * 24 * 60 * 60 * 1000
+    : defaultRefreshMs;
+
+  const expiresAt = new Date(Date.now() + refreshDurationMs);
 
   await authRepo.createSession(user.id, refreshTokenHash, expiresAt);
 
@@ -352,15 +384,25 @@ export const registerMember = async (
           ? "Branch Manager"
           : "Cashier";
 
-  await enqueueMemberCredentialsEmail({
-    email: data.email,
-    name: data.name,
-    temporaryPassword: plainPassword,
-    roleLabel,
-    branchName,
-  });
+  let emailQueued = false;
+  try {
+    await enqueueMemberCredentialsEmail({
+      email: data.email,
+      name: data.name,
+      temporaryPassword: plainPassword,
+      roleLabel,
+      branchName,
+    });
+    emailQueued = true;
+  } catch (err) {
+    console.error("[registerMember] Gagal enqueue email kredensial:", err);
+  }
 
-  return createdUser;
+  return {
+    ...createdUser,
+    temporaryPassword: plainPassword,
+    emailQueued,
+  };
 };
 
 export const getBranchMembers = async (
@@ -408,11 +450,6 @@ export const getBranchAuthLogs = async (
   );
 };
 
-/**
- * Helper untuk memvalidasi apakah requester berhak mengubah/menghapus targetUser
- * - OWNER & ADMIN ("Dewa"): bisa kelola siapa saja dalam 1 organisasi (kecuali diri sendiri)
- * - BRANCH_MANAGER: hanya bisa kelola CASHIER yang berada di cabang yang sama
- */
 const validateMemberManagementAccess = async (
   requester: {
     id: string;
@@ -446,7 +483,6 @@ const validateMemberManagementAccess = async (
   }
 
   if (isManager) {
-    // Pastikan manager punya branchId
     let managerBranchId = requester.branchId;
     if (!managerBranchId) {
       const managerData = await authRepo.findUserById(requester.id);
@@ -457,7 +493,6 @@ const validateMemberManagementAccess = async (
       throw new AppError("Anda tidak terhubung ke cabang manapun", 403);
     }
 
-    // Manager tidak boleh menyentuh OWNER / ADMIN
     if (targetUser.organizationMemberships.length > 0) {
       throw new AppError(
         "Branch Manager tidak memiliki izin mengelola akun Organisasi",
@@ -465,7 +500,6 @@ const validateMemberManagementAccess = async (
       );
     }
 
-    // Target harus CASHIER di cabang yang sama dengan manager
     const targetBranchMember = targetUser.branchMemberships[0];
     if (
       !targetBranchMember ||
@@ -499,7 +533,6 @@ export const updateMemberRole = async (
     targetUserId,
   );
 
-  // Jika requester adalah BRANCH_MANAGER, paksa role tetap CASHIER di cabangnya sendiri
   if (requester.role === "BRANCH_MANAGER") {
     if (data.organizationRole || data.branchRole !== "CASHIER") {
       throw new AppError(
@@ -511,7 +544,6 @@ export const updateMemberRole = async (
     data.branchRole = "CASHIER";
   }
 
-  // Validasi branch tujuan jika di-assign ke role cabang
   if (data.branchId && data.branchRole) {
     const branch = await authRepo.findBranchById(
       requester.organizationId,

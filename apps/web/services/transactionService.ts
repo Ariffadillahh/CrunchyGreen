@@ -2,6 +2,8 @@ import toast from "react-hot-toast";
 import { axiosInstance } from "@/lib/axios";
 import {
   AddPaymentPayload,
+  BulkCreateTransactionsPayload,
+  BulkCreateTransactionsResponse,
   CancelTransactionPayload,
   CreateDiscountPayload,
   CreateRefundPayload,
@@ -202,7 +204,9 @@ export const transactionService = {
       toast.success("Status refund diperbarui");
       return response.data.data;
     } catch (error) {
-      toast.error(extractErrorMessage(error, "Gagal memperbarui status refund"));
+      toast.error(
+        extractErrorMessage(error, "Gagal memperbarui status refund"),
+      );
       throw error;
     }
   },
@@ -404,6 +408,23 @@ export const transactionService = {
       toast.success("Voucher berhasil dihapus");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menghapus voucher"));
+      throw error;
+    }
+  },
+
+  bulkCreateTransactions: async (
+    payload: BulkCreateTransactionsPayload,
+  ): Promise<BulkCreateTransactionsResponse> => {
+    try {
+      const response = await axiosInstance.post("/transactions/bulk", payload);
+      toast.success(
+        `${response.data.data.totalCreated} transaksi berhasil disimpan sekaligus`,
+      );
+      return response.data.data;
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal menyimpan transaksi massal"),
+      );
       throw error;
     }
   },

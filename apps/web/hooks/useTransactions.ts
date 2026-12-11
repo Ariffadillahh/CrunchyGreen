@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { transactionService } from "@/services/transactionService";
 import {
   AddPaymentPayload,
+  BulkCreateTransactionsPayload,
   CancelTransactionPayload,
   CreateDiscountPayload,
   CreateRefundPayload,
@@ -298,4 +299,17 @@ export const usePromotionMutations = () => {
     updateVoucher,
     deleteVoucher,
   };
+};
+
+export const useBulkCreateTransactions = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payload: BulkCreateTransactionsPayload) =>
+      transactionService.bulkCreateTransactions(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["sales-report"] });
+    },
+  });
 };
