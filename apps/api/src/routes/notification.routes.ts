@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { BranchRole } from "@crunchygreen/database";
 
 import {
   getNotifications,
@@ -16,28 +17,28 @@ const router = Router();
 router.get(
   "/",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   getNotifications,
 );
 
 router.patch(
   "/:productId/read",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   readNotification,
 );
 
 router.get(
   "/stream",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   streamNotifications,
 );
 
 router.patch(
   "/read-all",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   readAllNotifications,
 );
 

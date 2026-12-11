@@ -1,7 +1,11 @@
 import { Router } from "express";
+import { BranchRole } from "@crunchygreen/database";
 import * as AuthController from "../controllers/auth.controller.js";
 import { validate } from "../middlewares/validationMiddleware.js";
-import { authenticate } from "../middlewares/authMiddleware.js";
+import {
+  authenticate,
+  requireBranchRole,
+} from "../middlewares/authMiddleware.js";
 
 import {
   loginSchema,
@@ -31,6 +35,7 @@ authRouter.post(
 authRouter.post(
   "/register-member",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(registerMemberSchema),
   AuthController.registerMember,
 );
@@ -54,13 +59,20 @@ authRouter.post("/logout", AuthController.logout);
 authRouter.get(
   "/branch-members",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   AuthController.getBranchMembers,
 );
-authRouter.get("/branch-logs", authenticate, AuthController.getBranchAuthLogs);
+authRouter.get(
+  "/branch-logs",
+  authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
+  AuthController.getBranchAuthLogs,
+);
 
 authRouter.patch(
   "/members/:userId/role",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(updateMemberRoleSchema),
   AuthController.updateMemberRole,
 );
@@ -68,6 +80,7 @@ authRouter.patch(
 authRouter.delete(
   "/members/:userId",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   AuthController.deleteMember,
 );
 

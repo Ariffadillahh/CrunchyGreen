@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { BranchRole, OrganizationRole } from "@crunchygreen/database";
 import * as ProductController from "../controllers/product.controller.js";
 import { validate } from "../middlewares/validationMiddleware.js";
 import {
@@ -19,17 +20,24 @@ import { uploadImageOnly } from "../middlewares/uploadMiddleware.js";
 
 const productRouter = Router();
 
-productRouter.get("/", authenticate, ProductController.getProducts);
+productRouter.get(
+  "/",
+  authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER, BranchRole.CASHIER),
+  ProductController.getProducts,
+);
 
 productRouter.get(
   "/stock-transfers",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   ProductController.getStockTransfers,
 );
 
 productRouter.post(
   "/stock-transfers",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(createStockTransferSchema),
   ProductController.createStockTransfer,
 );
@@ -37,13 +45,14 @@ productRouter.post(
 productRouter.get(
   "/:identifier",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER, BranchRole.CASHIER),
   ProductController.getProductDetail,
 );
 
 productRouter.post(
   "/",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   uploadImageOnly.single("image"),
   validate(createProductSchema),
   ProductController.createProduct,
@@ -52,7 +61,7 @@ productRouter.post(
 productRouter.patch(
   "/:id",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   uploadImageOnly.single("image"),
   validate(updateProductSchema),
   ProductController.updateProduct,
@@ -61,7 +70,7 @@ productRouter.patch(
 productRouter.patch(
   "/:id/image",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   uploadImageOnly.single("image"),
   ProductController.updateProductImage,
 );
@@ -69,14 +78,14 @@ productRouter.patch(
 productRouter.delete(
   "/:id/image",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   ProductController.deleteProductImage,
 );
 
 productRouter.patch(
   "/:id/status",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   validate(updateProductStatusSchema),
   ProductController.updateProductStatus,
 );
@@ -85,6 +94,7 @@ productRouter.patch(
 productRouter.put(
   "/branches/me/products/:productId",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(upsertBranchProductSchema),
   ProductController.setBranchProductPricing,
 );
@@ -92,7 +102,7 @@ productRouter.put(
 productRouter.put(
   "/branches/:branchId/products/:productId",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(upsertBranchProductSchema),
   ProductController.setBranchProductPricing,
 );
@@ -100,6 +110,7 @@ productRouter.put(
 productRouter.patch(
   "/branches/me/products/:productId/stock",
   authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(updateBranchStockSchema),
   ProductController.updateBranchProductStock,
 );
@@ -107,7 +118,7 @@ productRouter.patch(
 productRouter.patch(
   "/branches/:branchId/products/:productId/stock",
   authenticate,
-  requireBranchRole("BRANCH_MANAGER"),
+  requireBranchRole(BranchRole.BRANCH_MANAGER),
   validate(updateBranchStockSchema),
   ProductController.updateBranchProductStock,
 );
@@ -115,7 +126,7 @@ productRouter.patch(
 productRouter.put(
   "/:productId/branch-pricing",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   validate(bulkBranchPricingSchema),
   ProductController.bulkSetBranchPricing,
 );
@@ -123,7 +134,7 @@ productRouter.put(
 productRouter.delete(
   "/:id",
   authenticate,
-  requireOrgRole("OWNER", "ADMIN"),
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   ProductController.deleteProduct,
 );
 
