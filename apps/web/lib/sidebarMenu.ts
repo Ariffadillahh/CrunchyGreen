@@ -35,7 +35,7 @@ const ROLE_MENU_GROUPS: RoleGroupConfig[] = [
     items: [
       { title: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
       { title: "Manajemen Cabang", path: "/branches", icon: Store },
-      { title: "Manajemen Pengguna", path: "/members", icon: Users },
+      // { title: "Manajemen Pengguna", path: "/members", icon: Users },
       { title: "Manajemen Produk", path: "/products", icon: CakeSlice },
       { title: "Kasir", path: "/pos", icon: ShoppingCart },
       { title: "Transaksi", path: "/transactions", icon: Receipt },

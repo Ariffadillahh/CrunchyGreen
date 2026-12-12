@@ -115,6 +115,7 @@ export default function CategorizeServiceView({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const baseInputRef = useRef("");
+  const isSubmittingRef = useRef(false);
 
   // Query produk cabang aktif: /api/products?page=1&limit=100&status=ACTIVE&branchId=...
   const { data: productsData, isLoading: isLoadingProducts } =
@@ -239,12 +240,14 @@ export default function CategorizeServiceView({
 
   const sendPrompt = (rawText: string) => {
     const trimmed = rawText.trim();
-    if (!trimmed || isPending) return;
+    if (!trimmed || isPending || isSubmittingRef.current) return;
 
     if (!branchId) {
       toast.error("Pilih cabang aktif terlebih dahulu.");
       return;
     }
+
+    isSubmittingRef.current = true;
 
     if (isListening) {
       recognitionRef.current?.stop();
@@ -258,7 +261,10 @@ export default function CategorizeServiceView({
       timestamp: formatTime(),
     };
 
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => {
+      if (prev.some((m) => m.id === userMsg.id)) return prev;
+      return [...prev, userMsg];
+    });
     setInput("");
 
     categorize(
@@ -277,7 +283,10 @@ export default function CategorizeServiceView({
             isTransactionCreated: false,
             timestamp: formatTime(),
           };
-          setMessages((prev) => [...prev, aiMsg]);
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === aiMsg.id)) return prev;
+            return [...prev, aiMsg];
+          });
         },
         onError: (err: unknown) => {
           const errMessage =
@@ -290,7 +299,13 @@ export default function CategorizeServiceView({
             text: errMessage,
             timestamp: formatTime(),
           };
-          setMessages((prev) => [...prev, errMsg]);
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === errMsg.id)) return prev;
+            return [...prev, errMsg];
+          });
+        },
+        onSettled: () => {
+          isSubmittingRef.current = false;
         },
       },
     );

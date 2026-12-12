@@ -321,6 +321,7 @@ export interface BulkTransactionPaymentInput {
 
 export interface BulkTransactionEntryDTO {
   date?: string | null;
+  channel?: string | null;
   items: BulkTransactionItemInput[];
   discountId?: string | null;
   taxId?: string | null;
@@ -346,6 +347,12 @@ export const bulkCreateTransactionsSchema =
       .items(
         Joi.object<BulkTransactionEntryDTO>({
           date: Joi.string().trim().optional().allow("", null),
+          channel: Joi.string()
+            .trim()
+            .uppercase()
+            .max(50)
+            .optional()
+            .allow("", null),
           items: Joi.array()
             .min(1)
             .items(

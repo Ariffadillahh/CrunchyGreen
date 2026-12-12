@@ -13,6 +13,7 @@ import branchRouter from "./routes/branch.route.js";
 import notificationRoutes from "./routes/notification.routes.js";
 import aiRoutes from "./routes/ai.route.js";
 import { apiLimiter } from "./middlewares/rateLimiterMiddleware.js";
+import { setupSwagger } from "./docs/swagger.js";
 
 const app: Application = express();
 const PORT = process.env.PORT || 5000;
@@ -55,6 +56,19 @@ app.use("/api/transactions", transactionRoutes);
 app.use("/api/branches", branchRouter);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/ai", aiRoutes);
+
+app.get("/", (req: Request, res: Response) => {
+  res.status(200).json({
+    status: "OK",
+    message: "Server CrunchyGreen API berjalan",
+    docs: {
+      "/api-docs":
+        "Dokumentasi interaktif Swagger UI untuk mencoba endpoint API",
+      "/api-docs.json": "Spesifikasi skema OpenAPI dalam format raw JSON",
+    },
+  });
+});
+
 app.get("/health", (req: Request, res: Response) => {
   res.status(200).json({
     status: "OK",
@@ -63,6 +77,8 @@ app.get("/health", (req: Request, res: Response) => {
     timestamp: new Date().toISOString(),
   });
 });
+
+setupSwagger(app);
 
 app.use((req: Request, res: Response) => {
   res.status(404).json({ status: "error", message: "Route tidak ditemukan" });
