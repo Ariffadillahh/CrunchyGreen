@@ -43,6 +43,25 @@ export interface PosTaxOption {
   rate: number;
 }
 
+export interface PosSalesChannelOption {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export interface SalesChannelRecord {
+  id: string;
+  name: string;
+  code: string;
+  isActive: boolean;
+}
+
+export interface CreateSalesChannelPayload {
+  name: string;
+  code: string;
+  isActive?: boolean;
+}
+
 export interface DiscountRecord {
   id: string;
   name: string;
@@ -79,6 +98,7 @@ export interface PromotionsResponse {
   discounts: DiscountRecord[];
   taxes: TaxRecord[];
   vouchers: VoucherRecord[];
+  channels: SalesChannelRecord[];
 }
 
 export interface CreateDiscountPayload {
@@ -107,6 +127,7 @@ export interface CreateVoucherPayload {
 
 export interface PosOptionsResponse {
   branches: PosBranchOption[];
+  channels: PosSalesChannelOption[];
   discounts: PosDiscountOption[];
   taxes: PosTaxOption[];
 }
@@ -176,6 +197,13 @@ export interface TransactionListItem {
   taxRate: number | string | null;
   voucherCode: string | null;
   voucherName: string | null;
+  salesChannelId?: string | null;
+  salesChannelName?: string | null;
+  salesChannel?: {
+    id: string;
+    name: string;
+    code: string;
+  } | null;
   notes: string | null;
   completedAt: string | null;
   cancelledAt: string | null;
@@ -245,6 +273,11 @@ export interface ReceiptData {
     id: string;
     name: string;
   };
+  channel?: {
+    id: string | null;
+    name: string;
+    code: string | null;
+  } | null;
   items: Array<{
     productName: string;
     productSku: string;
@@ -298,6 +331,15 @@ export interface SalesReportData {
     count: number;
     amount: number;
   }>;
+  byChannel?: Array<{
+    channelId: string | null;
+    channelName: string;
+    channelCode: string | null;
+    count: number;
+    revenue: number;
+    refunded: number;
+    netSales: number;
+  }>;
   dailyTrend: Array<{
     date: string;
     transactions: number;
@@ -320,6 +362,7 @@ export interface CreateTransactionPayload {
     productId: string;
     quantity: number;
   }>;
+  salesChannelId: string;
   discountId?: string | null;
   taxId?: string | null;
   voucherCode?: string | null;
@@ -368,12 +411,14 @@ export interface GetTransactionsParams {
   status?: TransactionStatus | "";
   branchId?: string;
   paymentMethod?: PaymentMethod | "";
+  salesChannelId?: string;
   startDate?: string;
   endDate?: string;
 }
 
 export interface GetSalesReportParams {
   branchId?: string;
+  salesChannelId?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -495,6 +540,8 @@ export interface BulkTransactionPaymentInput {
 export interface BulkTransactionEntryPayload {
   date?: string | null;
   items: BulkTransactionItemInput[];
+  salesChannelId?: string | null;
+  salesChannelCode?: string | null;
   discountId?: string | null;
   taxId?: string | null;
   voucherCode?: string | null;

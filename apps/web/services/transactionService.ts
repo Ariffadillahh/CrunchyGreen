@@ -7,6 +7,7 @@ import {
   CancelTransactionPayload,
   CreateDiscountPayload,
   CreateRefundPayload,
+  CreateSalesChannelPayload,
   CreateTaxPayload,
   CreateTransactionPayload,
   CreateVoucherPayload,
@@ -18,6 +19,7 @@ import {
   PromotionsResponse,
   ReceiptData,
   RefundRecord,
+  SalesChannelRecord,
   SalesReportData,
   TaxRecord,
   TransactionDetail,
@@ -88,6 +90,9 @@ export const transactionService = {
           ...(params.branchId ? { branchId: params.branchId } : {}),
           ...(params.paymentMethod
             ? { paymentMethod: params.paymentMethod }
+            : {}),
+          ...(params.salesChannelId
+            ? { salesChannelId: params.salesChannelId }
             : {}),
           ...(params.startDate ? { startDate: params.startDate } : {}),
           ...(params.endDate ? { endDate: params.endDate } : {}),
@@ -218,6 +223,9 @@ export const transactionService = {
       const response = await axiosInstance.get("/transactions/report", {
         params: {
           ...(params.branchId ? { branchId: params.branchId } : {}),
+          ...(params.salesChannelId
+            ? { salesChannelId: params.salesChannelId }
+            : {}),
           ...(params.startDate ? { startDate: params.startDate } : {}),
           ...(params.endDate ? { endDate: params.endDate } : {}),
         },
@@ -408,6 +416,78 @@ export const transactionService = {
       toast.success("Voucher berhasil dihapus");
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal menghapus voucher"));
+      throw error;
+    }
+  },
+
+  createSalesChannel: async (
+    payload: CreateSalesChannelPayload,
+  ): Promise<SalesChannelRecord> => {
+    try {
+      const response = await axiosInstance.post(
+        "/transactions/channels",
+        payload,
+      );
+      toast.success("Channel penjualan berhasil ditambahkan");
+      return response.data.data;
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal menambahkan channel penjualan"),
+      );
+      throw error;
+    }
+  },
+
+  toggleSalesChannel: async (
+    id: string,
+    isActive: boolean,
+  ): Promise<SalesChannelRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/channels/${id}`,
+        { isActive },
+      );
+      toast.success(
+        isActive
+          ? "Channel penjualan diaktifkan"
+          : "Channel penjualan dinonaktifkan",
+      );
+      return response.data.data;
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal mengubah status channel penjualan"),
+      );
+      throw error;
+    }
+  },
+
+  updateSalesChannel: async (
+    id: string,
+    payload: Partial<CreateSalesChannelPayload>,
+  ): Promise<SalesChannelRecord> => {
+    try {
+      const response = await axiosInstance.patch(
+        `/transactions/channels/${id}`,
+        payload,
+      );
+      toast.success("Channel penjualan berhasil diperbarui");
+      return response.data.data;
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal memperbarui channel penjualan"),
+      );
+      throw error;
+    }
+  },
+
+  deleteSalesChannel: async (id: string): Promise<void> => {
+    try {
+      await axiosInstance.delete(`/transactions/channels/${id}`);
+      toast.success("Channel penjualan berhasil dihapus");
+    } catch (error) {
+      toast.error(
+        extractErrorMessage(error, "Gagal menghapus channel penjualan"),
+      );
       throw error;
     }
   },

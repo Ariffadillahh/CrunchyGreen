@@ -57,6 +57,7 @@ export type TransactionMinAggregateOutputType = {
   discountId: string | null
   taxId: string | null
   voucherId: string | null
+  salesChannelId: string | null
   status: $Enums.TransactionStatus | null
   subtotal: runtime.Decimal | null
   discountAmount: runtime.Decimal | null
@@ -70,6 +71,7 @@ export type TransactionMinAggregateOutputType = {
   taxRate: runtime.Decimal | null
   voucherCode: string | null
   voucherName: string | null
+  salesChannelName: string | null
   notes: string | null
   completedAt: Date | null
   cancelledAt: Date | null
@@ -86,6 +88,7 @@ export type TransactionMaxAggregateOutputType = {
   discountId: string | null
   taxId: string | null
   voucherId: string | null
+  salesChannelId: string | null
   status: $Enums.TransactionStatus | null
   subtotal: runtime.Decimal | null
   discountAmount: runtime.Decimal | null
@@ -99,6 +102,7 @@ export type TransactionMaxAggregateOutputType = {
   taxRate: runtime.Decimal | null
   voucherCode: string | null
   voucherName: string | null
+  salesChannelName: string | null
   notes: string | null
   completedAt: Date | null
   cancelledAt: Date | null
@@ -115,6 +119,7 @@ export type TransactionCountAggregateOutputType = {
   discountId: number
   taxId: number
   voucherId: number
+  salesChannelId: number
   status: number
   subtotal: number
   discountAmount: number
@@ -128,6 +133,7 @@ export type TransactionCountAggregateOutputType = {
   taxRate: number
   voucherCode: number
   voucherName: number
+  salesChannelName: number
   notes: number
   completedAt: number
   cancelledAt: number
@@ -168,6 +174,7 @@ export type TransactionMinAggregateInputType = {
   discountId?: true
   taxId?: true
   voucherId?: true
+  salesChannelId?: true
   status?: true
   subtotal?: true
   discountAmount?: true
@@ -181,6 +188,7 @@ export type TransactionMinAggregateInputType = {
   taxRate?: true
   voucherCode?: true
   voucherName?: true
+  salesChannelName?: true
   notes?: true
   completedAt?: true
   cancelledAt?: true
@@ -197,6 +205,7 @@ export type TransactionMaxAggregateInputType = {
   discountId?: true
   taxId?: true
   voucherId?: true
+  salesChannelId?: true
   status?: true
   subtotal?: true
   discountAmount?: true
@@ -210,6 +219,7 @@ export type TransactionMaxAggregateInputType = {
   taxRate?: true
   voucherCode?: true
   voucherName?: true
+  salesChannelName?: true
   notes?: true
   completedAt?: true
   cancelledAt?: true
@@ -226,6 +236,7 @@ export type TransactionCountAggregateInputType = {
   discountId?: true
   taxId?: true
   voucherId?: true
+  salesChannelId?: true
   status?: true
   subtotal?: true
   discountAmount?: true
@@ -239,6 +250,7 @@ export type TransactionCountAggregateInputType = {
   taxRate?: true
   voucherCode?: true
   voucherName?: true
+  salesChannelName?: true
   notes?: true
   completedAt?: true
   cancelledAt?: true
@@ -342,6 +354,7 @@ export type TransactionGroupByOutputType = {
   discountId: string | null
   taxId: string | null
   voucherId: string | null
+  salesChannelId: string | null
   status: $Enums.TransactionStatus
   subtotal: runtime.Decimal
   discountAmount: runtime.Decimal
@@ -355,6 +368,7 @@ export type TransactionGroupByOutputType = {
   taxRate: runtime.Decimal | null
   voucherCode: string | null
   voucherName: string | null
+  salesChannelName: string | null
   notes: string | null
   completedAt: Date | null
   cancelledAt: Date | null
@@ -394,6 +408,7 @@ export type TransactionWhereInput = {
   discountId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   taxId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherId?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   status?: Prisma.EnumTransactionStatusFilter<"Transaction"> | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -407,6 +422,7 @@ export type TransactionWhereInput = {
   taxRate?: Prisma.DecimalNullableFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherName?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelName?: Prisma.StringNullableFilter<"Transaction"> | string | null
   notes?: Prisma.StringNullableFilter<"Transaction"> | string | null
   completedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
@@ -418,6 +434,7 @@ export type TransactionWhereInput = {
   discount?: Prisma.XOR<Prisma.DiscountNullableScalarRelationFilter, Prisma.DiscountWhereInput> | null
   tax?: Prisma.XOR<Prisma.TaxNullableScalarRelationFilter, Prisma.TaxWhereInput> | null
   voucher?: Prisma.XOR<Prisma.VoucherNullableScalarRelationFilter, Prisma.VoucherWhereInput> | null
+  salesChannel?: Prisma.XOR<Prisma.SalesChannelNullableScalarRelationFilter, Prisma.SalesChannelWhereInput> | null
   items?: Prisma.TransactionItemListRelationFilter
   payments?: Prisma.PaymentListRelationFilter
   refunds?: Prisma.RefundListRelationFilter
@@ -432,6 +449,7 @@ export type TransactionOrderByWithRelationInput = {
   discountId?: Prisma.SortOrderInput | Prisma.SortOrder
   taxId?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherId?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesChannelId?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   subtotal?: Prisma.SortOrder
   discountAmount?: Prisma.SortOrder
@@ -445,6 +463,7 @@ export type TransactionOrderByWithRelationInput = {
   taxRate?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherCode?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherName?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesChannelName?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelledAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -456,6 +475,7 @@ export type TransactionOrderByWithRelationInput = {
   discount?: Prisma.DiscountOrderByWithRelationInput
   tax?: Prisma.TaxOrderByWithRelationInput
   voucher?: Prisma.VoucherOrderByWithRelationInput
+  salesChannel?: Prisma.SalesChannelOrderByWithRelationInput
   items?: Prisma.TransactionItemOrderByRelationAggregateInput
   payments?: Prisma.PaymentOrderByRelationAggregateInput
   refunds?: Prisma.RefundOrderByRelationAggregateInput
@@ -474,6 +494,7 @@ export type TransactionWhereUniqueInput = Prisma.AtLeast<{
   discountId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   taxId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherId?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   status?: Prisma.EnumTransactionStatusFilter<"Transaction"> | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -487,6 +508,7 @@ export type TransactionWhereUniqueInput = Prisma.AtLeast<{
   taxRate?: Prisma.DecimalNullableFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherName?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelName?: Prisma.StringNullableFilter<"Transaction"> | string | null
   notes?: Prisma.StringNullableFilter<"Transaction"> | string | null
   completedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
@@ -498,6 +520,7 @@ export type TransactionWhereUniqueInput = Prisma.AtLeast<{
   discount?: Prisma.XOR<Prisma.DiscountNullableScalarRelationFilter, Prisma.DiscountWhereInput> | null
   tax?: Prisma.XOR<Prisma.TaxNullableScalarRelationFilter, Prisma.TaxWhereInput> | null
   voucher?: Prisma.XOR<Prisma.VoucherNullableScalarRelationFilter, Prisma.VoucherWhereInput> | null
+  salesChannel?: Prisma.XOR<Prisma.SalesChannelNullableScalarRelationFilter, Prisma.SalesChannelWhereInput> | null
   items?: Prisma.TransactionItemListRelationFilter
   payments?: Prisma.PaymentListRelationFilter
   refunds?: Prisma.RefundListRelationFilter
@@ -512,6 +535,7 @@ export type TransactionOrderByWithAggregationInput = {
   discountId?: Prisma.SortOrderInput | Prisma.SortOrder
   taxId?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherId?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesChannelId?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   subtotal?: Prisma.SortOrder
   discountAmount?: Prisma.SortOrder
@@ -525,6 +549,7 @@ export type TransactionOrderByWithAggregationInput = {
   taxRate?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherCode?: Prisma.SortOrderInput | Prisma.SortOrder
   voucherName?: Prisma.SortOrderInput | Prisma.SortOrder
+  salesChannelName?: Prisma.SortOrderInput | Prisma.SortOrder
   notes?: Prisma.SortOrderInput | Prisma.SortOrder
   completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   cancelledAt?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -549,6 +574,7 @@ export type TransactionScalarWhereWithAggregatesInput = {
   discountId?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   taxId?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   voucherId?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
+  salesChannelId?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   status?: Prisma.EnumTransactionStatusWithAggregatesFilter<"Transaction"> | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalWithAggregatesFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalWithAggregatesFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -562,6 +588,7 @@ export type TransactionScalarWhereWithAggregatesInput = {
   taxRate?: Prisma.DecimalNullableWithAggregatesFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   voucherName?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
+  salesChannelName?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   notes?: Prisma.StringNullableWithAggregatesFilter<"Transaction"> | string | null
   completedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Transaction"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Transaction"> | Date | string | null
@@ -585,6 +612,7 @@ export type TransactionCreateInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -596,6 +624,7 @@ export type TransactionCreateInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -610,6 +639,7 @@ export type TransactionUncheckedCreateInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -623,6 +653,7 @@ export type TransactionUncheckedCreateInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -649,6 +680,7 @@ export type TransactionUpdateInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -660,6 +692,7 @@ export type TransactionUpdateInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -674,6 +707,7 @@ export type TransactionUncheckedUpdateInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -687,6 +721,7 @@ export type TransactionUncheckedUpdateInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -706,6 +741,7 @@ export type TransactionCreateManyInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -719,6 +755,7 @@ export type TransactionCreateManyInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -742,6 +779,7 @@ export type TransactionUpdateManyMutationInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -758,6 +796,7 @@ export type TransactionUncheckedUpdateManyInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -771,6 +810,7 @@ export type TransactionUncheckedUpdateManyInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -802,6 +842,7 @@ export type TransactionCountOrderByAggregateInput = {
   discountId?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
   voucherId?: Prisma.SortOrder
+  salesChannelId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   subtotal?: Prisma.SortOrder
   discountAmount?: Prisma.SortOrder
@@ -815,6 +856,7 @@ export type TransactionCountOrderByAggregateInput = {
   taxRate?: Prisma.SortOrder
   voucherCode?: Prisma.SortOrder
   voucherName?: Prisma.SortOrder
+  salesChannelName?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
@@ -842,6 +884,7 @@ export type TransactionMaxOrderByAggregateInput = {
   discountId?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
   voucherId?: Prisma.SortOrder
+  salesChannelId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   subtotal?: Prisma.SortOrder
   discountAmount?: Prisma.SortOrder
@@ -855,6 +898,7 @@ export type TransactionMaxOrderByAggregateInput = {
   taxRate?: Prisma.SortOrder
   voucherCode?: Prisma.SortOrder
   voucherName?: Prisma.SortOrder
+  salesChannelName?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
@@ -871,6 +915,7 @@ export type TransactionMinOrderByAggregateInput = {
   discountId?: Prisma.SortOrder
   taxId?: Prisma.SortOrder
   voucherId?: Prisma.SortOrder
+  salesChannelId?: Prisma.SortOrder
   status?: Prisma.SortOrder
   subtotal?: Prisma.SortOrder
   discountAmount?: Prisma.SortOrder
@@ -884,6 +929,7 @@ export type TransactionMinOrderByAggregateInput = {
   taxRate?: Prisma.SortOrder
   voucherCode?: Prisma.SortOrder
   voucherName?: Prisma.SortOrder
+  salesChannelName?: Prisma.SortOrder
   notes?: Prisma.SortOrder
   completedAt?: Prisma.SortOrder
   cancelledAt?: Prisma.SortOrder
@@ -1199,6 +1245,48 @@ export type TransactionUncheckedUpdateManyWithoutVoucherNestedInput = {
   deleteMany?: Prisma.TransactionScalarWhereInput | Prisma.TransactionScalarWhereInput[]
 }
 
+export type TransactionCreateNestedManyWithoutSalesChannelInput = {
+  create?: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput> | Prisma.TransactionCreateWithoutSalesChannelInput[] | Prisma.TransactionUncheckedCreateWithoutSalesChannelInput[]
+  connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutSalesChannelInput | Prisma.TransactionCreateOrConnectWithoutSalesChannelInput[]
+  createMany?: Prisma.TransactionCreateManySalesChannelInputEnvelope
+  connect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+}
+
+export type TransactionUncheckedCreateNestedManyWithoutSalesChannelInput = {
+  create?: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput> | Prisma.TransactionCreateWithoutSalesChannelInput[] | Prisma.TransactionUncheckedCreateWithoutSalesChannelInput[]
+  connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutSalesChannelInput | Prisma.TransactionCreateOrConnectWithoutSalesChannelInput[]
+  createMany?: Prisma.TransactionCreateManySalesChannelInputEnvelope
+  connect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+}
+
+export type TransactionUpdateManyWithoutSalesChannelNestedInput = {
+  create?: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput> | Prisma.TransactionCreateWithoutSalesChannelInput[] | Prisma.TransactionUncheckedCreateWithoutSalesChannelInput[]
+  connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutSalesChannelInput | Prisma.TransactionCreateOrConnectWithoutSalesChannelInput[]
+  upsert?: Prisma.TransactionUpsertWithWhereUniqueWithoutSalesChannelInput | Prisma.TransactionUpsertWithWhereUniqueWithoutSalesChannelInput[]
+  createMany?: Prisma.TransactionCreateManySalesChannelInputEnvelope
+  set?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  disconnect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  delete?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  connect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  update?: Prisma.TransactionUpdateWithWhereUniqueWithoutSalesChannelInput | Prisma.TransactionUpdateWithWhereUniqueWithoutSalesChannelInput[]
+  updateMany?: Prisma.TransactionUpdateManyWithWhereWithoutSalesChannelInput | Prisma.TransactionUpdateManyWithWhereWithoutSalesChannelInput[]
+  deleteMany?: Prisma.TransactionScalarWhereInput | Prisma.TransactionScalarWhereInput[]
+}
+
+export type TransactionUncheckedUpdateManyWithoutSalesChannelNestedInput = {
+  create?: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput> | Prisma.TransactionCreateWithoutSalesChannelInput[] | Prisma.TransactionUncheckedCreateWithoutSalesChannelInput[]
+  connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutSalesChannelInput | Prisma.TransactionCreateOrConnectWithoutSalesChannelInput[]
+  upsert?: Prisma.TransactionUpsertWithWhereUniqueWithoutSalesChannelInput | Prisma.TransactionUpsertWithWhereUniqueWithoutSalesChannelInput[]
+  createMany?: Prisma.TransactionCreateManySalesChannelInputEnvelope
+  set?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  disconnect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  delete?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  connect?: Prisma.TransactionWhereUniqueInput | Prisma.TransactionWhereUniqueInput[]
+  update?: Prisma.TransactionUpdateWithWhereUniqueWithoutSalesChannelInput | Prisma.TransactionUpdateWithWhereUniqueWithoutSalesChannelInput[]
+  updateMany?: Prisma.TransactionUpdateManyWithWhereWithoutSalesChannelInput | Prisma.TransactionUpdateManyWithWhereWithoutSalesChannelInput[]
+  deleteMany?: Prisma.TransactionScalarWhereInput | Prisma.TransactionScalarWhereInput[]
+}
+
 export type TransactionCreateNestedOneWithoutRefundsInput = {
   create?: Prisma.XOR<Prisma.TransactionCreateWithoutRefundsInput, Prisma.TransactionUncheckedCreateWithoutRefundsInput>
   connectOrCreate?: Prisma.TransactionCreateOrConnectWithoutRefundsInput
@@ -1229,6 +1317,7 @@ export type TransactionCreateWithoutCreatedByInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1239,6 +1328,7 @@ export type TransactionCreateWithoutCreatedByInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -1252,6 +1342,7 @@ export type TransactionUncheckedCreateWithoutCreatedByInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1265,6 +1356,7 @@ export type TransactionUncheckedCreateWithoutCreatedByInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1313,6 +1405,7 @@ export type TransactionScalarWhereInput = {
   discountId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   taxId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherId?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelId?: Prisma.StringNullableFilter<"Transaction"> | string | null
   status?: Prisma.EnumTransactionStatusFilter<"Transaction"> | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1326,6 +1419,7 @@ export type TransactionScalarWhereInput = {
   taxRate?: Prisma.DecimalNullableFilter<"Transaction"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.StringNullableFilter<"Transaction"> | string | null
   voucherName?: Prisma.StringNullableFilter<"Transaction"> | string | null
+  salesChannelName?: Prisma.StringNullableFilter<"Transaction"> | string | null
   notes?: Prisma.StringNullableFilter<"Transaction"> | string | null
   completedAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
   cancelledAt?: Prisma.DateTimeNullableFilter<"Transaction"> | Date | string | null
@@ -1349,6 +1443,7 @@ export type TransactionCreateWithoutOrganizationInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1359,6 +1454,7 @@ export type TransactionCreateWithoutOrganizationInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -1372,6 +1468,7 @@ export type TransactionUncheckedCreateWithoutOrganizationInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1385,6 +1482,7 @@ export type TransactionUncheckedCreateWithoutOrganizationInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1437,6 +1535,7 @@ export type TransactionCreateWithoutBranchInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1447,6 +1546,7 @@ export type TransactionCreateWithoutBranchInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -1460,6 +1560,7 @@ export type TransactionUncheckedCreateWithoutBranchInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1473,6 +1574,7 @@ export type TransactionUncheckedCreateWithoutBranchInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1525,6 +1627,7 @@ export type TransactionCreateWithoutItemsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1536,6 +1639,7 @@ export type TransactionCreateWithoutItemsInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
 }
@@ -1549,6 +1653,7 @@ export type TransactionUncheckedCreateWithoutItemsInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1562,6 +1667,7 @@ export type TransactionUncheckedCreateWithoutItemsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1603,6 +1709,7 @@ export type TransactionUpdateWithoutItemsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1614,6 +1721,7 @@ export type TransactionUpdateWithoutItemsInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
 }
@@ -1627,6 +1735,7 @@ export type TransactionUncheckedUpdateWithoutItemsInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1640,6 +1749,7 @@ export type TransactionUncheckedUpdateWithoutItemsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1665,6 +1775,7 @@ export type TransactionCreateWithoutPaymentsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1676,6 +1787,7 @@ export type TransactionCreateWithoutPaymentsInput = {
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
 }
@@ -1689,6 +1801,7 @@ export type TransactionUncheckedCreateWithoutPaymentsInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1702,6 +1815,7 @@ export type TransactionUncheckedCreateWithoutPaymentsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1743,6 +1857,7 @@ export type TransactionUpdateWithoutPaymentsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1754,6 +1869,7 @@ export type TransactionUpdateWithoutPaymentsInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
 }
@@ -1767,6 +1883,7 @@ export type TransactionUncheckedUpdateWithoutPaymentsInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1780,6 +1897,7 @@ export type TransactionUncheckedUpdateWithoutPaymentsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -1805,6 +1923,7 @@ export type TransactionCreateWithoutDiscountInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1815,6 +1934,7 @@ export type TransactionCreateWithoutDiscountInput = {
   createdBy: Prisma.UserCreateNestedOneWithoutCreatedTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -1828,6 +1948,7 @@ export type TransactionUncheckedCreateWithoutDiscountInput = {
   transactionNumber: string
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1841,6 +1962,7 @@ export type TransactionUncheckedCreateWithoutDiscountInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1893,6 +2015,7 @@ export type TransactionCreateWithoutTaxInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1903,6 +2026,7 @@ export type TransactionCreateWithoutTaxInput = {
   createdBy: Prisma.UserCreateNestedOneWithoutCreatedTransactionsInput
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -1916,6 +2040,7 @@ export type TransactionUncheckedCreateWithoutTaxInput = {
   transactionNumber: string
   discountId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -1929,6 +2054,7 @@ export type TransactionUncheckedCreateWithoutTaxInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1981,6 +2107,7 @@ export type TransactionCreateWithoutVoucherInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -1991,6 +2118,7 @@ export type TransactionCreateWithoutVoucherInput = {
   createdBy: Prisma.UserCreateNestedOneWithoutCreatedTransactionsInput
   discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
   tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
   refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
@@ -2004,6 +2132,7 @@ export type TransactionUncheckedCreateWithoutVoucherInput = {
   transactionNumber: string
   discountId?: string | null
   taxId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2017,6 +2146,7 @@ export type TransactionUncheckedCreateWithoutVoucherInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2053,7 +2183,7 @@ export type TransactionUpdateManyWithWhereWithoutVoucherInput = {
   data: Prisma.XOR<Prisma.TransactionUpdateManyMutationInput, Prisma.TransactionUncheckedUpdateManyWithoutVoucherInput>
 }
 
-export type TransactionCreateWithoutRefundsInput = {
+export type TransactionCreateWithoutSalesChannelInput = {
   id?: string
   transactionNumber: string
   status?: $Enums.TransactionStatus
@@ -2069,6 +2199,7 @@ export type TransactionCreateWithoutRefundsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2082,9 +2213,10 @@ export type TransactionCreateWithoutRefundsInput = {
   voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
   items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
   payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
+  refunds?: Prisma.RefundCreateNestedManyWithoutTransactionInput
 }
 
-export type TransactionUncheckedCreateWithoutRefundsInput = {
+export type TransactionUncheckedCreateWithoutSalesChannelInput = {
   id?: string
   organizationId: string
   branchId: string
@@ -2106,6 +2238,100 @@ export type TransactionUncheckedCreateWithoutRefundsInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
+  notes?: string | null
+  completedAt?: Date | string | null
+  cancelledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  items?: Prisma.TransactionItemUncheckedCreateNestedManyWithoutTransactionInput
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutTransactionInput
+  refunds?: Prisma.RefundUncheckedCreateNestedManyWithoutTransactionInput
+}
+
+export type TransactionCreateOrConnectWithoutSalesChannelInput = {
+  where: Prisma.TransactionWhereUniqueInput
+  create: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput>
+}
+
+export type TransactionCreateManySalesChannelInputEnvelope = {
+  data: Prisma.TransactionCreateManySalesChannelInput | Prisma.TransactionCreateManySalesChannelInput[]
+  skipDuplicates?: boolean
+}
+
+export type TransactionUpsertWithWhereUniqueWithoutSalesChannelInput = {
+  where: Prisma.TransactionWhereUniqueInput
+  update: Prisma.XOR<Prisma.TransactionUpdateWithoutSalesChannelInput, Prisma.TransactionUncheckedUpdateWithoutSalesChannelInput>
+  create: Prisma.XOR<Prisma.TransactionCreateWithoutSalesChannelInput, Prisma.TransactionUncheckedCreateWithoutSalesChannelInput>
+}
+
+export type TransactionUpdateWithWhereUniqueWithoutSalesChannelInput = {
+  where: Prisma.TransactionWhereUniqueInput
+  data: Prisma.XOR<Prisma.TransactionUpdateWithoutSalesChannelInput, Prisma.TransactionUncheckedUpdateWithoutSalesChannelInput>
+}
+
+export type TransactionUpdateManyWithWhereWithoutSalesChannelInput = {
+  where: Prisma.TransactionScalarWhereInput
+  data: Prisma.XOR<Prisma.TransactionUpdateManyMutationInput, Prisma.TransactionUncheckedUpdateManyWithoutSalesChannelInput>
+}
+
+export type TransactionCreateWithoutRefundsInput = {
+  id?: string
+  transactionNumber: string
+  status?: $Enums.TransactionStatus
+  subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: string | null
+  taxName?: string | null
+  taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: string | null
+  voucherName?: string | null
+  salesChannelName?: string | null
+  notes?: string | null
+  completedAt?: Date | string | null
+  cancelledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  organization: Prisma.OrganizationCreateNestedOneWithoutTransactionsInput
+  branch: Prisma.BranchCreateNestedOneWithoutTransactionsInput
+  createdBy: Prisma.UserCreateNestedOneWithoutCreatedTransactionsInput
+  discount?: Prisma.DiscountCreateNestedOneWithoutTransactionsInput
+  tax?: Prisma.TaxCreateNestedOneWithoutTransactionsInput
+  voucher?: Prisma.VoucherCreateNestedOneWithoutTransactionsInput
+  salesChannel?: Prisma.SalesChannelCreateNestedOneWithoutTransactionsInput
+  items?: Prisma.TransactionItemCreateNestedManyWithoutTransactionInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutTransactionInput
+}
+
+export type TransactionUncheckedCreateWithoutRefundsInput = {
+  id?: string
+  organizationId: string
+  branchId: string
+  createdById: string
+  transactionNumber: string
+  discountId?: string | null
+  taxId?: string | null
+  voucherId?: string | null
+  salesChannelId?: string | null
+  status?: $Enums.TransactionStatus
+  subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: string | null
+  taxName?: string | null
+  taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: string | null
+  voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2147,6 +2373,7 @@ export type TransactionUpdateWithoutRefundsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2158,6 +2385,7 @@ export type TransactionUpdateWithoutRefundsInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
 }
@@ -2171,6 +2399,7 @@ export type TransactionUncheckedUpdateWithoutRefundsInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2184,6 +2413,7 @@ export type TransactionUncheckedUpdateWithoutRefundsInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2201,6 +2431,7 @@ export type TransactionCreateManyCreatedByInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2214,6 +2445,7 @@ export type TransactionCreateManyCreatedByInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2237,6 +2469,7 @@ export type TransactionUpdateWithoutCreatedByInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2247,6 +2480,7 @@ export type TransactionUpdateWithoutCreatedByInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2260,6 +2494,7 @@ export type TransactionUncheckedUpdateWithoutCreatedByInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2273,6 +2508,7 @@ export type TransactionUncheckedUpdateWithoutCreatedByInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2291,6 +2527,7 @@ export type TransactionUncheckedUpdateManyWithoutCreatedByInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2304,6 +2541,7 @@ export type TransactionUncheckedUpdateManyWithoutCreatedByInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2319,6 +2557,7 @@ export type TransactionCreateManyOrganizationInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2332,6 +2571,7 @@ export type TransactionCreateManyOrganizationInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2355,6 +2595,7 @@ export type TransactionUpdateWithoutOrganizationInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2365,6 +2606,7 @@ export type TransactionUpdateWithoutOrganizationInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2378,6 +2620,7 @@ export type TransactionUncheckedUpdateWithoutOrganizationInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2391,6 +2634,7 @@ export type TransactionUncheckedUpdateWithoutOrganizationInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2409,6 +2653,7 @@ export type TransactionUncheckedUpdateManyWithoutOrganizationInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2422,6 +2667,7 @@ export type TransactionUncheckedUpdateManyWithoutOrganizationInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2437,6 +2683,7 @@ export type TransactionCreateManyBranchInput = {
   discountId?: string | null
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2450,6 +2697,7 @@ export type TransactionCreateManyBranchInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2473,6 +2721,7 @@ export type TransactionUpdateWithoutBranchInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2483,6 +2732,7 @@ export type TransactionUpdateWithoutBranchInput = {
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2496,6 +2746,7 @@ export type TransactionUncheckedUpdateWithoutBranchInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2509,6 +2760,7 @@ export type TransactionUncheckedUpdateWithoutBranchInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2527,6 +2779,7 @@ export type TransactionUncheckedUpdateManyWithoutBranchInput = {
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2540,6 +2793,7 @@ export type TransactionUncheckedUpdateManyWithoutBranchInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2555,6 +2809,7 @@ export type TransactionCreateManyDiscountInput = {
   transactionNumber: string
   taxId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2568,6 +2823,7 @@ export type TransactionCreateManyDiscountInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2591,6 +2847,7 @@ export type TransactionUpdateWithoutDiscountInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2601,6 +2858,7 @@ export type TransactionUpdateWithoutDiscountInput = {
   createdBy?: Prisma.UserUpdateOneRequiredWithoutCreatedTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2614,6 +2872,7 @@ export type TransactionUncheckedUpdateWithoutDiscountInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2627,6 +2886,7 @@ export type TransactionUncheckedUpdateWithoutDiscountInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2645,6 +2905,7 @@ export type TransactionUncheckedUpdateManyWithoutDiscountInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2658,6 +2919,7 @@ export type TransactionUncheckedUpdateManyWithoutDiscountInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2673,6 +2935,7 @@ export type TransactionCreateManyTaxInput = {
   transactionNumber: string
   discountId?: string | null
   voucherId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2686,6 +2949,7 @@ export type TransactionCreateManyTaxInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2709,6 +2973,7 @@ export type TransactionUpdateWithoutTaxInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2719,6 +2984,7 @@ export type TransactionUpdateWithoutTaxInput = {
   createdBy?: Prisma.UserUpdateOneRequiredWithoutCreatedTransactionsNestedInput
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2732,6 +2998,7 @@ export type TransactionUncheckedUpdateWithoutTaxInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2745,6 +3012,7 @@ export type TransactionUncheckedUpdateWithoutTaxInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2763,6 +3031,7 @@ export type TransactionUncheckedUpdateManyWithoutTaxInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2776,6 +3045,7 @@ export type TransactionUncheckedUpdateManyWithoutTaxInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2791,6 +3061,7 @@ export type TransactionCreateManyVoucherInput = {
   transactionNumber: string
   discountId?: string | null
   taxId?: string | null
+  salesChannelId?: string | null
   status?: $Enums.TransactionStatus
   subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2804,6 +3075,7 @@ export type TransactionCreateManyVoucherInput = {
   taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: string | null
   voucherName?: string | null
+  salesChannelName?: string | null
   notes?: string | null
   completedAt?: Date | string | null
   cancelledAt?: Date | string | null
@@ -2827,6 +3099,7 @@ export type TransactionUpdateWithoutVoucherInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2837,6 +3110,7 @@ export type TransactionUpdateWithoutVoucherInput = {
   createdBy?: Prisma.UserUpdateOneRequiredWithoutCreatedTransactionsNestedInput
   discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
   tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
+  salesChannel?: Prisma.SalesChannelUpdateOneWithoutTransactionsNestedInput
   items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
   payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
   refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
@@ -2850,6 +3124,7 @@ export type TransactionUncheckedUpdateWithoutVoucherInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2863,6 +3138,7 @@ export type TransactionUncheckedUpdateWithoutVoucherInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2881,6 +3157,7 @@ export type TransactionUncheckedUpdateManyWithoutVoucherInput = {
   transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
   discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
   subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -2894,6 +3171,133 @@ export type TransactionUncheckedUpdateManyWithoutVoucherInput = {
   taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type TransactionCreateManySalesChannelInput = {
+  id?: string
+  organizationId: string
+  branchId: string
+  createdById: string
+  transactionNumber: string
+  discountId?: string | null
+  taxId?: string | null
+  voucherId?: string | null
+  status?: $Enums.TransactionStatus
+  subtotal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount: runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: string | null
+  taxName?: string | null
+  taxRate?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: string | null
+  voucherName?: string | null
+  salesChannelName?: string | null
+  notes?: string | null
+  completedAt?: Date | string | null
+  cancelledAt?: Date | string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type TransactionUpdateWithoutSalesChannelInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
+  subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  organization?: Prisma.OrganizationUpdateOneRequiredWithoutTransactionsNestedInput
+  branch?: Prisma.BranchUpdateOneRequiredWithoutTransactionsNestedInput
+  createdBy?: Prisma.UserUpdateOneRequiredWithoutCreatedTransactionsNestedInput
+  discount?: Prisma.DiscountUpdateOneWithoutTransactionsNestedInput
+  tax?: Prisma.TaxUpdateOneWithoutTransactionsNestedInput
+  voucher?: Prisma.VoucherUpdateOneWithoutTransactionsNestedInput
+  items?: Prisma.TransactionItemUpdateManyWithoutTransactionNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutTransactionNestedInput
+  refunds?: Prisma.RefundUpdateManyWithoutTransactionNestedInput
+}
+
+export type TransactionUncheckedUpdateWithoutSalesChannelInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  branchId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdById?: Prisma.StringFieldUpdateOperationsInput | string
+  transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
+  subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  items?: Prisma.TransactionItemUncheckedUpdateManyWithoutTransactionNestedInput
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutTransactionNestedInput
+  refunds?: Prisma.RefundUncheckedUpdateManyWithoutTransactionNestedInput
+}
+
+export type TransactionUncheckedUpdateManyWithoutSalesChannelInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  organizationId?: Prisma.StringFieldUpdateOperationsInput | string
+  branchId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdById?: Prisma.StringFieldUpdateOperationsInput | string
+  transactionNumber?: Prisma.StringFieldUpdateOperationsInput | string
+  discountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  voucherId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  status?: Prisma.EnumTransactionStatusFieldUpdateOperationsInput | $Enums.TransactionStatus
+  subtotal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  voucherDiscountAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  taxAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  totalAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  paidAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  changeAmount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  discountName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  taxRate?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  voucherCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  voucherName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  salesChannelName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   notes?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   cancelledAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -2959,6 +3363,7 @@ export type TransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   discountId?: boolean
   taxId?: boolean
   voucherId?: boolean
+  salesChannelId?: boolean
   status?: boolean
   subtotal?: boolean
   discountAmount?: boolean
@@ -2972,6 +3377,7 @@ export type TransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   taxRate?: boolean
   voucherCode?: boolean
   voucherName?: boolean
+  salesChannelName?: boolean
   notes?: boolean
   completedAt?: boolean
   cancelledAt?: boolean
@@ -2983,6 +3389,7 @@ export type TransactionSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
   items?: boolean | Prisma.Transaction$itemsArgs<ExtArgs>
   payments?: boolean | Prisma.Transaction$paymentsArgs<ExtArgs>
   refunds?: boolean | Prisma.Transaction$refundsArgs<ExtArgs>
@@ -2998,6 +3405,7 @@ export type TransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   discountId?: boolean
   taxId?: boolean
   voucherId?: boolean
+  salesChannelId?: boolean
   status?: boolean
   subtotal?: boolean
   discountAmount?: boolean
@@ -3011,6 +3419,7 @@ export type TransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   taxRate?: boolean
   voucherCode?: boolean
   voucherName?: boolean
+  salesChannelName?: boolean
   notes?: boolean
   completedAt?: boolean
   cancelledAt?: boolean
@@ -3022,6 +3431,7 @@ export type TransactionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
 }, ExtArgs["result"]["transaction"]>
 
 export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -3033,6 +3443,7 @@ export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   discountId?: boolean
   taxId?: boolean
   voucherId?: boolean
+  salesChannelId?: boolean
   status?: boolean
   subtotal?: boolean
   discountAmount?: boolean
@@ -3046,6 +3457,7 @@ export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   taxRate?: boolean
   voucherCode?: boolean
   voucherName?: boolean
+  salesChannelName?: boolean
   notes?: boolean
   completedAt?: boolean
   cancelledAt?: boolean
@@ -3057,6 +3469,7 @@ export type TransactionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
 }, ExtArgs["result"]["transaction"]>
 
 export type TransactionSelectScalar = {
@@ -3068,6 +3481,7 @@ export type TransactionSelectScalar = {
   discountId?: boolean
   taxId?: boolean
   voucherId?: boolean
+  salesChannelId?: boolean
   status?: boolean
   subtotal?: boolean
   discountAmount?: boolean
@@ -3081,6 +3495,7 @@ export type TransactionSelectScalar = {
   taxRate?: boolean
   voucherCode?: boolean
   voucherName?: boolean
+  salesChannelName?: boolean
   notes?: boolean
   completedAt?: boolean
   cancelledAt?: boolean
@@ -3088,7 +3503,7 @@ export type TransactionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "branchId" | "createdById" | "transactionNumber" | "discountId" | "taxId" | "voucherId" | "status" | "subtotal" | "discountAmount" | "voucherDiscountAmount" | "taxAmount" | "totalAmount" | "paidAmount" | "changeAmount" | "discountName" | "taxName" | "taxRate" | "voucherCode" | "voucherName" | "notes" | "completedAt" | "cancelledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
+export type TransactionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "organizationId" | "branchId" | "createdById" | "transactionNumber" | "discountId" | "taxId" | "voucherId" | "salesChannelId" | "status" | "subtotal" | "discountAmount" | "voucherDiscountAmount" | "taxAmount" | "totalAmount" | "paidAmount" | "changeAmount" | "discountName" | "taxName" | "taxRate" | "voucherCode" | "voucherName" | "salesChannelName" | "notes" | "completedAt" | "cancelledAt" | "createdAt" | "updatedAt", ExtArgs["result"]["transaction"]>
 export type TransactionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
   branch?: boolean | Prisma.BranchDefaultArgs<ExtArgs>
@@ -3096,6 +3511,7 @@ export type TransactionInclude<ExtArgs extends runtime.Types.Extensions.Internal
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
   items?: boolean | Prisma.Transaction$itemsArgs<ExtArgs>
   payments?: boolean | Prisma.Transaction$paymentsArgs<ExtArgs>
   refunds?: boolean | Prisma.Transaction$refundsArgs<ExtArgs>
@@ -3108,6 +3524,7 @@ export type TransactionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
 }
 export type TransactionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   organization?: boolean | Prisma.OrganizationDefaultArgs<ExtArgs>
@@ -3116,6 +3533,7 @@ export type TransactionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.
   discount?: boolean | Prisma.Transaction$discountArgs<ExtArgs>
   tax?: boolean | Prisma.Transaction$taxArgs<ExtArgs>
   voucher?: boolean | Prisma.Transaction$voucherArgs<ExtArgs>
+  salesChannel?: boolean | Prisma.Transaction$salesChannelArgs<ExtArgs>
 }
 
 export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3127,6 +3545,7 @@ export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.Interna
     discount: Prisma.$DiscountPayload<ExtArgs> | null
     tax: Prisma.$TaxPayload<ExtArgs> | null
     voucher: Prisma.$VoucherPayload<ExtArgs> | null
+    salesChannel: Prisma.$SalesChannelPayload<ExtArgs> | null
     items: Prisma.$TransactionItemPayload<ExtArgs>[]
     payments: Prisma.$PaymentPayload<ExtArgs>[]
     refunds: Prisma.$RefundPayload<ExtArgs>[]
@@ -3140,6 +3559,7 @@ export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.Interna
     discountId: string | null
     taxId: string | null
     voucherId: string | null
+    salesChannelId: string | null
     status: $Enums.TransactionStatus
     subtotal: runtime.Decimal
     discountAmount: runtime.Decimal
@@ -3153,6 +3573,7 @@ export type $TransactionPayload<ExtArgs extends runtime.Types.Extensions.Interna
     taxRate: runtime.Decimal | null
     voucherCode: string | null
     voucherName: string | null
+    salesChannelName: string | null
     notes: string | null
     completedAt: Date | null
     cancelledAt: Date | null
@@ -3558,6 +3979,7 @@ export interface Prisma__TransactionClient<T, Null = never, ExtArgs extends runt
   discount<T extends Prisma.Transaction$discountArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$discountArgs<ExtArgs>>): Prisma.Prisma__DiscountClient<runtime.Types.Result.GetResult<Prisma.$DiscountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   tax<T extends Prisma.Transaction$taxArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$taxArgs<ExtArgs>>): Prisma.Prisma__TaxClient<runtime.Types.Result.GetResult<Prisma.$TaxPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   voucher<T extends Prisma.Transaction$voucherArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$voucherArgs<ExtArgs>>): Prisma.Prisma__VoucherClient<runtime.Types.Result.GetResult<Prisma.$VoucherPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  salesChannel<T extends Prisma.Transaction$salesChannelArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$salesChannelArgs<ExtArgs>>): Prisma.Prisma__SalesChannelClient<runtime.Types.Result.GetResult<Prisma.$SalesChannelPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   items<T extends Prisma.Transaction$itemsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$itemsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TransactionItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   payments<T extends Prisma.Transaction$paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   refunds<T extends Prisma.Transaction$refundsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Transaction$refundsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$RefundPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
@@ -3598,6 +4020,7 @@ export interface TransactionFieldRefs {
   readonly discountId: Prisma.FieldRef<"Transaction", 'String'>
   readonly taxId: Prisma.FieldRef<"Transaction", 'String'>
   readonly voucherId: Prisma.FieldRef<"Transaction", 'String'>
+  readonly salesChannelId: Prisma.FieldRef<"Transaction", 'String'>
   readonly status: Prisma.FieldRef<"Transaction", 'TransactionStatus'>
   readonly subtotal: Prisma.FieldRef<"Transaction", 'Decimal'>
   readonly discountAmount: Prisma.FieldRef<"Transaction", 'Decimal'>
@@ -3611,6 +4034,7 @@ export interface TransactionFieldRefs {
   readonly taxRate: Prisma.FieldRef<"Transaction", 'Decimal'>
   readonly voucherCode: Prisma.FieldRef<"Transaction", 'String'>
   readonly voucherName: Prisma.FieldRef<"Transaction", 'String'>
+  readonly salesChannelName: Prisma.FieldRef<"Transaction", 'String'>
   readonly notes: Prisma.FieldRef<"Transaction", 'String'>
   readonly completedAt: Prisma.FieldRef<"Transaction", 'DateTime'>
   readonly cancelledAt: Prisma.FieldRef<"Transaction", 'DateTime'>
@@ -4071,6 +4495,25 @@ export type Transaction$voucherArgs<ExtArgs extends runtime.Types.Extensions.Int
    */
   include?: Prisma.VoucherInclude<ExtArgs> | null
   where?: Prisma.VoucherWhereInput
+}
+
+/**
+ * Transaction.salesChannel
+ */
+export type Transaction$salesChannelArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SalesChannel
+   */
+  select?: Prisma.SalesChannelSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SalesChannel
+   */
+  omit?: Prisma.SalesChannelOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SalesChannelInclude<ExtArgs> | null
+  where?: Prisma.SalesChannelWhereInput
 }
 
 /**

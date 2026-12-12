@@ -189,6 +189,7 @@ export type OrganizationWhereInput = {
   discounts?: Prisma.DiscountListRelationFilter
   taxes?: Prisma.TaxListRelationFilter
   vouchers?: Prisma.VoucherListRelationFilter
+  salesChannels?: Prisma.SalesChannelListRelationFilter
   transactions?: Prisma.TransactionListRelationFilter
   stockTransfers?: Prisma.StockTransferListRelationFilter
 }
@@ -206,6 +207,7 @@ export type OrganizationOrderByWithRelationInput = {
   discounts?: Prisma.DiscountOrderByRelationAggregateInput
   taxes?: Prisma.TaxOrderByRelationAggregateInput
   vouchers?: Prisma.VoucherOrderByRelationAggregateInput
+  salesChannels?: Prisma.SalesChannelOrderByRelationAggregateInput
   transactions?: Prisma.TransactionOrderByRelationAggregateInput
   stockTransfers?: Prisma.StockTransferOrderByRelationAggregateInput
 }
@@ -226,6 +228,7 @@ export type OrganizationWhereUniqueInput = Prisma.AtLeast<{
   discounts?: Prisma.DiscountListRelationFilter
   taxes?: Prisma.TaxListRelationFilter
   vouchers?: Prisma.VoucherListRelationFilter
+  salesChannels?: Prisma.SalesChannelListRelationFilter
   transactions?: Prisma.TransactionListRelationFilter
   stockTransfers?: Prisma.StockTransferListRelationFilter
 }, "id" | "slug">
@@ -265,6 +268,7 @@ export type OrganizationCreateInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -282,6 +286,7 @@ export type OrganizationUncheckedCreateInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -299,6 +304,7 @@ export type OrganizationUpdateInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -316,6 +322,7 @@ export type OrganizationUncheckedUpdateInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -499,6 +506,20 @@ export type OrganizationUpdateOneRequiredWithoutVouchersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.OrganizationUpdateToOneWithWhereWithoutVouchersInput, Prisma.OrganizationUpdateWithoutVouchersInput>, Prisma.OrganizationUncheckedUpdateWithoutVouchersInput>
 }
 
+export type OrganizationCreateNestedOneWithoutSalesChannelsInput = {
+  create?: Prisma.XOR<Prisma.OrganizationCreateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedCreateWithoutSalesChannelsInput>
+  connectOrCreate?: Prisma.OrganizationCreateOrConnectWithoutSalesChannelsInput
+  connect?: Prisma.OrganizationWhereUniqueInput
+}
+
+export type OrganizationUpdateOneRequiredWithoutSalesChannelsNestedInput = {
+  create?: Prisma.XOR<Prisma.OrganizationCreateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedCreateWithoutSalesChannelsInput>
+  connectOrCreate?: Prisma.OrganizationCreateOrConnectWithoutSalesChannelsInput
+  upsert?: Prisma.OrganizationUpsertWithoutSalesChannelsInput
+  connect?: Prisma.OrganizationWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.OrganizationUpdateToOneWithWhereWithoutSalesChannelsInput, Prisma.OrganizationUpdateWithoutSalesChannelsInput>, Prisma.OrganizationUncheckedUpdateWithoutSalesChannelsInput>
+}
+
 export type OrganizationCreateWithoutBranchesInput = {
   id?: string
   name: string
@@ -511,6 +532,7 @@ export type OrganizationCreateWithoutBranchesInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -527,6 +549,7 @@ export type OrganizationUncheckedCreateWithoutBranchesInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -559,6 +582,7 @@ export type OrganizationUpdateWithoutBranchesInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -575,6 +599,7 @@ export type OrganizationUncheckedUpdateWithoutBranchesInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -591,6 +616,7 @@ export type OrganizationCreateWithoutMembersInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -607,6 +633,7 @@ export type OrganizationUncheckedCreateWithoutMembersInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -639,6 +666,7 @@ export type OrganizationUpdateWithoutMembersInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -655,6 +683,7 @@ export type OrganizationUncheckedUpdateWithoutMembersInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -671,6 +700,7 @@ export type OrganizationCreateWithoutCategoriesInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -687,6 +717,7 @@ export type OrganizationUncheckedCreateWithoutCategoriesInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -719,6 +750,7 @@ export type OrganizationUpdateWithoutCategoriesInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -735,6 +767,7 @@ export type OrganizationUncheckedUpdateWithoutCategoriesInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -751,6 +784,7 @@ export type OrganizationCreateWithoutProductsInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -767,6 +801,7 @@ export type OrganizationUncheckedCreateWithoutProductsInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -799,6 +834,7 @@ export type OrganizationUpdateWithoutProductsInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -815,6 +851,7 @@ export type OrganizationUncheckedUpdateWithoutProductsInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -832,6 +869,7 @@ export type OrganizationCreateWithoutTransactionsInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
 
@@ -848,6 +886,7 @@ export type OrganizationUncheckedCreateWithoutTransactionsInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
@@ -880,6 +919,7 @@ export type OrganizationUpdateWithoutTransactionsInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
 
@@ -896,6 +936,7 @@ export type OrganizationUncheckedUpdateWithoutTransactionsInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
@@ -912,6 +953,7 @@ export type OrganizationCreateWithoutStockTransfersInput = {
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
 }
 
@@ -928,6 +970,7 @@ export type OrganizationUncheckedCreateWithoutStockTransfersInput = {
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
 }
 
@@ -960,6 +1003,7 @@ export type OrganizationUpdateWithoutStockTransfersInput = {
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
 }
 
@@ -976,6 +1020,7 @@ export type OrganizationUncheckedUpdateWithoutStockTransfersInput = {
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
 }
 
@@ -991,6 +1036,7 @@ export type OrganizationCreateWithoutDiscountsInput = {
   products?: Prisma.ProductCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -1007,6 +1053,7 @@ export type OrganizationUncheckedCreateWithoutDiscountsInput = {
   products?: Prisma.ProductUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -1039,6 +1086,7 @@ export type OrganizationUpdateWithoutDiscountsInput = {
   products?: Prisma.ProductUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -1055,6 +1103,7 @@ export type OrganizationUncheckedUpdateWithoutDiscountsInput = {
   products?: Prisma.ProductUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -1071,6 +1120,7 @@ export type OrganizationCreateWithoutTaxesInput = {
   products?: Prisma.ProductCreateNestedManyWithoutOrganizationInput
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -1087,6 +1137,7 @@ export type OrganizationUncheckedCreateWithoutTaxesInput = {
   products?: Prisma.ProductUncheckedCreateNestedManyWithoutOrganizationInput
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -1119,6 +1170,7 @@ export type OrganizationUpdateWithoutTaxesInput = {
   products?: Prisma.ProductUpdateManyWithoutOrganizationNestedInput
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -1135,6 +1187,7 @@ export type OrganizationUncheckedUpdateWithoutTaxesInput = {
   products?: Prisma.ProductUncheckedUpdateManyWithoutOrganizationNestedInput
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -1151,6 +1204,7 @@ export type OrganizationCreateWithoutVouchersInput = {
   products?: Prisma.ProductCreateNestedManyWithoutOrganizationInput
   discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
 }
@@ -1167,6 +1221,7 @@ export type OrganizationUncheckedCreateWithoutVouchersInput = {
   products?: Prisma.ProductUncheckedCreateNestedManyWithoutOrganizationInput
   discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
   taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
+  salesChannels?: Prisma.SalesChannelUncheckedCreateNestedManyWithoutOrganizationInput
   transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
   stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
 }
@@ -1199,6 +1254,7 @@ export type OrganizationUpdateWithoutVouchersInput = {
   products?: Prisma.ProductUpdateManyWithoutOrganizationNestedInput
   discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
 }
@@ -1215,6 +1271,91 @@ export type OrganizationUncheckedUpdateWithoutVouchersInput = {
   products?: Prisma.ProductUncheckedUpdateManyWithoutOrganizationNestedInput
   discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
   taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
+  salesChannels?: Prisma.SalesChannelUncheckedUpdateManyWithoutOrganizationNestedInput
+  transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
+  stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
+}
+
+export type OrganizationCreateWithoutSalesChannelsInput = {
+  id?: string
+  name: string
+  slug: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  members?: Prisma.OrganizationMemberCreateNestedManyWithoutOrganizationInput
+  branches?: Prisma.BranchCreateNestedManyWithoutOrganizationInput
+  categories?: Prisma.ProductCategoryCreateNestedManyWithoutOrganizationInput
+  products?: Prisma.ProductCreateNestedManyWithoutOrganizationInput
+  discounts?: Prisma.DiscountCreateNestedManyWithoutOrganizationInput
+  taxes?: Prisma.TaxCreateNestedManyWithoutOrganizationInput
+  vouchers?: Prisma.VoucherCreateNestedManyWithoutOrganizationInput
+  transactions?: Prisma.TransactionCreateNestedManyWithoutOrganizationInput
+  stockTransfers?: Prisma.StockTransferCreateNestedManyWithoutOrganizationInput
+}
+
+export type OrganizationUncheckedCreateWithoutSalesChannelsInput = {
+  id?: string
+  name: string
+  slug: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  members?: Prisma.OrganizationMemberUncheckedCreateNestedManyWithoutOrganizationInput
+  branches?: Prisma.BranchUncheckedCreateNestedManyWithoutOrganizationInput
+  categories?: Prisma.ProductCategoryUncheckedCreateNestedManyWithoutOrganizationInput
+  products?: Prisma.ProductUncheckedCreateNestedManyWithoutOrganizationInput
+  discounts?: Prisma.DiscountUncheckedCreateNestedManyWithoutOrganizationInput
+  taxes?: Prisma.TaxUncheckedCreateNestedManyWithoutOrganizationInput
+  vouchers?: Prisma.VoucherUncheckedCreateNestedManyWithoutOrganizationInput
+  transactions?: Prisma.TransactionUncheckedCreateNestedManyWithoutOrganizationInput
+  stockTransfers?: Prisma.StockTransferUncheckedCreateNestedManyWithoutOrganizationInput
+}
+
+export type OrganizationCreateOrConnectWithoutSalesChannelsInput = {
+  where: Prisma.OrganizationWhereUniqueInput
+  create: Prisma.XOR<Prisma.OrganizationCreateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedCreateWithoutSalesChannelsInput>
+}
+
+export type OrganizationUpsertWithoutSalesChannelsInput = {
+  update: Prisma.XOR<Prisma.OrganizationUpdateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedUpdateWithoutSalesChannelsInput>
+  create: Prisma.XOR<Prisma.OrganizationCreateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedCreateWithoutSalesChannelsInput>
+  where?: Prisma.OrganizationWhereInput
+}
+
+export type OrganizationUpdateToOneWithWhereWithoutSalesChannelsInput = {
+  where?: Prisma.OrganizationWhereInput
+  data: Prisma.XOR<Prisma.OrganizationUpdateWithoutSalesChannelsInput, Prisma.OrganizationUncheckedUpdateWithoutSalesChannelsInput>
+}
+
+export type OrganizationUpdateWithoutSalesChannelsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  members?: Prisma.OrganizationMemberUpdateManyWithoutOrganizationNestedInput
+  branches?: Prisma.BranchUpdateManyWithoutOrganizationNestedInput
+  categories?: Prisma.ProductCategoryUpdateManyWithoutOrganizationNestedInput
+  products?: Prisma.ProductUpdateManyWithoutOrganizationNestedInput
+  discounts?: Prisma.DiscountUpdateManyWithoutOrganizationNestedInput
+  taxes?: Prisma.TaxUpdateManyWithoutOrganizationNestedInput
+  vouchers?: Prisma.VoucherUpdateManyWithoutOrganizationNestedInput
+  transactions?: Prisma.TransactionUpdateManyWithoutOrganizationNestedInput
+  stockTransfers?: Prisma.StockTransferUpdateManyWithoutOrganizationNestedInput
+}
+
+export type OrganizationUncheckedUpdateWithoutSalesChannelsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  slug?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  members?: Prisma.OrganizationMemberUncheckedUpdateManyWithoutOrganizationNestedInput
+  branches?: Prisma.BranchUncheckedUpdateManyWithoutOrganizationNestedInput
+  categories?: Prisma.ProductCategoryUncheckedUpdateManyWithoutOrganizationNestedInput
+  products?: Prisma.ProductUncheckedUpdateManyWithoutOrganizationNestedInput
+  discounts?: Prisma.DiscountUncheckedUpdateManyWithoutOrganizationNestedInput
+  taxes?: Prisma.TaxUncheckedUpdateManyWithoutOrganizationNestedInput
+  vouchers?: Prisma.VoucherUncheckedUpdateManyWithoutOrganizationNestedInput
   transactions?: Prisma.TransactionUncheckedUpdateManyWithoutOrganizationNestedInput
   stockTransfers?: Prisma.StockTransferUncheckedUpdateManyWithoutOrganizationNestedInput
 }
@@ -1232,6 +1373,7 @@ export type OrganizationCountOutputType = {
   discounts: number
   taxes: number
   vouchers: number
+  salesChannels: number
   transactions: number
   stockTransfers: number
 }
@@ -1244,6 +1386,7 @@ export type OrganizationCountOutputTypeSelect<ExtArgs extends runtime.Types.Exte
   discounts?: boolean | OrganizationCountOutputTypeCountDiscountsArgs
   taxes?: boolean | OrganizationCountOutputTypeCountTaxesArgs
   vouchers?: boolean | OrganizationCountOutputTypeCountVouchersArgs
+  salesChannels?: boolean | OrganizationCountOutputTypeCountSalesChannelsArgs
   transactions?: boolean | OrganizationCountOutputTypeCountTransactionsArgs
   stockTransfers?: boolean | OrganizationCountOutputTypeCountStockTransfersArgs
 }
@@ -1310,6 +1453,13 @@ export type OrganizationCountOutputTypeCountVouchersArgs<ExtArgs extends runtime
 /**
  * OrganizationCountOutputType without action
  */
+export type OrganizationCountOutputTypeCountSalesChannelsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SalesChannelWhereInput
+}
+
+/**
+ * OrganizationCountOutputType without action
+ */
 export type OrganizationCountOutputTypeCountTransactionsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.TransactionWhereInput
 }
@@ -1335,6 +1485,7 @@ export type OrganizationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   discounts?: boolean | Prisma.Organization$discountsArgs<ExtArgs>
   taxes?: boolean | Prisma.Organization$taxesArgs<ExtArgs>
   vouchers?: boolean | Prisma.Organization$vouchersArgs<ExtArgs>
+  salesChannels?: boolean | Prisma.Organization$salesChannelsArgs<ExtArgs>
   transactions?: boolean | Prisma.Organization$transactionsArgs<ExtArgs>
   stockTransfers?: boolean | Prisma.Organization$stockTransfersArgs<ExtArgs>
   _count?: boolean | Prisma.OrganizationCountOutputTypeDefaultArgs<ExtArgs>
@@ -1373,6 +1524,7 @@ export type OrganizationInclude<ExtArgs extends runtime.Types.Extensions.Interna
   discounts?: boolean | Prisma.Organization$discountsArgs<ExtArgs>
   taxes?: boolean | Prisma.Organization$taxesArgs<ExtArgs>
   vouchers?: boolean | Prisma.Organization$vouchersArgs<ExtArgs>
+  salesChannels?: boolean | Prisma.Organization$salesChannelsArgs<ExtArgs>
   transactions?: boolean | Prisma.Organization$transactionsArgs<ExtArgs>
   stockTransfers?: boolean | Prisma.Organization$stockTransfersArgs<ExtArgs>
   _count?: boolean | Prisma.OrganizationCountOutputTypeDefaultArgs<ExtArgs>
@@ -1390,6 +1542,7 @@ export type $OrganizationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     discounts: Prisma.$DiscountPayload<ExtArgs>[]
     taxes: Prisma.$TaxPayload<ExtArgs>[]
     vouchers: Prisma.$VoucherPayload<ExtArgs>[]
+    salesChannels: Prisma.$SalesChannelPayload<ExtArgs>[]
     transactions: Prisma.$TransactionPayload<ExtArgs>[]
     stockTransfers: Prisma.$StockTransferPayload<ExtArgs>[]
   }
@@ -1800,6 +1953,7 @@ export interface Prisma__OrganizationClient<T, Null = never, ExtArgs extends run
   discounts<T extends Prisma.Organization$discountsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$discountsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DiscountPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   taxes<T extends Prisma.Organization$taxesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$taxesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TaxPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   vouchers<T extends Prisma.Organization$vouchersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$vouchersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VoucherPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  salesChannels<T extends Prisma.Organization$salesChannelsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$salesChannelsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SalesChannelPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   transactions<T extends Prisma.Organization$transactionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$transactionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TransactionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   stockTransfers<T extends Prisma.Organization$stockTransfersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Organization$stockTransfersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$StockTransferPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
@@ -2394,6 +2548,30 @@ export type Organization$vouchersArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   distinct?: Prisma.VoucherScalarFieldEnum | Prisma.VoucherScalarFieldEnum[]
+}
+
+/**
+ * Organization.salesChannels
+ */
+export type Organization$salesChannelsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SalesChannel
+   */
+  select?: Prisma.SalesChannelSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SalesChannel
+   */
+  omit?: Prisma.SalesChannelOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SalesChannelInclude<ExtArgs> | null
+  where?: Prisma.SalesChannelWhereInput
+  orderBy?: Prisma.SalesChannelOrderByWithRelationInput | Prisma.SalesChannelOrderByWithRelationInput[]
+  cursor?: Prisma.SalesChannelWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SalesChannelScalarFieldEnum | Prisma.SalesChannelScalarFieldEnum[]
 }
 
 /**

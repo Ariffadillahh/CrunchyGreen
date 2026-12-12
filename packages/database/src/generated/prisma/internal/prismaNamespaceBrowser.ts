@@ -67,6 +67,7 @@ export const ModelName = {
   Discount: 'Discount',
   Tax: 'Tax',
   Voucher: 'Voucher',
+  SalesChannel: 'SalesChannel',
   Refund: 'Refund'
 } as const
 
@@ -216,6 +217,7 @@ export const TransactionScalarFieldEnum = {
   discountId: 'discountId',
   taxId: 'taxId',
   voucherId: 'voucherId',
+  salesChannelId: 'salesChannelId',
   status: 'status',
   subtotal: 'subtotal',
   discountAmount: 'discountAmount',
@@ -229,6 +231,7 @@ export const TransactionScalarFieldEnum = {
   taxRate: 'taxRate',
   voucherCode: 'voucherCode',
   voucherName: 'voucherName',
+  salesChannelName: 'salesChannelName',
   notes: 'notes',
   completedAt: 'completedAt',
   cancelledAt: 'cancelledAt',
@@ -333,6 +336,19 @@ export const VoucherScalarFieldEnum = {
 } as const
 
 export type VoucherScalarFieldEnum = (typeof VoucherScalarFieldEnum)[keyof typeof VoucherScalarFieldEnum]
+
+
+export const SalesChannelScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  code: 'code',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SalesChannelScalarFieldEnum = (typeof SalesChannelScalarFieldEnum)[keyof typeof SalesChannelScalarFieldEnum]
 
 
 export const RefundScalarFieldEnum = {

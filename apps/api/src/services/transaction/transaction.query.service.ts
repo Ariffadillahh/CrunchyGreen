@@ -44,6 +44,10 @@ export const getTransactions = async (
     };
   }
 
+  if (query.salesChannelId) {
+    where.salesChannelId = query.salesChannelId;
+  }
+
   const dateFilter = buildDateRangeFilter(query.startDate, query.endDate);
   if (dateFilter) {
     where.createdAt = dateFilter;
@@ -53,6 +57,7 @@ export const getTransactions = async (
     const keyword = query.search.trim();
     where.OR = [
       { transactionNumber: { contains: keyword, mode: "insensitive" } },
+      { salesChannelName: { contains: keyword, mode: "insensitive" } },
       { notes: { contains: keyword, mode: "insensitive" } },
       {
         items: {
@@ -120,6 +125,13 @@ export const getTransactionReceipt = async (
       id: tx.createdBy.id,
       name: tx.createdBy.name,
     },
+    channel: tx.salesChannelName || tx.salesChannel?.name
+      ? {
+          id: tx.salesChannelId,
+          name: tx.salesChannelName || tx.salesChannel?.name || "",
+          code: tx.salesChannel?.code || null,
+        }
+      : null,
     items: tx.items.map((item) => ({
       productName: item.productName,
       productSku: item.productSku,

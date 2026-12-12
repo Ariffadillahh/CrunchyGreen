@@ -164,6 +164,14 @@ export default function TransactionDetailModal({
               <p className="text-[11px] text-slate-500">
                 {formatDateTime(tx.createdAt)} &bull; Kasir: {tx.createdBy.name}
               </p>
+              {(tx.salesChannelName || tx.salesChannel?.name) && (
+                <p className="text-[11px] text-slate-600 mt-0.5">
+                  Channel:{" "}
+                  <span className="font-semibold text-neutral-900">
+                    {tx.salesChannelName || tx.salesChannel?.name}
+                  </span>
+                </p>
+              )}
             </div>
             <span
               className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${TRANSACTION_STATUS_META[tx.status].className}`}

@@ -27,6 +27,7 @@ export interface TransactionPaymentInputDTO {
 export interface CreateTransactionDTO {
   branchId?: string;
   items: TransactionItemInputDTO[];
+  salesChannelId: string;
   discountId?: string | null;
   taxId?: string | null;
   voucherCode?: string | null;
@@ -75,6 +76,7 @@ export interface GetTransactionsQueryDTO {
   status?: TransactionStatus;
   branchId?: string;
   paymentMethod?: PaymentMethod;
+  salesChannelId?: string;
   startDate?: string;
   endDate?: string;
   createdById?: string;
@@ -82,6 +84,7 @@ export interface GetTransactionsQueryDTO {
 
 export interface GetSalesReportQueryDTO {
   branchId?: string;
+  salesChannelId?: string;
   startDate?: string;
   endDate?: string;
 }
@@ -107,6 +110,11 @@ export const createTransactionSchema = Joi.object({
       "array.min": "Minimal harus ada 1 item dalam transaksi",
       "any.required": "Daftar item wajib diisi",
     }),
+  salesChannelId: Joi.string().uuid().required().messages({
+    "string.guid": "Format salesChannelId tidak valid",
+    "string.empty": "Channel penjualan wajib dipilih",
+    "any.required": "Channel penjualan wajib dipilih",
+  }),
   discountId: Joi.string().uuid().allow(null, "").optional(),
   taxId: Joi.string().uuid().allow(null, "").optional(),
   voucherCode: Joi.string().trim().max(100).allow(null, "").optional(),
@@ -307,6 +315,53 @@ export const updateVoucherSchema = Joi.object({
   endsAt: Joi.date().iso().allow(null, "").optional(),
 });
 
+export interface CreateSalesChannelDTO {
+  name: string;
+  code: string;
+  isActive?: boolean;
+}
+
+export interface UpdateSalesChannelDTO {
+  name?: string;
+  code?: string;
+  isActive?: boolean;
+}
+
+export const createSalesChannelSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).required().messages({
+    "string.empty": "Nama channel wajib diisi",
+    "any.required": "Nama channel wajib diisi",
+  }),
+  code: Joi.string()
+    .trim()
+    .min(2)
+    .max(50)
+    .pattern(/^[A-Za-z0-9_-]+$/)
+    .required()
+    .messages({
+      "string.empty": "Kode channel wajib diisi",
+      "string.pattern.base":
+        "Kode channel hanya boleh berisi huruf, angka, underscore, atau strip",
+      "any.required": "Kode channel wajib diisi",
+    }),
+  isActive: Joi.boolean().optional(),
+});
+
+export const updateSalesChannelSchema = Joi.object({
+  name: Joi.string().trim().min(1).max(100).optional(),
+  code: Joi.string()
+    .trim()
+    .min(2)
+    .max(50)
+    .pattern(/^[A-Za-z0-9_-]+$/)
+    .optional()
+    .messages({
+      "string.pattern.base":
+        "Kode channel hanya boleh berisi huruf, angka, underscore, atau strip",
+    }),
+  isActive: Joi.boolean().optional(),
+});
+
 export interface BulkTransactionItemInput {
   productId: string;
   quantity: number;
@@ -322,6 +377,8 @@ export interface BulkTransactionPaymentInput {
 export interface BulkTransactionEntryDTO {
   date?: string | null;
   items: BulkTransactionItemInput[];
+  salesChannelId?: string | null;
+  salesChannelCode?: string | null;
   discountId?: string | null;
   taxId?: string | null;
   voucherCode?: string | null;
@@ -355,6 +412,8 @@ export const bulkCreateTransactionsSchema =
               }),
             )
             .required(),
+          salesChannelId: Joi.string().uuid().optional().allow("", null),
+          salesChannelCode: Joi.string().trim().max(50).optional().allow("", null),
           discountId: Joi.string().trim().optional().allow("", null),
           taxId: Joi.string().trim().optional().allow("", null),
           voucherCode: Joi.string().trim().optional().allow("", null),

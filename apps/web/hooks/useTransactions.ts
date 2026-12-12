@@ -6,6 +6,7 @@ import {
   CancelTransactionPayload,
   CreateDiscountPayload,
   CreateRefundPayload,
+  CreateSalesChannelPayload,
   CreateTaxPayload,
   CreateTransactionPayload,
   CreateVoucherPayload,
@@ -285,6 +286,34 @@ export const usePromotionMutations = () => {
     onSuccess: invalidate,
   });
 
+  const createSalesChannel = useMutation({
+    mutationFn: (payload: CreateSalesChannelPayload) =>
+      transactionService.createSalesChannel(payload),
+    onSuccess: invalidate,
+  });
+
+  const toggleSalesChannel = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) =>
+      transactionService.toggleSalesChannel(id, isActive),
+    onSuccess: invalidate,
+  });
+
+  const updateSalesChannel = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Partial<CreateSalesChannelPayload>;
+    }) => transactionService.updateSalesChannel(id, payload),
+    onSuccess: invalidate,
+  });
+
+  const deleteSalesChannel = useMutation({
+    mutationFn: (id: string) => transactionService.deleteSalesChannel(id),
+    onSuccess: invalidate,
+  });
+
   return {
     createDiscount,
     toggleDiscount,
@@ -298,6 +327,10 @@ export const usePromotionMutations = () => {
     toggleVoucher,
     updateVoucher,
     deleteVoucher,
+    createSalesChannel,
+    toggleSalesChannel,
+    updateSalesChannel,
+    deleteSalesChannel,
   };
 };
 

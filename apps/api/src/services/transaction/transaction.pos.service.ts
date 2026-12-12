@@ -12,10 +12,11 @@ export const getPosOptions = async (user?: TransactionUserContext) => {
   const access = await resolveUserAccess(user);
   const now = new Date();
 
-  const [discounts, taxes, allBranches] = await Promise.all([
+  const [discounts, taxes, allBranches, channels] = await Promise.all([
     transactionRepo.findActiveDiscounts(access.organizationId, now),
     transactionRepo.findActiveTaxes(access.organizationId),
     transactionRepo.findActiveBranchesByOrganization(access.organizationId),
+    transactionRepo.findActiveSalesChannels(access.organizationId),
   ]);
 
   const branches = access.isOrgAdminOrOwner
@@ -26,6 +27,11 @@ export const getPosOptions = async (user?: TransactionUserContext) => {
 
   return {
     branches,
+    channels: channels.map((c) => ({
+      id: c.id,
+      name: c.name,
+      code: c.code,
+    })),
     discounts: discounts.map((d) => ({
       id: d.id,
       name: d.name,

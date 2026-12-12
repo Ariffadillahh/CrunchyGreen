@@ -51,6 +51,22 @@ export const createTransaction = async (
       throw new AppError("Cabang tidak ditemukan atau sedang tidak aktif", 404);
     }
 
+    const salesChannel = await tx.salesChannel.findFirst({
+      where: {
+        id: dto.salesChannelId,
+        organizationId,
+        isActive: true,
+      },
+      select: { id: true, name: true, code: true },
+    });
+
+    if (!salesChannel) {
+      throw new AppError(
+        "Channel penjualan tidak ditemukan atau sedang tidak aktif",
+        400,
+      );
+    }
+
     const branchProducts = await tx.branchProduct.findMany({
       where: {
         branchId,
@@ -302,6 +318,7 @@ export const createTransaction = async (
         discountId,
         taxId,
         voucherId,
+        salesChannelId: salesChannel.id,
         status: transactionStatus,
         subtotal,
         discountAmount,
@@ -315,6 +332,7 @@ export const createTransaction = async (
         taxRate,
         voucherCode,
         voucherName,
+        salesChannelName: salesChannel.name,
         notes: dto.notes?.trim() || null,
         completedAt: isFullyPaid ? now : null,
         items: {
@@ -375,8 +393,8 @@ export const bulkCreateTransactions = async (
     ),
   );
 
-  // 1. Validasi cabang & ambil katalog produk cabang sebelum masuk transaksi DB
-  const [branch, branchProducts] = await Promise.all([
+  // 1. Validasi cabang, channel & ambil katalog produk cabang sebelum masuk transaksi DB
+  const [branch, branchProducts, orgChannels] = await Promise.all([
     prisma.branch.findFirst({
       where: { id: branchId, organizationId, isActive: true },
       select: { id: true, code: true, name: true },
@@ -398,11 +416,25 @@ export const bulkCreateTransactions = async (
         },
       },
     }),
+    prisma.salesChannel.findMany({
+      where: { organizationId },
+      select: { id: true, name: true, code: true, isActive: true },
+    }),
   ]);
 
   if (!branch) {
     throw new AppError("Cabang tidak ditemukan atau sedang tidak aktif", 404);
   }
+
+  const channelById = new Map(orgChannels.map((c) => [c.id, c]));
+  const channelByCode = new Map(
+    orgChannels.map((c) => [c.code.toUpperCase(), c]),
+  );
+  const defaultOfflineChannel =
+    channelByCode.get("OFFLINE") ||
+    orgChannels.find((c) => c.isActive) ||
+    orgChannels[0] ||
+    null;
 
   const bpMap = new Map(branchProducts.map((bp) => [bp.productId, bp]));
   const cleanBranchCode = branch.code
@@ -417,6 +449,8 @@ export const bulkCreateTransactions = async (
     branchId: string;
     createdById: string;
     transactionNumber: string;
+    salesChannelId: string | null;
+    salesChannelName: string | null;
     status: TransactionStatus;
     subtotal: number;
     discountAmount: number;
@@ -550,12 +584,21 @@ export const bulkCreateTransactions = async (
 
     const transactionId = randomUUID();
 
+    const resolvedChannel =
+      (entry.salesChannelId ? channelById.get(entry.salesChannelId) : undefined) ||
+      (entry.salesChannelCode
+        ? channelByCode.get(entry.salesChannelCode.trim().toUpperCase())
+        : undefined) ||
+      defaultOfflineChannel;
+
     transactionsToInsert.push({
       id: transactionId,
       organizationId,
       branchId: branch.id,
       createdById: access.userId,
       transactionNumber,
+      salesChannelId: resolvedChannel?.id ?? null,
+      salesChannelName: resolvedChannel?.name ?? null,
       status: transactionStatus,
       subtotal,
       discountAmount: 0,

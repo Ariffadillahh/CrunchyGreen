@@ -118,6 +118,13 @@ export const findActiveTaxes = (organizationId: string) => {
   });
 };
 
+export const findActiveSalesChannels = (organizationId: string) => {
+  return prisma.salesChannel.findMany({
+    where: { organizationId, isActive: true },
+    orderBy: { name: "asc" },
+  });
+};
+
 export const findVoucherByCode = (organizationId: string, code: string) => {
   return prisma.voucher.findFirst({
     where: {
@@ -136,6 +143,9 @@ export const transactionDetailInclude = {
   },
   createdBy: {
     select: { id: true, name: true, email: true },
+  },
+  salesChannel: {
+    select: { id: true, name: true, code: true },
   },
   items: {
     orderBy: { createdAt: "asc" as const },
@@ -161,6 +171,7 @@ export const findTransactionsPaginated = async (
       include: {
         branch: { select: { id: true, name: true, code: true } },
         createdBy: { select: { id: true, name: true, email: true } },
+        salesChannel: { select: { id: true, name: true, code: true } },
         payments: {
           select: {
             id: true,
@@ -227,6 +238,7 @@ export const findTransactionsForReport = (
     where,
     include: {
       branch: { select: { id: true, name: true, code: true } },
+      salesChannel: { select: { id: true, name: true, code: true } },
       items: {
         select: {
           productId: true,

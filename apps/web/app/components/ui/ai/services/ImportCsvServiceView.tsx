@@ -17,7 +17,10 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useImportCsv } from "@/hooks/useAi";
-import { useBulkCreateTransactions } from "@/hooks/useTransactions";
+import {
+  useBulkCreateTransactions,
+  usePosOptions,
+} from "@/hooks/useTransactions";
 import { ImportCsvResult } from "@/types/aiTypes";
 
 interface ImportCsvServiceViewProps {
@@ -26,7 +29,7 @@ interface ImportCsvServiceViewProps {
   onBackToCategorize: () => void;
 }
 
-type ChannelOption = "" | "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+type ChannelOption = string;
 
 interface StoredImportCsvState {
   fileName: string | null;
@@ -112,6 +115,8 @@ export default function ImportCsvServiceView({
 
   const { fileName, fileSize, channelOverride, result, createdIndexes } =
     activeState;
+  const { data: posOptions } = usePosOptions();
+  const availableChannels = posOptions?.channels ?? [];
 
   const updateState = (next: StoredImportCsvState) => {
     setOverridesByKey((prev) => ({ ...prev, [storageKey]: next }));
@@ -210,21 +215,31 @@ export default function ImportCsvServiceView({
     try {
       await bulkCreateTransactions({
         branchId,
-        transactions: validIncomeRows.map(({ row }) => ({
-          date: row.date,
-          items: row.items.map((item) => ({
-            productId: item.productId,
-            quantity: item.qty,
-          })),
-          notes: `[${row.channel}] AI Import CSV (${row.date})`,
-          payments: [
-            {
-              method: row.paymentMethod,
-              amount: row.totalAmount,
-              status: "SUCCESS",
-            },
-          ],
-        })),
+        transactions: validIncomeRows.map(({ row }) => {
+          const rowCode = row.channel.trim().toUpperCase();
+          const matchedChannel = availableChannels.find(
+            (c) =>
+              c.code.toUpperCase() === rowCode ||
+              c.name.trim().toUpperCase() === rowCode,
+          );
+          return {
+            date: row.date,
+            salesChannelId: matchedChannel?.id ?? null,
+            salesChannelCode: rowCode,
+            items: row.items.map((item) => ({
+              productId: item.productId,
+              quantity: item.qty,
+            })),
+            notes: `[${row.channel}] AI Import CSV (${row.date})`,
+            payments: [
+              {
+                method: row.paymentMethod,
+                amount: row.totalAmount,
+                status: "SUCCESS",
+              },
+            ],
+          };
+        }),
       });
 
       updateState({
@@ -342,10 +357,20 @@ export default function ImportCsvServiceView({
               className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
             >
               <option value="">Deteksi Otomatis dari File</option>
-              <option value="OFFLINE">OFFLINE (Kasir Toko)</option>
-              <option value="SHOPEE">SHOPEE</option>
-              <option value="GRAB">GRAB</option>
-              <option value="WHATSAPP">WHATSAPP</option>
+              {availableChannels.length > 0 ? (
+                availableChannels.map((ch) => (
+                  <option key={ch.id} value={ch.code}>
+                    {ch.name} ({ch.code})
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="OFFLINE">OFFLINE (Kasir Toko)</option>
+                  <option value="SHOPEE">SHOPEE</option>
+                  <option value="GRAB">GRAB</option>
+                  <option value="WHATSAPP">WHATSAPP</option>
+                </>
+              )}
             </select>
           </div>
 
