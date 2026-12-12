@@ -2,8 +2,9 @@
 
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { X, LogOut, Leaf, ChevronLeft, ChevronRight } from "lucide-react";
+import { X, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLogout } from "@/hooks/useAuth";
 import { useTransactions } from "@/hooks/useTransactions";
 import { SIDEBAR_MENU } from "@/lib/sidebarMenu";
@@ -181,9 +182,13 @@ export default function Sidebar() {
           onClick={() => setIsMobileOpen(false)}
           title="Crunchy Green"
         >
-          <div className="flex items-center justify-center w-8 h-8 rounded-xl bg-[#222222] text-white shadow-xs shrink-0 transition-transform duration-150 group-hover:scale-105">
-            <Leaf className="w-4 h-4 stroke-[2.2]" />
-          </div>
+          <Image
+            src="/cg-logo.webp"
+            alt="Crunchy Green"
+            width={36}
+            height={36}
+            className="w-9 h-9 rounded-full object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
+          />
 
           {!collapsed && (
             <span className="font-bold text-neutral-900 text-base tracking-tight truncate">
