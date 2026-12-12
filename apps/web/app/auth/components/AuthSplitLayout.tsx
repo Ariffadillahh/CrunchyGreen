@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Leaf } from "lucide-react";
+import Image from "next/image";
 
 interface AuthSplitLayoutProps {
   children: React.ReactNode;
@@ -15,9 +15,13 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
         <div className="pointer-events-none absolute bottom-0 right-0 w-96 h-96 rounded-full bg-amber-200/5 blur-3xl" />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-white/10 border border-white/10 text-white">
-            <Leaf className="w-5 h-5 stroke-[2.2]" />
-          </div>
+          <Image
+            src="/cg-logo.webp"
+            alt="Crunchy Green"
+            width={36}
+            height={36}
+            className="w-9 h-9 rounded-full object-contain bg-white/95 p-0.5"
+          />
           <span className="text-sm font-semibold tracking-wider uppercase text-neutral-300">
             Crunchy Green
           </span>
@@ -47,9 +51,13 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
 
       <div className="flex flex-col justify-center min-h-screen bg-white text-slate-900 px-6 py-12 sm:px-12 lg:px-20 xl:px-28">
         <div className="flex items-center justify-center gap-2.5 mb-8 lg:hidden">
-          <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#222222] text-white">
-            <Leaf className="w-4 h-4 stroke-[2.2]" />
-          </div>
+          <Image
+            src="/cg-logo.webp"
+            alt="Crunchy Green"
+            width={32}
+            height={32}
+            className="w-8 h-8 rounded-full object-contain"
+          />
           <span className="text-sm font-bold tracking-wide text-slate-900">
             Crunchy Green
           </span>

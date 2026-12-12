@@ -9,6 +9,11 @@ const inter = Inter({ subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "Crunchy Green",
   description: "Multi-Branch POS & Operations System",
+  icons: {
+    icon: "/cg-logo.webp",
+    shortcut: "/cg-logo.webp",
+    apple: "/cg-logo.webp",
+  },
 };
 
 export default function RootLayout({
