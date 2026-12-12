@@ -9,7 +9,23 @@ pinned: false
 
 # CrunchyGreen AI Service
 
-Microservice FastAPI untuk klasifikasi kategori transaksi kasir CrunchyGreen menggunakan model lokal (`TfidfVectorizer` + `LinearSVC`) dan integrasi layanan AI.
+Microservice FastAPI untuk otomasi pencatatan transaksi kasir, impor laporan penjualan, dan ringkasan keuangan eksekutif pada sistem POS multi-cabang **CrunchyGreen** menggunakan kombinasi model ML lokal (`TfidfVectorizer` + `LinearSVC`) dan LLM (Google Gemini / OpenRouter).
+
+## Permasalahan yang Diselesaikan
+
+Dalam operasional harian UMKM F&B multi-cabang seperti CrunchyGreen, pencatatan transaksi sering menghadapi tiga kendala utama:
+1. **Catatan kasir berbentuk teks bebas (unstructured text):** Kasir atau admin sering mencatat transaksi secara cepat dengan singkatan informal (mis. `"2x Crispy Jamur Balado + Es Teh Manis"`, `"beli tepung sm butter 250rb tf bca"`), sehingga sulit langsung dikelompokkan ke kategori pemasukan/pengeluaran, dicocokkan ke katalog produk & stok cabang, maupun dihitung nominalnya.
+2. **Format ekspor CSV/XLSX marketplace yang beragam:** Laporan penjualan dari Shopee, Grab, GoFood, atau POS offline memiliki nama header kolom yang berbeda-beda sehingga membutuhkan pemetaan kolom otomatis sebelum masuk ke database.
+3. **Rekap & insight keuangan manual:** Pemilik usaha membutuhkan ringkasan arus kas periodik dan rekomendasi operasional yang cepat tanpa harus menganalisis tabel transaksi secara manual.
+
+## Sumber Data, API, dan Library yang Digunakan
+
+- **Dataset Training & Referensi:** `dataset/Dummy_Dataset_Crunchy_Green_Asah2026.xlsx` (sheet `Transaksi_Harian`, `Sample_Catatan_AE`, dan `Daftar_Menu_Produk` yang disediakan oleh tim Data Science Asah 2026).
+- **Database Katalog Produk:** PostgreSQL (Supabase) melalui tabel `Product` dan `BranchProduct` (akses read-only).
+- **API Model Generatif (LLM):**
+  - [Google Gemini API](https://ai.google.dev/) (`gemini-3.5-flash-lite` & `gemini-3.5-flash` via `google-genai`)
+  - [OpenRouter API](https://openrouter.ai/) / DeepSeek OpenAI-compatible API sebagai fallback chain
+- **Library Utama (`requirements.txt`):** `fastapi`, `uvicorn`, `pydantic`, `pydantic-settings`, `scikit-learn`, `joblib`, `pandas`, `openpyxl`, `google-genai`, `httpx`, `psycopg[binary]`.
 
 ## Evaluasi & Komparasi Model Lokal
 
@@ -28,9 +44,8 @@ Eksperimen pada [model_comparison.ipynb](experiments/model_comparison.ipynb) men
 |---|---|---|---|
 | `GET` | `/` | - | Metadata service & link dokumentasi |
 | `GET` | `/health` | - | Status service, kesiapan model lokal, dan konfigurasi LLM |
-| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Prediksi kategori & `type` (`INCOME`/`EXPENSE`) untuk 1 catatan |
-| `POST` | `/api/v1/ai/categorize/batch` | `X-API-Key` | Prediksi kategori secara batch (maks. 200 teks) |
-| `POST` | `/api/v1/ai/import-csv` | `X-API-Key` | Mapping kolom CSV/XLSX (1x LLM) + kategorisasi batch (`.joblib`) + opsional `catalog` menu matcher |
+| `POST` | `/api/v1/ai/categorize` | `X-API-Key` | Kategorisasi 1–200 catatan transaksi (`INCOME`/`EXPENSE`), ekstraksi item, pencocokan katalog DB & validasi stok cabang |
+| `POST` | `/api/v1/ai/import-csv` | `X-API-Key` | Mapping kolom CSV/XLSX (1x LLM) + kategorisasi batch (`.joblib`) + pencocokan katalog & harga cabang DB (tanpa cek stok) + `totalAmount` |
 | `POST` | `/api/v1/ai/financial-summary` | `X-API-Key` | Ringkasan arus kas & rekomendasi operasional eksekutif via LLM |
 
 ## Arsitektur LLM Multi-Provider (Track B)

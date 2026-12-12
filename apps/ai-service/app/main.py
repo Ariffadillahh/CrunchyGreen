@@ -381,7 +381,7 @@ async def import_csv(
     ),
     channel: str | None = Form(
         default=None,
-        description="Opsional. Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).",
+        description="Opsional. Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (mis. `OFFLINE`, `SHOPEE`, `GRAB`, `WHATSAPP`, `GOJEK`, dll.).",
         examples=["SHOPEE"],
     ),
     categorizer: LocalCategorizer = Depends(get_categorizer),

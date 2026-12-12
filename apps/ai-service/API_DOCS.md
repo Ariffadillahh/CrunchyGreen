@@ -144,7 +144,7 @@ Setiap item di dalam `results` memiliki struktur:
 | --- | --- | --- |
 | `type` | `"INCOME" \| "EXPENSE"` | Tipe transaksi hasil prediksi. |
 | `category` | `string` | Kategori hasil prediksi (mis. `"Penjualan Produk"`, `"Pembelian Bahan Baku"`). |
-| `channel` | `"OFFLINE" \| "SHOPEE" \| "GRAB" \| "WHATSAPP"` | Channel penjualan yang terdeteksi. |
+| `channel` | `string` | Channel penjualan dinamis yang terdeteksi (mis. `"OFFLINE"`, `"SHOPEE"`, `"GRAB"`, `"WHATSAPP"`, `"GOJEK"`, dll.). |
 | `paymentMethod` | `"CASH" \| "QRIS" \| "TRANSFER"` | Metode pembayaran yang terdeteksi. |
 | `totalAmount` | `integer` | Total nominal transaksi dalam Rupiah (`sum(subtotal)` untuk `INCOME`, nominal teks untuk `EXPENSE`). |
 | `items` | `object[]` | Item yang cocok dengan katalog DB (`productId`, `productName`, `qty`, `unitPrice`, `subtotal`). |
@@ -216,7 +216,7 @@ Mengunggah file laporan transaksi merchant/POS (`.csv` atau `.xlsx`), memetakan 
 | --- | --- | --- | --- |
 | `file` | `File` (`.csv` / `.xlsx`) | Ya | File laporan transaksi merchant/POS. |
 | `branchId` | `string` | Ya | ID cabang (`Branch.id`) untuk mengambil katalog produk aktif dan harga cabang dari database. |
-| `channel` | `string` | Tidak | Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`). |
+| `channel` | `string` | Tidak | Override sales channel untuk seluruh baris jika kolom channel tidak ada di file (mis. `OFFLINE`, `SHOPEE`, `GRAB`, `WHATSAPP`, `GOJEK`, dll.). |
 
 **Contoh Request (`curl` `multipart/form-data`):**
 
@@ -257,7 +257,7 @@ Detail item di dalam `results`:
 | `date` | `string` | Tanggal transaksi ternormalisasi (`YYYY-MM-DD`). |
 | `type` | `"INCOME" \| "EXPENSE"` | Tipe transaksi hasil prediksi. |
 | `category` | `string` | Kategori hasil prediksi model lokal. |
-| `channel` | `"OFFLINE" \| "SHOPEE" \| "GRAB" \| "WHATSAPP"` | Channel penjualan. |
+| `channel` | `string` | Channel penjualan dinamis (mis. `"OFFLINE"`, `"SHOPEE"`, `"GRAB"`, `"WHATSAPP"`, `"GOJEK"`, dll.). |
 | `paymentMethod` | `"CASH" \| "QRIS" \| "TRANSFER"` | Metode pembayaran. |
 | `totalAmount` | `integer` | Total nominal transaksi dalam Rupiah (`sum(subtotal)` DB untuk `INCOME`, nominal CSV untuk `EXPENSE`). |
 | `items` | `object[]` | Item yang cocok dengan katalog DB (`productId`, `productName`, `qty`, `unitPrice`, `subtotal`). |
