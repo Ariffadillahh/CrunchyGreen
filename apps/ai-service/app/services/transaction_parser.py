@@ -22,7 +22,7 @@ from app.schemas import (
 )
 from app.services.catalog_db import BranchProductItem
 from app.services.categorizer import LocalCategorizer
-from app.services.csv_importer import _match_catalog_product
+from app.services.csv_importer import _match_catalog_product, _normalize_channel
 from app.services.llm_client import generate_structured
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 _LLM_CHUNK_SIZE = 25
 
 _CHANNEL_NOISE_RE = re.compile(
-    r"\b(shopee|shopeefood|grab|grabfood|gojek|gofood|whatsapp|wa|offline|cash|tunai|qris|gopay|shopeepay|ovo|transfer|tf|bca|mandiri|bri|bni)\b",
+    r"\b(shopee|shopeefood|grab|grabfood|gojek|gofood|tokopedia|tiktok|lazada|blibli|whatsapp|wa|offline|cash|tunai|qris|gopay|shopeepay|ovo|transfer|tf|bca|mandiri|bri|bni)\b",
     flags=re.IGNORECASE,
 )
 _AMOUNT_TOKEN_RE = re.compile(
@@ -43,8 +43,16 @@ def _detect_channel(text: str) -> SalesChannelType:
     upper = text.upper()
     if "SHOPEE" in upper:
         return "SHOPEE"
-    if "GRAB" in upper or "GOJEK" in upper or "GOFOOD" in upper:
+    if "GRAB" in upper:
         return "GRAB"
+    if "GOFOOD" in upper:
+        return "GOFOOD"
+    if "GOJEK" in upper:
+        return "GOJEK"
+    if "TOKOPEDIA" in upper:
+        return "TOKOPEDIA"
+    if "TIKTOK" in upper:
+        return "TIKTOK"
     if re.search(r"\b(WHATSAPP|WA)\b", upper):
         return "WHATSAPP"
     return "OFFLINE"
@@ -164,8 +172,8 @@ def _extract_chunk_with_llm_or_fallback(
         "Kamu adalah AI parser transaksi untuk POS UMKM F&B CrunchyGreen. "
         "Untuk setiap entri pada daftar catatan kasir, ekstrak objek dengan field:\n"
         "- index: integer sesuai `index` pada input.\n"
-        "- channel: salah satu dari OFFLINE, SHOPEE, GRAB, WHATSAPP (default OFFLINE).\n"
-        "- paymentMethod: salah satu dari CASH, QRIS, TRANSFER (default CASH untuk OFFLINE/WHATSAPP, TRANSFER untuk SHOPEE/GRAB jika tidak disebut).\n"
+        "- channel: nama channel penjualan dalam huruf kapital (mis. OFFLINE, SHOPEE, GRAB, WHATSAPP, GOJEK, GOFOOD, TOKOPEDIA, TIKTOK, dll.; default OFFLINE).\n"
+        "- paymentMethod: salah satu dari CASH, QRIS, TRANSFER (default CASH untuk OFFLINE/WHATSAPP, TRANSFER untuk marketplace/ojol jika tidak disebut).\n"
         "- items: jika type=INCOME, pecah setiap item beserta qty (minimal 1) dan cocokkan ke katalog produk cabang di bawah. "
         "Isi productId dengan id dari katalog jika cocok, atau null jika tidak ada di katalog. Jika type=EXPENSE, isi items=[].\n"
         "- expenseAmount: jika type=EXPENSE, ekstrak total nominal Rupiah (bilangan bulat, 0 jika tidak disebut). Jika type=INCOME, isi 0.\n\n"
@@ -215,12 +223,13 @@ def _build_categorize_result(
     by_id: dict[str, BranchProductItem],
     catalog_items: list[CatalogProductItem],
 ) -> CategorizeResult:
+    channel = _normalize_channel(extraction.channel, None)
     if tx_type == "EXPENSE":
         expense_amount = extraction.expenseAmount or _extract_expense_amount(text)
         return CategorizeResult(
             type="EXPENSE",
             category=category,
-            channel=extraction.channel,
+            channel=channel,
             paymentMethod=extraction.paymentMethod,
             totalAmount=max(0, expense_amount),
             items=[],
@@ -291,7 +300,7 @@ def _build_categorize_result(
     return CategorizeResult(
         type="INCOME",
         category=category,
-        channel=extraction.channel,
+        channel=channel,
         paymentMethod=extraction.paymentMethod,
         totalAmount=total_amount,
         items=items,
