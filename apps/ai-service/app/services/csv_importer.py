@@ -27,7 +27,7 @@ from app.services.catalog_db import BranchProductItem
 from app.services.categorizer import LocalCategorizer, infer_transaction_type
 from app.services.llm_client import generate_structured, get_menu_context
 
-_ALLOWED_CHANNELS: set[str] = set(get_args(SalesChannelType))
+_DEFAULT_CHANNELS: set[str] = {"OFFLINE", "SHOPEE", "GRAB", "WHATSAPP"}
 
 
 def _mock_column_mapping(columns: list[str]) -> CsvColumnMapping:
@@ -181,17 +181,21 @@ def _parse_date(value: Any) -> str:
 def _normalize_channel(raw_value: Any, fallback_channel: str | None) -> SalesChannelType:
     candidate = str(raw_value).strip() if not pd.isna(raw_value) else ""
     if not candidate and fallback_channel:
-        candidate = fallback_channel.strip()
+        cleaned_fallback = re.sub(r"[^A-Z0-9_-]+", "_", fallback_channel.strip().upper()).strip("_")
+        return cleaned_fallback or "OFFLINE"
     upper = candidate.upper()
+    if not upper:
+        return "OFFLINE"
     if "SHOPEE" in upper:
         return "SHOPEE"
-    if "GRAB" in upper or "GOJEK" in upper or "GOFOOD" in upper:
+    if "GRAB" in upper:
         return "GRAB"
-    if "WHATSAPP" in upper or "WA" in upper:
+    if "WHATSAPP" in upper or upper == "WA":
         return "WHATSAPP"
-    if upper in _ALLOWED_CHANNELS:
-        return upper  # type: ignore[return-value]
-    return "OFFLINE"
+    if upper in _DEFAULT_CHANNELS:
+        return upper
+    cleaned = re.sub(r"[^A-Z0-9_-]+", "_", upper).strip("_")
+    return cleaned or "OFFLINE"
 
 
 def _normalize_payment_method(raw_value: Any, channel: str) -> PaymentMethodType:

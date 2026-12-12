@@ -3,9 +3,11 @@ import { DiscountType } from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import {
   CreateDiscountDTO,
+  CreateSalesChannelDTO,
   CreateTaxDTO,
   CreateVoucherDTO,
   UpdateDiscountDTO,
+  UpdateSalesChannelDTO,
   UpdateTaxDTO,
   UpdateVoucherDTO,
 } from "../../schema/transaction.schema.js";
@@ -36,7 +38,7 @@ const parseOptionalDate = (value?: string | null): Date | null | undefined => {
 export const getPromotions = async (user?: TransactionUserContext) => {
   const access = await requireOrgAdminAccess(user);
 
-  const [discounts, taxes, vouchers] = await Promise.all([
+  const [discounts, taxes, vouchers, channels] = await Promise.all([
     prisma.discount.findMany({
       where: { organizationId: access.organizationId },
       orderBy: { createdAt: "desc" },
@@ -46,6 +48,10 @@ export const getPromotions = async (user?: TransactionUserContext) => {
       orderBy: { createdAt: "desc" },
     }),
     prisma.voucher.findMany({
+      where: { organizationId: access.organizationId },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.salesChannel.findMany({
       where: { organizationId: access.organizationId },
       orderBy: { createdAt: "desc" },
     }),
@@ -68,6 +74,7 @@ export const getPromotions = async (user?: TransactionUserContext) => {
         ? toNumber(v.maxDiscountAmount)
         : null,
     })),
+    channels,
   };
 };
 
@@ -323,4 +330,95 @@ export const deleteVoucher = async (
   }
 
   await prisma.voucher.delete({ where: { id: existing.id } });
+};
+
+export const createSalesChannel = async (
+  user: TransactionUserContext | undefined,
+  dto: CreateSalesChannelDTO,
+) => {
+  const access = await requireOrgAdminAccess(user);
+  const normalizedCode = dto.code.trim().toUpperCase();
+
+  const duplicate = await prisma.salesChannel.findUnique({
+    where: {
+      organizationId_code: {
+        organizationId: access.organizationId,
+        code: normalizedCode,
+      },
+    },
+  });
+  if (duplicate) {
+    throw new AppError(
+      `Kode channel "${normalizedCode}" sudah digunakan`,
+      409,
+    );
+  }
+
+  return prisma.salesChannel.create({
+    data: {
+      organizationId: access.organizationId,
+      name: dto.name.trim(),
+      code: normalizedCode,
+      isActive: dto.isActive ?? true,
+    },
+  });
+};
+
+export const updateSalesChannel = async (
+  user: TransactionUserContext | undefined,
+  channelId: string,
+  dto: UpdateSalesChannelDTO,
+) => {
+  const access = await requireOrgAdminAccess(user);
+  const existing = await prisma.salesChannel.findFirst({
+    where: { id: channelId, organizationId: access.organizationId },
+  });
+  if (!existing) {
+    throw new AppError("Channel penjualan tidak ditemukan", 404);
+  }
+
+  let normalizedCode: string | undefined;
+  if (dto.code !== undefined) {
+    normalizedCode = dto.code.trim().toUpperCase();
+    if (normalizedCode !== existing.code) {
+      const duplicate = await prisma.salesChannel.findUnique({
+        where: {
+          organizationId_code: {
+            organizationId: access.organizationId,
+            code: normalizedCode,
+          },
+        },
+      });
+      if (duplicate) {
+        throw new AppError(
+          `Kode channel "${normalizedCode}" sudah digunakan`,
+          409,
+        );
+      }
+    }
+  }
+
+  return prisma.salesChannel.update({
+    where: { id: existing.id },
+    data: {
+      ...(dto.name !== undefined && { name: dto.name.trim() }),
+      ...(normalizedCode !== undefined && { code: normalizedCode }),
+      ...(dto.isActive !== undefined && { isActive: dto.isActive }),
+    },
+  });
+};
+
+export const deleteSalesChannel = async (
+  user: TransactionUserContext | undefined,
+  channelId: string,
+) => {
+  const access = await requireOrgAdminAccess(user);
+  const existing = await prisma.salesChannel.findFirst({
+    where: { id: channelId, organizationId: access.organizationId },
+  });
+  if (!existing) {
+    throw new AppError("Channel penjualan tidak ditemukan", 404);
+  }
+
+  await prisma.salesChannel.delete({ where: { id: existing.id } });
 };

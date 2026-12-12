@@ -15,6 +15,7 @@ import {
 import toast from "react-hot-toast";
 import {
   useCreateTransaction,
+  usePosOptions,
   useValidateVoucher,
 } from "@/hooks/useTransactions";
 import { CategorizeTransactionResult, StockWarningItem } from "@/types/aiTypes";
@@ -55,6 +56,28 @@ export default function AiTransactionActionCard({
   isCreated,
   onSuccessCreate,
 }: AiTransactionActionCardProps) {
+  const { data: posOptions } = usePosOptions();
+  const availableChannels = useMemo(
+    () => posOptions?.channels ?? [],
+    [posOptions?.channels],
+  );
+  const matchedChannelId = useMemo(() => {
+    const code = result.channel.trim().toUpperCase();
+    return (
+      availableChannels.find(
+        (c) =>
+          c.code.toUpperCase() === code ||
+          c.name.trim().toUpperCase() === code,
+      )?.id ??
+      availableChannels.find((c) => c.code.toUpperCase() === "OFFLINE")?.id ??
+      availableChannels[0]?.id ??
+      ""
+    );
+  }, [availableChannels, result.channel]);
+
+  const [manualChannelId, setManualChannelId] = useState<string>("");
+  const selectedChannelId = manualChannelId || matchedChannelId;
+
   const [selectedDiscountId, setSelectedDiscountId] = useState<string>("");
   const [selectedTaxId, setSelectedTaxId] = useState<string>(
     taxes[0]?.id ?? "",
@@ -239,9 +262,14 @@ export default function AiTransactionActionCard({
       toast.error("Tidak ada produk valid untuk dibuatkan transaksi.");
       return;
     }
+    if (!selectedChannelId) {
+      toast.error("Channel penjualan wajib dipilih.");
+      return;
+    }
 
     const payload: CreateTransactionPayload = {
       branchId,
+      salesChannelId: selectedChannelId,
       items: result.items.map((item) => ({
         productId: item.productId,
         quantity: item.qty,
@@ -275,10 +303,28 @@ export default function AiTransactionActionCard({
       {/* Channel, Metode Pembayaran & Toggle Promo/Pajak */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
-            <Store className="w-3 h-3 text-slate-500" />
-            {result.channel}
-          </span>
+          {availableChannels.length > 0 && !isCreated ? (
+            <label className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
+              <Store className="w-3 h-3 text-slate-500 shrink-0" />
+              <select
+                value={selectedChannelId}
+                onChange={(e) => setManualChannelId(e.target.value)}
+                className="bg-transparent font-semibold text-slate-800 focus:outline-none cursor-pointer"
+              >
+                {availableChannels.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    {ch.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
+              <Store className="w-3 h-3 text-slate-500" />
+              {availableChannels.find((c) => c.id === selectedChannelId)
+                ?.name ?? result.channel}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
             <CreditCard className="w-3 h-3 text-slate-500" />
             {result.paymentMethod}

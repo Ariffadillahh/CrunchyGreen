@@ -33,4 +33,7 @@ export {
   createVoucher,
   updateVoucher,
   deleteVoucher,
+  createSalesChannel,
+  updateSalesChannel,
+  deleteSalesChannel,
 } from "./transaction/transaction.promotion.service.js";

@@ -8,6 +8,7 @@ import {
   RotateCcw,
   ShoppingBag,
   CreditCard,
+  Share2,
 } from "lucide-react";
 import {
   PAYMENT_METHOD_LABEL,
@@ -37,9 +38,14 @@ export default function SalesReportPanel({
     );
   }
 
-  const { summary, byPaymentMethod, dailyTrend, topProducts } = report;
+  const { summary, byPaymentMethod, byChannel = [], dailyTrend, topProducts } =
+    report;
   const totalMethodAmount = byPaymentMethod.reduce(
     (sum, item) => sum + item.amount,
+    0,
+  );
+  const totalChannelRevenue = byChannel.reduce(
+    (sum, item) => sum + item.revenue,
     0,
   );
 
@@ -135,6 +141,57 @@ export default function SalesReportPanel({
               );
             })}
           </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
+              <Share2 className="w-4 h-4 text-slate-500" />
+              <span>Ringkasan Channel Penjualan</span>
+            </h3>
+            <span className="text-[11px] text-slate-400">
+              {byChannel.length} channel
+            </span>
+          </div>
+
+          {byChannel.length === 0 ? (
+            <p className="text-xs text-slate-400 py-8 text-center">
+              Belum ada data channel penjualan pada periode ini.
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {byChannel.map((ch) => {
+                const pct =
+                  totalChannelRevenue > 0
+                    ? Math.round((ch.revenue / totalChannelRevenue) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={ch.channelId || ch.channelName}
+                    className="space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-neutral-800">
+                        {ch.channelName}{" "}
+                        <span className="text-slate-400 font-normal">
+                          ({ch.count} transaksi)
+                        </span>
+                      </span>
+                      <span className="font-bold text-neutral-900">
+                        {formatRupiah(ch.revenue)} ({pct}%)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-amber-700"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3">

@@ -413,6 +413,7 @@ export const ModelName = {
   Discount: 'Discount',
   Tax: 'Tax',
   Voucher: 'Voucher',
+  SalesChannel: 'SalesChannel',
   Refund: 'Refund'
 } as const
 
@@ -429,7 +430,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "organization" | "branch" | "organizationMember" | "branchMember" | "authentication" | "productCategory" | "product" | "branchProduct" | "transaction" | "transactionItem" | "stockTransfer" | "payment" | "discount" | "tax" | "voucher" | "refund"
+    modelProps: "user" | "organization" | "branch" | "organizationMember" | "branchMember" | "authentication" | "productCategory" | "product" | "branchProduct" | "transaction" | "transactionItem" | "stockTransfer" | "payment" | "discount" | "tax" | "voucher" | "salesChannel" | "refund"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1617,6 +1618,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SalesChannel: {
+      payload: Prisma.$SalesChannelPayload<ExtArgs>
+      fields: Prisma.SalesChannelFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SalesChannelFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SalesChannelFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        findFirst: {
+          args: Prisma.SalesChannelFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SalesChannelFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        findMany: {
+          args: Prisma.SalesChannelFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>[]
+        }
+        create: {
+          args: Prisma.SalesChannelCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        createMany: {
+          args: Prisma.SalesChannelCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SalesChannelCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>[]
+        }
+        delete: {
+          args: Prisma.SalesChannelDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        update: {
+          args: Prisma.SalesChannelUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        deleteMany: {
+          args: Prisma.SalesChannelDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SalesChannelUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SalesChannelUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>[]
+        }
+        upsert: {
+          args: Prisma.SalesChannelUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SalesChannelPayload>
+        }
+        aggregate: {
+          args: Prisma.SalesChannelAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSalesChannel>
+        }
+        groupBy: {
+          args: Prisma.SalesChannelGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalesChannelGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SalesChannelCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SalesChannelCountAggregateOutputType> | number
+        }
+      }
+    }
     Refund: {
       payload: Prisma.$RefundPayload<ExtArgs>
       fields: Prisma.RefundFieldRefs
@@ -1860,6 +1935,7 @@ export const TransactionScalarFieldEnum = {
   discountId: 'discountId',
   taxId: 'taxId',
   voucherId: 'voucherId',
+  salesChannelId: 'salesChannelId',
   status: 'status',
   subtotal: 'subtotal',
   discountAmount: 'discountAmount',
@@ -1873,6 +1949,7 @@ export const TransactionScalarFieldEnum = {
   taxRate: 'taxRate',
   voucherCode: 'voucherCode',
   voucherName: 'voucherName',
+  salesChannelName: 'salesChannelName',
   notes: 'notes',
   completedAt: 'completedAt',
   cancelledAt: 'cancelledAt',
@@ -1977,6 +2054,19 @@ export const VoucherScalarFieldEnum = {
 } as const
 
 export type VoucherScalarFieldEnum = (typeof VoucherScalarFieldEnum)[keyof typeof VoucherScalarFieldEnum]
+
+
+export const SalesChannelScalarFieldEnum = {
+  id: 'id',
+  organizationId: 'organizationId',
+  name: 'name',
+  code: 'code',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SalesChannelScalarFieldEnum = (typeof SalesChannelScalarFieldEnum)[keyof typeof SalesChannelScalarFieldEnum]
 
 
 export const RefundScalarFieldEnum = {
@@ -2408,6 +2498,7 @@ export type GlobalOmitConfig = {
   discount?: Prisma.DiscountOmit
   tax?: Prisma.TaxOmit
   voucher?: Prisma.VoucherOmit
+  salesChannel?: Prisma.SalesChannelOmit
   refund?: Prisma.RefundOmit
 }
 
