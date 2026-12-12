@@ -13,12 +13,14 @@ import {
   cancelTransactionSchema,
   createDiscountSchema,
   createRefundSchema,
+  createSalesChannelSchema,
   createTaxSchema,
   createTransactionSchema,
   createVoucherSchema,
   updateDiscountSchema,
   updatePaymentStatusSchema,
   updateRefundStatusSchema,
+  updateSalesChannelSchema,
   updateTaxSchema,
   updateVoucherSchema,
   validateVoucherSchema,
@@ -115,6 +117,29 @@ transactionRouter.delete(
   authenticate,
   requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
   TransactionController.deleteVoucher,
+);
+
+transactionRouter.post(
+  "/channels",
+  authenticate,
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
+  validate(createSalesChannelSchema),
+  TransactionController.createSalesChannel,
+);
+
+transactionRouter.patch(
+  "/channels/:channelId",
+  authenticate,
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
+  validate(updateSalesChannelSchema),
+  TransactionController.updateSalesChannel,
+);
+
+transactionRouter.delete(
+  "/channels/:channelId",
+  authenticate,
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
+  TransactionController.deleteSalesChannel,
 );
 
 transactionRouter.get(

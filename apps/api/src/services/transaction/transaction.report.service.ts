@@ -33,6 +33,10 @@ export const getSalesReport = async (
     where.branchId = await resolveBranchId(access, query.branchId);
   }
 
+  if (query.salesChannelId) {
+    where.salesChannelId = query.salesChannelId;
+  }
+
   const dateFilter = buildDateRangeFilter(query.startDate, query.endDate);
   if (dateFilter) {
     where.createdAt = dateFilter;
@@ -82,6 +86,19 @@ export const getSalesReport = async (
       productSku: string;
       quantity: number;
       revenue: number;
+    }
+  >();
+
+  const channelMap = new Map<
+    string,
+    {
+      channelId: string | null;
+      channelName: string;
+      channelCode: string | null;
+      count: number;
+      revenue: number;
+      refunded: number;
+      netSales: number;
     }
   >();
 
@@ -162,6 +179,24 @@ export const getSalesReport = async (
     day.refunded = roundMoney(day.refunded + txRefunded);
     day.netSales = roundMoney(day.revenue - day.refunded);
     dailyMap.set(dateKey, day);
+
+    const chName =
+      tx.salesChannelName || tx.salesChannel?.name || "Tanpa Channel";
+    const chKey = tx.salesChannelId || chName;
+    const chEntry = channelMap.get(chKey) || {
+      channelId: tx.salesChannelId,
+      channelName: chName,
+      channelCode: tx.salesChannel?.code ?? null,
+      count: 0,
+      revenue: 0,
+      refunded: 0,
+      netSales: 0,
+    };
+    chEntry.count += 1;
+    chEntry.revenue = roundMoney(chEntry.revenue + txTotal);
+    chEntry.refunded = roundMoney(chEntry.refunded + txRefunded);
+    chEntry.netSales = roundMoney(chEntry.revenue - chEntry.refunded);
+    channelMap.set(chKey, chEntry);
   }
 
   const activeTransactionsCount = transactions.length - cancelledTransactions;
@@ -192,6 +227,9 @@ export const getSalesReport = async (
       totalItemsSold,
     },
     byPaymentMethod: Array.from(paymentMap.values()),
+    byChannel: Array.from(channelMap.values()).sort(
+      (a, b) => b.revenue - a.revenue,
+    ),
     dailyTrend: Array.from(dailyMap.values()),
     topProducts,
   };

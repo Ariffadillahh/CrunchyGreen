@@ -342,6 +342,55 @@ export const deleteVoucher = async (
   }
 };
 
+export const createSalesChannel = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.createSalesChannel(
+      req.user,
+      req.body,
+    );
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const updateSalesChannel = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const result = await transactionService.updateSalesChannel(
+      req.user,
+      req.params.channelId as string,
+      req.body,
+    );
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const deleteSalesChannel = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    await transactionService.deleteSalesChannel(
+      req.user,
+      req.params.channelId as string,
+    );
+    res.json({ success: true, message: "Channel penjualan berhasil dihapus" });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const bulkCreateTransactions = async (
   req: AuthenticatedRequest,
   res: Response,

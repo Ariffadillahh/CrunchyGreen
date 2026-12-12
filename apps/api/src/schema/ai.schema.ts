@@ -12,7 +12,7 @@ export interface FinancialSummaryRequestDTO {
 
 export interface ImportCsvRequestDTO {
   branchId: string;
-  channel?: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel?: string;
 }
 
 export const categorizeTransactionSchema = Joi.object<CategorizeTransactionDTO>(
@@ -38,8 +38,5 @@ export const importCsvSchema = Joi.object<ImportCsvRequestDTO>({
     "string.empty": "Cabang wajib dipilih",
     "any.required": "Cabang wajib dipilih",
   }),
-  channel: Joi.string()
-    .valid("OFFLINE", "SHOPEE", "GRAB", "WHATSAPP")
-    .optional()
-    .allow("", null),
+  channel: Joi.string().trim().max(50).optional().allow("", null),
 });

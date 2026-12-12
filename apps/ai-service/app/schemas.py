@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 TransactionType = Literal["INCOME", "EXPENSE"]
 PaymentMethodType = Literal["CASH", "QRIS", "TRANSFER"]
-SalesChannelType = Literal["OFFLINE", "SHOPEE", "GRAB", "WHATSAPP"]
+SalesChannelType = str
 
 
 class ErrorResponse(BaseModel):

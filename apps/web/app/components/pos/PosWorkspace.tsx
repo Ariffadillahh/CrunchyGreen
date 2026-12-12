@@ -75,6 +75,10 @@ export default function PosWorkspace() {
     () => posOptions?.branches ?? [],
     [posOptions?.branches],
   );
+  const channels = useMemo(
+    () => posOptions?.channels ?? [],
+    [posOptions?.channels],
+  );
   const discounts = useMemo(
     () => posOptions?.discounts ?? [],
     [posOptions?.discounts],
@@ -353,6 +357,7 @@ export default function PosWorkspace() {
           isOpen={isPaymentModalOpen}
           onClose={() => setIsPaymentModalOpen(false)}
           subtotal={subtotal}
+          channels={channels}
           discounts={discounts}
           taxes={taxes}
           isSubmitting={createTransactionMutation.isPending}

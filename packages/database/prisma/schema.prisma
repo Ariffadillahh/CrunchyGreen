@@ -102,6 +102,7 @@ model Organization {
     discounts      Discount[]
     taxes          Tax[]
     vouchers       Voucher[]
+    salesChannels  SalesChannel[]
     transactions   Transaction[]
     stockTransfers StockTransfer[]
 }
@@ -240,9 +241,10 @@ model Transaction {
     createdById       String
     transactionNumber String
 
-    discountId String?
-    taxId      String?
-    voucherId  String?
+    discountId     String?
+    taxId          String?
+    voucherId      String?
+    salesChannelId String?
 
     status TransactionStatus @default(PENDING)
 
@@ -258,8 +260,9 @@ model Transaction {
     taxName      String?
     taxRate      Decimal? @db.Decimal(5, 2)
 
-    voucherCode String?
-    voucherName String?
+    voucherCode      String?
+    voucherName      String?
+    salesChannelName String?
 
     notes       String?
     completedAt DateTime?
@@ -271,9 +274,10 @@ model Transaction {
     branch       Branch       @relation(fields: [branchId], references: [id])
     createdBy    User         @relation("TransactionCreator", fields: [createdById], references: [id])
 
-    discount Discount? @relation(fields: [discountId], references: [id], onDelete: SetNull)
-    tax      Tax?      @relation(fields: [taxId], references: [id], onDelete: SetNull)
-    voucher  Voucher?  @relation(fields: [voucherId], references: [id], onDelete: SetNull)
+    discount     Discount?     @relation(fields: [discountId], references: [id], onDelete: SetNull)
+    tax          Tax?          @relation(fields: [taxId], references: [id], onDelete: SetNull)
+    voucher      Voucher?      @relation(fields: [voucherId], references: [id], onDelete: SetNull)
+    salesChannel SalesChannel? @relation(fields: [salesChannelId], references: [id], onDelete: SetNull)
 
     items    TransactionItem[]
     payments Payment[]
@@ -284,6 +288,7 @@ model Transaction {
     @@index([createdById])
     @@index([status])
     @@index([voucherId])
+    @@index([organizationId, salesChannelId])
 }
 
 model TransactionItem {
@@ -416,6 +421,24 @@ model Voucher {
     @@unique([organizationId, code])
     @@index([organizationId, isActive])
     @@index([code])
+}
+
+model SalesChannel {
+    id             String @id @default(uuid())
+    organizationId String
+
+    name     String
+    code     String
+    isActive Boolean @default(true)
+
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+
+    organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+    transactions Transaction[]
+
+    @@unique([organizationId, code])
+    @@index([organizationId, isActive])
 }
 
 model Refund {

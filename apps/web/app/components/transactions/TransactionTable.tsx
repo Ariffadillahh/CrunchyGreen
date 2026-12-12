@@ -73,6 +73,7 @@ export default function TransactionTable({
               <th className="py-3.5 px-4">No. Transaksi</th>
               <th className="py-3.5 px-4">Waktu &amp; Kasir</th>
               <th className="py-3.5 px-4">Cabang</th>
+              <th className="py-3.5 px-4">Channel</th>
               <th className="py-3.5 px-4">Pembayaran</th>
               <th className="py-3.5 px-4 text-right">Total</th>
               <th className="py-3.5 px-4">Status</th>
@@ -114,6 +115,15 @@ export default function TransactionTable({
                     <p className="text-[11px] text-slate-400">
                       {tx.branch.code}
                     </p>
+                  </td>
+                  <td className="py-3.5 px-4">
+                    {tx.salesChannelName || tx.salesChannel?.name ? (
+                      <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 text-[10px] font-semibold">
+                        {tx.salesChannelName || tx.salesChannel?.name}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400">-</span>
+                    )}
                   </td>
                   <td className="py-3.5 px-4">
                     {uniqueMethods.length > 0 ? (

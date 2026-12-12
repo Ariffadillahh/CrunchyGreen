@@ -10,6 +10,7 @@ import {
   Trash2,
   Power,
   Loader2,
+  Share2,
 } from "lucide-react";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
@@ -20,12 +21,13 @@ import {
 import {
   DiscountRecord,
   DiscountType,
+  SalesChannelRecord,
   TaxRecord,
   VoucherRecord,
   formatRupiah,
 } from "@/types/transactionTypes";
 
-type PromoSubTab = "discounts" | "taxes" | "vouchers";
+type PromoSubTab = "discounts" | "taxes" | "vouchers" | "channels";
 
 export default function PromotionsPanel() {
   const { data, isLoading } = usePromotions(true);
@@ -50,6 +52,9 @@ export default function PromotionsPanel() {
   const [voucherMaxDiscount, setVoucherMaxDiscount] = useState("");
   const [voucherUsageLimit, setVoucherUsageLimit] = useState("");
 
+  const [channelName, setChannelName] = useState("");
+  const [channelCode, setChannelCode] = useState("");
+
   const resetForms = () => {
     setEditingId(null);
     setDiscountName("");
@@ -64,6 +69,8 @@ export default function PromotionsPanel() {
     setVoucherMinPurchase("");
     setVoucherMaxDiscount("");
     setVoucherUsageLimit("");
+    setChannelName("");
+    setChannelCode("");
   };
 
   const handleCloseModal = () => {
@@ -108,6 +115,35 @@ export default function PromotionsPanel() {
     );
     setVoucherUsageLimit(item.usageLimit ? String(item.usageLimit) : "");
     setIsModalOpen(true);
+  };
+
+  const openEditChannel = (item: SalesChannelRecord) => {
+    resetForms();
+    setEditingId(item.id);
+    setChannelName(item.name);
+    setChannelCode(item.code);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveChannel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!channelName.trim() || !channelCode.trim()) return;
+    const payload = {
+      name: channelName.trim(),
+      code: channelCode.trim().toUpperCase().replace(/\s+/g, "_"),
+    };
+    if (editingId) {
+      await mutations.updateSalesChannel.mutateAsync({
+        id: editingId,
+        payload,
+      });
+    } else {
+      await mutations.createSalesChannel.mutateAsync({
+        ...payload,
+        isActive: true,
+      });
+    }
+    handleCloseModal();
   };
 
   const handleSaveDiscount = async (e: React.FormEvent) => {
@@ -186,24 +222,30 @@ export default function PromotionsPanel() {
   const discounts = data?.discounts ?? [];
   const taxes = data?.taxes ?? [];
   const vouchers = data?.vouchers ?? [];
+  const channels = data?.channels ?? [];
 
   const activeDiscounts = discounts.filter((d) => d.isActive).length;
   const activeTaxes = taxes.filter((t) => t.isActive).length;
   const activeVouchers = vouchers.filter((v) => v.isActive).length;
+  const activeChannels = channels.filter((c) => c.isActive).length;
 
   const ctaLabel =
     activeSubTab === "discounts"
       ? "Tambah Diskon"
       : activeSubTab === "taxes"
         ? "Tambah Pajak"
-        : "Tambah Voucher";
+        : activeSubTab === "vouchers"
+          ? "Tambah Voucher"
+          : "Tambah Channel";
 
   const modalTitle = editingId
     ? activeSubTab === "discounts"
       ? "Edit Diskon"
       : activeSubTab === "taxes"
         ? "Edit Pajak"
-        : "Edit Voucher"
+        : activeSubTab === "vouchers"
+          ? "Edit Voucher"
+          : "Edit Channel"
     : ctaLabel;
 
   const isSubmitting =
@@ -212,11 +254,13 @@ export default function PromotionsPanel() {
     mutations.createTax.isPending ||
     mutations.updateTax.isPending ||
     mutations.createVoucher.isPending ||
-    mutations.updateVoucher.isPending;
+    mutations.updateVoucher.isPending ||
+    mutations.createSalesChannel.isPending ||
+    mutations.updateSalesChannel.isPending;
 
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
           <div>
             <p className="text-xs font-medium text-slate-500">Diskon Aktif</p>
@@ -261,6 +305,21 @@ export default function PromotionsPanel() {
             <TicketPercent className="w-5 h-5" />
           </div>
         </div>
+
+        <div className="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Channel Aktif</p>
+            <p className="text-2xl font-bold text-amber-700 mt-1">
+              {activeChannels}{" "}
+              <span className="text-xs font-medium text-slate-400">
+                / {channels.length}
+              </span>
+            </p>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+            <Share2 className="w-5 h-5" />
+          </div>
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden">
@@ -285,6 +344,12 @@ export default function PromotionsPanel() {
                   label: "Voucher",
                   count: vouchers.length,
                   icon: TicketPercent,
+                },
+                {
+                  id: "channels",
+                  label: "Channel Penjualan",
+                  count: channels.length,
+                  icon: Share2,
                 },
               ] as const
             ).map(({ id, label, count, icon: Icon }) => {
@@ -613,6 +678,90 @@ export default function PromotionsPanel() {
             )}
           </div>
         )}
+
+        {activeSubTab === "channels" && (
+          <div className="p-5">
+            {channels.length === 0 ? (
+              <p className="text-xs text-slate-400 text-center py-10">
+                Belum ada channel penjualan. Klik &ldquo;Tambah Channel&rdquo;
+                untuk menambahkan ShopeeFood, GrabFood, GoFood, dll.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="py-2.5 pr-4">Nama Channel</th>
+                      <th className="py-2.5 px-4">Kode</th>
+                      <th className="py-2.5 px-4">Status</th>
+                      <th className="py-2.5 pl-4 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {channels.map((ch) => (
+                      <tr key={ch.id} className="hover:bg-slate-50/60">
+                        <td className="py-3 pr-4 font-bold text-neutral-900">
+                          {ch.name}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[11px] font-semibold">
+                            {ch.code}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`inline-flex px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                              ch.isActive
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-slate-100 text-slate-500 border-slate-200"
+                            }`}
+                          >
+                            {ch.isActive ? "Aktif" : "Nonaktif"}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-4">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutations.toggleSalesChannel.mutate({
+                                  id: ch.id,
+                                  isActive: !ch.isActive,
+                                })
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                              title={ch.isActive ? "Nonaktifkan" : "Aktifkan"}
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEditChannel(ch)}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                              title="Edit channel"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                mutations.deleteSalesChannel.mutate(ch.id)
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Hapus channel"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       <BaseModal
@@ -888,6 +1037,79 @@ export default function PromotionsPanel() {
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 )}
                 <span>{editingId ? "Perbarui Voucher" : "Simpan Voucher"}</span>
+              </button>
+            </div>
+          </form>
+        )}
+
+        {activeSubTab === "channels" && (
+          <form onSubmit={handleSaveChannel} className="space-y-4 text-xs">
+            <div>
+              <label className="block mb-1.5 font-semibold text-slate-700">
+                Nama Channel
+              </label>
+              <input
+                type="text"
+                required
+                value={channelName}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setChannelName(val);
+                  if (!editingId) {
+                    const suggested = val
+                      .trim()
+                      .toUpperCase()
+                      .replace(/[^A-Z0-9]+/g, "_")
+                      .replace(/^_|_$/g, "");
+                    setChannelCode(suggested);
+                  }
+                }}
+                placeholder="Contoh: GoFood, ShopeeFood, GrabFood, TikTok"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
+              />
+            </div>
+
+            <div>
+              <label className="block mb-1.5 font-semibold text-slate-700">
+                Kode Channel (untuk CSV / AI)
+              </label>
+              <input
+                type="text"
+                required
+                value={channelCode}
+                onChange={(e) =>
+                  setChannelCode(
+                    e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""),
+                  )
+                }
+                placeholder="Contoh: GOFOOD, SHOPEE, GRAB"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-bold font-mono text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
+              />
+              <p className="text-[11px] text-slate-400 mt-1">
+                Huruf kapital, angka, underscore, atau strip. Dipakai untuk
+                pencocokan otomatis saat import CSV AI.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={handleCloseModal}
+                className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="px-5 py-2.5 rounded-xl bg-[#222222] hover:bg-black text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+              >
+                {isSubmitting && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                <span>
+                  {editingId ? "Perbarui Channel" : "Simpan Channel"}
+                </span>
               </button>
             </div>
           </form>

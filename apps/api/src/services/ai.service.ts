@@ -40,7 +40,7 @@ export interface StockWarningItem {
 export interface CategorizeResult {
   type: "INCOME" | "EXPENSE";
   category: string;
-  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel: string;
   paymentMethod: "CASH" | "QRIS" | "TRANSFER";
   totalAmount: number;
   items: CategorizedItem[];
@@ -52,7 +52,7 @@ export interface ImportedTransactionItem {
   date: string;
   type: "INCOME" | "EXPENSE";
   category: string;
-  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel: string;
   paymentMethod: "CASH" | "QRIS" | "TRANSFER";
   totalAmount: number;
   items: CategorizedItem[];

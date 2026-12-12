@@ -98,6 +98,11 @@ export type Tax = Prisma.TaxModel
  */
 export type Voucher = Prisma.VoucherModel
 /**
+ * Model SalesChannel
+ * 
+ */
+export type SalesChannel = Prisma.SalesChannelModel
+/**
  * Model Refund
  * 
  */

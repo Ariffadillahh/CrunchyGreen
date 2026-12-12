@@ -47,6 +47,7 @@ export default function TransactionsWorkspace() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<TransactionStatus | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
+  const [salesChannelId, setSalesChannelId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
@@ -70,6 +71,10 @@ export default function TransactionsWorkspace() {
     () => posOptions?.branches ?? [],
     [posOptions?.branches],
   );
+  const channels = useMemo(
+    () => posOptions?.channels ?? [],
+    [posOptions?.channels],
+  );
 
   const {
     data: transactionsResponse,
@@ -82,6 +87,7 @@ export default function TransactionsWorkspace() {
     search: search.trim() || undefined,
     status: status || undefined,
     paymentMethod: paymentMethod || undefined,
+    salesChannelId: salesChannelId || undefined,
     branchId: isOrgLevel && branchId ? branchId : undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
@@ -94,6 +100,7 @@ export default function TransactionsWorkspace() {
     refetch: refetchReport,
   } = useSalesReport({
     branchId: isOrgLevel && branchId ? branchId : undefined,
+    salesChannelId: salesChannelId || undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
   });
@@ -111,13 +118,20 @@ export default function TransactionsWorkspace() {
     setSearch("");
     setStatus("");
     setPaymentMethod("");
+    setSalesChannelId("");
     setBranchId("");
     setStartDate("");
     setEndDate("");
   };
 
   const hasActiveFilters = Boolean(
-    search || status || paymentMethod || branchId || startDate || endDate,
+    search ||
+      status ||
+      paymentMethod ||
+      salesChannelId ||
+      branchId ||
+      startDate ||
+      endDate,
   );
 
   return (
@@ -160,7 +174,7 @@ export default function TransactionsWorkspace() {
                 }`}
               >
                 <TicketPercent className="w-3.5 h-3.5" />
-                <span>Diskon &amp; Pajak</span>
+                <span>Diskon, Pajak &amp; Channel</span>
               </button>
             )}
           </div>
@@ -185,6 +199,24 @@ export default function TransactionsWorkspace() {
 
         {activeTab !== "promotions" && (
           <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+          {channels.length > 0 && (
+            <select
+              value={salesChannelId}
+              onChange={(e) => {
+                setSalesChannelId(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
+            >
+              <option value="">Semua Channel</option>
+              {channels.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  {ch.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           {activeTab === "history" && (
             <div className="relative flex-1 min-w-[200px]">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
@@ -220,6 +252,24 @@ export default function TransactionsWorkspace() {
                 ))}
               </select>
             </div>
+          )}
+
+          {channels.length > 0 && (
+            <select
+              value={salesChannelId}
+              onChange={(e) => {
+                setSalesChannelId(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
+            >
+              <option value="">Semua Channel</option>
+              {channels.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  {ch.name}
+                </option>
+              ))}
+            </select>
           )}
 
           {activeTab === "history" && (

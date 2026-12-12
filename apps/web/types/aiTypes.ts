@@ -27,7 +27,7 @@ export interface CategorizeTransactionPayload {
 export interface CategorizeTransactionResult {
   type: "INCOME" | "EXPENSE";
   category: string;
-  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel: string;
   paymentMethod: "CASH" | "QRIS" | "TRANSFER";
   totalAmount: number;
   items: CategorizedItem[];
@@ -38,14 +38,14 @@ export interface CategorizeTransactionResult {
 export interface ImportCsvPayload {
   file: File;
   branchId: string;
-  channel?: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel?: string;
 }
 
 export interface ImportedTransactionItem {
   date: string;
   type: "INCOME" | "EXPENSE";
   category: string;
-  channel: "OFFLINE" | "SHOPEE" | "GRAB" | "WHATSAPP";
+  channel: string;
   paymentMethod: "CASH" | "QRIS" | "TRANSFER";
   totalAmount: number;
   items: CategorizedItem[];

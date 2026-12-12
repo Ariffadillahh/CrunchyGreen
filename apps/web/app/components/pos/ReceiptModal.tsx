@@ -382,6 +382,7 @@ export default function ReceiptModal({
             <div class="section-kicker">Detail Transaksi</div>
             <div class="detail-line">Kasir: <strong>${escapeHtml(receipt.cashier.name)}</strong></div>
             <div class="detail-line">Cabang: <strong>${escapeHtml(receipt.branch.name)}</strong></div>
+            ${receipt.channel?.name ? `<div class="detail-line">Channel: <strong>${escapeHtml(receipt.channel.name)}</strong></div>` : ""}
             <div><span class="status-pill">${escapeHtml(statusLabel)}</span></div>
             ${receipt.notes ? `<div class="notes-box">Catatan: ${escapeHtml(receipt.notes)}</div>` : ""}
           </div>
@@ -525,6 +526,12 @@ export default function ReceiptModal({
                 <span className="text-slate-500">Kasir</span>
                 <span>{receipt.cashier.name}</span>
               </div>
+              {receipt.channel?.name && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Channel</span>
+                  <span className="font-semibold">{receipt.channel.name}</span>
+                </div>
+              )}
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Status</span>
                 <span
