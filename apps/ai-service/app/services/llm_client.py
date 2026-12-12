@@ -18,6 +18,13 @@ from pydantic import BaseModel
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s - %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+
 T = TypeVar("T", bound=BaseModel)
 _last_used_provider: ContextVar[str] = ContextVar("last_used_provider", default="none")
 
@@ -197,12 +204,30 @@ def generate_structured(
             result = call_fn()
             _last_used_provider.set(label)
             if idx > 0:
-                logger.warning("LLM fallback aktif -> berhasil dilayani oleh: %s", label)
+                logger.warning(
+                    "LLM auto-fallback berhasil -> dilayani oleh '%s' (penyebab sebelumnya: %s)",
+                    label,
+                    errors[-1],
+                )
             else:
-                logger.info("LLM request served by: %s", label)
+                logger.info(
+                    "LLM utama (LLM_PROVIDER=%s) -> dilayani oleh '%s'",
+                    provider,
+                    label,
+                )
             return result
         except Exception as exc:
-            logger.warning("LLM provider '%s' failed: %s", label, exc)
-            errors.append(f"{label}: {exc}")
+            err_msg = f"{type(exc).__name__}: {exc}"
+            errors.append(f"{label}: {err_msg}")
+            if idx + 1 < len(attempts):
+                next_label = attempts[idx + 1][0]
+                logger.warning(
+                    "Auto-fallback aktif: '%s' gagal (%s), beralih ke '%s'...",
+                    label,
+                    err_msg,
+                    next_label,
+                )
+            else:
+                logger.warning("LLM provider '%s' gagal (%s)", label, err_msg)
 
     raise RuntimeError("All configured LLM providers failed: " + " | ".join(errors))
