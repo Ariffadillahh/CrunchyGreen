@@ -430,6 +430,9 @@ export const bulkCreateTransactions = async (
   const channelByCode = new Map(
     orgChannels.map((c) => [c.code.toUpperCase(), c]),
   );
+  const channelByName = new Map(
+    orgChannels.map((c) => [c.name.trim().toUpperCase(), c]),
+  );
   const defaultOfflineChannel =
     channelByCode.get("OFFLINE") ||
     orgChannels.find((c) => c.isActive) ||
@@ -584,10 +587,18 @@ export const bulkCreateTransactions = async (
 
     const transactionId = randomUUID();
 
+    const rawChannelKey = (
+      entry.salesChannelCode ||
+      entry.channel ||
+      ""
+    )
+      .trim()
+      .toUpperCase();
+
     const resolvedChannel =
       (entry.salesChannelId ? channelById.get(entry.salesChannelId) : undefined) ||
-      (entry.salesChannelCode
-        ? channelByCode.get(entry.salesChannelCode.trim().toUpperCase())
+      (rawChannelKey
+        ? channelByCode.get(rawChannelKey) || channelByName.get(rawChannelKey)
         : undefined) ||
       defaultOfflineChannel;
 
@@ -659,6 +670,8 @@ export const bulkCreateTransactions = async (
     transactions: transactionsToInsert.map((t) => ({
       id: t.id,
       transactionNumber: t.transactionNumber,
+      salesChannelId: t.salesChannelId,
+      salesChannelName: t.salesChannelName,
       totalAmount: t.totalAmount,
       status: t.status,
       createdAt: t.createdAt,
