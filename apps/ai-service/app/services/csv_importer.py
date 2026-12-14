@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 import io
 import json
 import re
-from typing import Any, get_args
+from typing import Any
 
 from fastapi import HTTPException, status
 import pandas as pd
