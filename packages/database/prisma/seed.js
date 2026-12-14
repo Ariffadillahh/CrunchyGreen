@@ -14,26 +14,23 @@ const prisma = new PrismaClient({ adapter });
 async function main() {
   console.log("⏳ Sedang memasukkan data awal ke Supabase...");
 
-  const hashedPassword = await argon2.hash("password123");
+  const hashedPassword = await argon2.hash("dub4icookie");
 
-  // 1. Buat Organisasi
   const org = await prisma.organization.create({
     data: {
-      name: "Toko Utama",
-      slug: "toko-utama",
+      name: "Crunchy Green",
+      slug: "crunchy-green",
     },
   });
 
-  // 2. Buat User Owner
   const owner = await prisma.user.create({
     data: {
-      name: "Super Owner",
-      email: "owner@example.com",
+      name: "Tim A26-CS008",
+      email: "crunchygreen2@gmail.com",
       password: hashedPassword,
     },
   });
 
-  // 3. Hubungkan Owner ke Organisasi
   await prisma.organizationMember.create({
     data: {
       userId: owner.id,
@@ -45,8 +42,10 @@ async function main() {
   console.log("\n==========================================");
   console.log("✅ SEEDING BERHASIL!");
   console.log("==========================================");
-  console.log("Email    : owner@example.com");
-  console.log("Password : password123");
+  console.log("Org Name : Crunchy Green");
+  console.log("Owner    : Tim A26-CS008");
+  console.log("Email    : crunchygreen2@gmail.com");
+  console.log("Password : dub4icookie");
   console.log("Org ID   : " + org.id);
   console.log("==========================================\n");
 }

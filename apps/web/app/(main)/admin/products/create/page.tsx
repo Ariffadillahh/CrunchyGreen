@@ -15,15 +15,6 @@ interface OrgMembershipItem {
   };
 }
 
-interface BranchMembershipItem {
-  branchId?: string;
-  id?: string;
-  branch?: {
-    id?: string;
-    name?: string;
-  };
-}
-
 function getStoredUser(): UserState | null {
   if (typeof window === "undefined") return null;
   try {
@@ -73,17 +64,6 @@ export default function CreateProductPage() {
     [currentUser],
   );
 
-  const branchList =
-    (currentUser?.branchMemberships as BranchMembershipItem[] | undefined) ??
-    (currentUser?.branches as BranchMembershipItem[] | undefined) ??
-    [];
-  const activeBranch = branchList[0];
-  const singleBranchId =
-    activeBranch?.branchId ||
-    activeBranch?.branch?.id ||
-    currentUser?.activeBranchId;
-  const singleBranchName = activeBranch?.branch?.name;
-
   const handleCreate = (
     payload: UpsertProductFormPayload,
     resetForm: () => void,
@@ -106,8 +86,6 @@ export default function CreateProductPage() {
     <div data-organization-id={organizationId ?? ""}>
       <ProductForm
         mode="create"
-        singleBranchId={singleBranchId}
-        singleBranchName={singleBranchName}
         backHref="/admin/products"
         isSubmitting={isPending}
         onSubmit={handleCreate}

@@ -65,3 +65,15 @@ temp/
 apps/ai-service/dokumen
 apps/ai-service/task
 apps/ai-service/tests
+
+# API
+apps/api/.env.production
+apps/api/.env
+
+# Worker
+apps/worker/.env.production
+apps/worker/.env
+
+# Web
+apps/web/.env.production
+apps/web/.env
