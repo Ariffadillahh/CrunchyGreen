@@ -202,3 +202,119 @@ export const sendLowStockEmail = async ({
     html,
   });
 };
+
+export interface BranchRecapItem {
+  branchName: string;
+  branchCode: string;
+  transactionCount: number;
+  itemsSold: number;
+  netRevenue: number;
+  topProduct?: string;
+}
+
+export interface SendDailySalesRecapEmailParams {
+  to: string;
+  ownerName: string;
+  organizationName: string;
+  dateLabel: string;
+  totalRevenue: number;
+  totalItemsSold: number;
+  totalTransactions: number;
+  branches: BranchRecapItem[];
+}
+
+const formatRupiah = (amount: number): string =>
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+
+export const sendDailySalesRecapEmail = async ({
+  to,
+  ownerName,
+  organizationName,
+  dateLabel,
+  totalRevenue,
+  totalItemsSold,
+  totalTransactions,
+  branches,
+}: SendDailySalesRecapEmailParams): Promise<void> => {
+  const transporter = createTransporter();
+  const from =
+    process.env.SMTP_FROM || `"Crunchy Green POS" <${process.env.SMTP_USER}>`;
+  const dashboardUrl = `${(process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "")}/admin/dashboard`;
+
+  const branchRowsHtml = branches
+    .map(
+      (b) => `
+      <tr>
+        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; color: #171717;">
+          <strong>${b.branchName}</strong><br/>
+          <span style="font-size: 11px; color: #64748b;">${b.branchCode}${b.topProduct ? ` • Terlaris: ${b.topProduct}` : ""}</span>
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; text-align: center; color: #334155;">
+          ${b.itemsSold} pcs<br/>
+          <span style="font-size: 11px; color: #64748b;">(${b.transactionCount} trx)</span>
+        </td>
+        <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 13px; font-weight: 700; text-align: right; color: #16a34a;">
+          ${formatRupiah(b.netRevenue)}
+        </td>
+      </tr>
+    `,
+    )
+    .join("");
+
+  const html = `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 580px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; color: #171717;">
+      <div style="display: inline-block; background-color: #f0fdf4; color: #16a34a; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; margin-bottom: 10px;">
+        REKAP PENJUALAN HARIAN
+      </div>
+      <h2 style="margin: 0 0 6px; font-size: 20px; font-weight: 700;">${organizationName}</h2>
+      <p style="margin: 0 0 20px; font-size: 13px; color: #64748b;">
+        Halo <strong>${ownerName}</strong>, berikut ringkasan performa seluruh cabang untuk <strong>${dateLabel}</strong>:
+      </p>
+
+      <div style="display: flex; gap: 12px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 20px;">
+        <div style="flex: 1;">
+          <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Total Pendapatan</div>
+          <div style="font-size: 18px; font-weight: 800; color: #16a34a; margin-top: 2px;">${formatRupiah(totalRevenue)}</div>
+        </div>
+        <div style="flex: 1; border-left: 1px solid #e2e8f0; padding-left: 12px;">
+          <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Produk Terjual</div>
+          <div style="font-size: 18px; font-weight: 800; color: #171717; margin-top: 2px;">${totalItemsSold} unit</div>
+        </div>
+        <div style="flex: 1; border-left: 1px solid #e2e8f0; padding-left: 12px;">
+          <div style="font-size: 11px; color: #64748b; text-transform: uppercase;">Transaksi</div>
+          <div style="font-size: 18px; font-weight: 800; color: #171717; margin-top: 2px;">${totalTransactions}</div>
+        </div>
+      </div>
+
+      <table style="width: 100%; border-collapse: collapse; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <thead>
+          <tr style="background-color: #f1f5f9;">
+            <th style="padding: 10px 12px; text-align: left; font-size: 11px; color: #475569; text-transform: uppercase;">Cabang</th>
+            <th style="padding: 10px 12px; text-align: center; font-size: 11px; color: #475569; text-transform: uppercase;">Terjual</th>
+            <th style="padding: 10px 12px; text-align: right; font-size: 11px; color: #475569; text-transform: uppercase;">Pendapatan</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${branchRowsHtml}
+        </tbody>
+      </table>
+
+      <div style="margin: 24px 0 8px;">
+        <a href="${dashboardUrl}" style="display: inline-block; background-color: #222222; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 600; padding: 11px 22px; border-radius: 10px;">
+          Lihat Laporan Lengkap
+        </a>
+      </div>
+    </div>
+  `;
+
+  await transporter.sendMail({
+    from,
+    to,
+    subject: `[Rekap Harian] ${organizationName} - ${formatRupiah(totalRevenue)} (${dateLabel})`,
+    html,
+  });
+};
