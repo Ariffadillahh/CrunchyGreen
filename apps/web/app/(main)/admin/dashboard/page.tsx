@@ -1,7 +1,5 @@
-import React from "react";
+import Dashboard from "../../../components/dashboard/Dashboard";
 
-const page = () => {
-  return <div className="h-[300vh]">page</div>;
-};
-
-export default page;
+export default function DashboardPage() {
+  return <Dashboard />;
+}
