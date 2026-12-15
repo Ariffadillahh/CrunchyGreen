@@ -510,3 +510,72 @@ export const findBranchIdByUserId = async (
   });
   return membership?.branchId ?? null;
 };
+
+export const createProductsBulkWithBranches = (
+  organizationId: string,
+  items: Array<{
+    productData: Omit<CreateProductDTO, "branchPrices" | "sku"> & {
+      sku: string;
+    };
+    branchPrices?: BranchPriceInput[];
+  }>,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const validBranches = await tx.branch.findMany({
+      where: { organizationId, deletedAt: null },
+      select: { id: true },
+    });
+    const validBranchIds = new Set(validBranches.map((b) => b.id));
+
+    const results = [];
+
+    for (const { productData, branchPrices } of items) {
+      const created = await tx.product.create({
+        data: {
+          name: productData.name,
+          sku: productData.sku,
+          barcode: productData.barcode ?? null,
+          categoryId: productData.categoryId ?? null,
+          description: productData.description ?? null,
+          status: productData.status ?? "ACTIVE",
+          ...(productData.image !== undefined && { image: productData.image }),
+          organizationId,
+        },
+        include: {
+          category: true,
+          branchProducts: {
+            select: {
+              id: true,
+              branchId: true,
+              price: true,
+              stock: true,
+              isAvailable: true,
+              branch: { select: { name: true, code: true } },
+            },
+          },
+        },
+      });
+
+      if (branchPrices && branchPrices.length > 0) {
+        const validData: Prisma.BranchProductCreateManyInput[] = branchPrices
+          .filter((bp) => validBranchIds.has(bp.branchId))
+          .map((bp) => ({
+            branchId: bp.branchId,
+            productId: created.id,
+            price: bp.price,
+            stock: bp.stock ?? 0,
+            isAvailable:
+              created.status === "INACTIVE" ? false : (bp.isAvailable ?? true),
+          }));
+
+        if (validData.length > 0) {
+          await tx.branchProduct.createMany({ data: validData });
+        }
+      }
+
+      results.push(created);
+    }
+
+    return results;
+  });
+};

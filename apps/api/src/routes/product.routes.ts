@@ -50,6 +50,14 @@ productRouter.get(
 );
 
 productRouter.post(
+  "/bulk",
+  authenticate,
+  requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
+  uploadImageOnly.any(),
+  ProductController.createProductsBulk,
+);
+
+productRouter.post(
   "/",
   authenticate,
   requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN),
