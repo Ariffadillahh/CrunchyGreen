@@ -256,6 +256,17 @@ Evaluasi model klasifikasi teks lokal pada `apps/ai-service/experiments/model_co
 - **Cocok untuk fitur TF-IDF berdimensi tinggi pada teks pendek:** Catatan kasir berbentuk teks pendek dan sparse; SVM linear mampu mencari hyperplane pemisah antar kategori secara lebih efektif dibanding asumsi independensi bersyarat pada Naive Bayes yang sensitif terhadap ketidakseimbangan frekuensi kelas.
 - **Latensi sangat rendah:** Waktu inferensi `LinearSVC` tetap sub-milidetik (`0.3699 ms` untuk 26 sampel uji atau `~0.0142 ms` per transaksi), sehingga cepat untuk melayani endpoint FastAPI lokal tanpa bergantung pada kuota API eksternal.
 
+### Evaluasi Dataset Update 1000 Rows (`model_comparison_1000rows.ipynb`)
+
+Eksperimen pada `apps/ai-service/experiments/model_comparison_1000rows.ipynb` menggunakan gabungan sheet `Transaksi_Harian` (1.000 baris) dan `Sample_Catatan_AE` (1.000 baris) dari `Dummy_Dataset_Crunchy_Green_1000rows_Asah2026.xlsx` (total **2.000 baris**, 1.973 teks unik, 8 kategori transaksi — termasuk variasi typo dan singkatan kasir), diproses dengan `clean_text()`, lalu dibagi **80% Train (1.600 baris) / 20% Test (400 baris)** (`stratify=y`, `random_state=42`).
+
+| Model | Pipeline | Accuracy | Macro F1-Score | Inference Time (ms) — 400 Test Samples | Inference Time (ms/sample) | Status |
+|---|---|---|---|---|---|---|
+| Baseline | `TfidfVectorizer()` + `MultinomialNB()` | 0.9750 (97.50%) | 0.9867 | 1.3814 ms | 0.0035 ms | - |
+| Kandidat Utama | `TfidfVectorizer()` + `LinearSVC(random_state=42)` | **0.9925 (99.25%)** | **0.9957** | 1.3968 ms | 0.0035 ms | Terpilih (`models/categorizer_model_1000rows.joblib`) |
+
+- **Alasan Pemilihan:** Pada dataset yang jauh lebih bervariasi dan mengandung typo/singkatan nyata, `LinearSVC` tetap unggul di seluruh kategori (**99.25% Accuracy**, **0.9957 Macro F1**) dibanding `MultinomialNB` (**97.50% Accuracy**, **0.9867 Macro F1**), khususnya dalam membedakan kanal penjualan (`Penjualan Shopee`, `Penjualan Grab`, `Penjualan Offline`) dengan waktu inferensi tetap ~`0.0035 ms` per transaksi. Model dataset lama (`models/categorizer_model.joblib`) tetap dipertahankan terpisah.
+
 ---
 
 ## Available Commands

@@ -38,6 +38,17 @@ Eksperimen pada [model_comparison.ipynb](experiments/model_comparison.ipynb) men
 
 **Alasan pemilihan:** `LinearSVC` mengungguli `MultinomialNB` pada seluruh metrik, terutama dalam menangani kelas minoritas dan fitur TF-IDF teks pendek yang sparse (sedangkan `MultinomialNB` bernilai F1 `0.00` pada 3 kelas), dengan waktu inferensi sub-milidetik (`0.3699 ms` untuk 26 sampel).
 
+### Dataset Update 1000 Rows (`model_comparison_1000rows.ipynb`)
+
+Eksperimen pada [model_comparison_1000rows.ipynb](experiments/model_comparison_1000rows.ipynb) menggunakan gabungan sheet `Transaksi_Harian` (1.000 baris) dan `Sample_Catatan_AE` (1.000 baris) dari `dataset/Dummy_Dataset_Crunchy_Green_1000rows_Asah2026.xlsx` (total **2.000 baris**, 1.973 teks unik, 8 kategori), dibersihkan dengan `clean_text()`, lalu dibagi **80% Train (1.600 baris) / 20% Test (400 baris)** (`stratify=y`, `random_state=42`).
+
+| Model | Pipeline | Accuracy | Macro F1-Score | Inference Time (ms) — 400 Test Samples | Inference Time (ms/sample) | Status |
+|---|---|---|---|---|---|---|
+| Baseline | `TfidfVectorizer()` + `MultinomialNB()` | 0.9750 (97.50%) | 0.9867 | 1.3814 ms | 0.0035 ms | - |
+| Kandidat Utama | `TfidfVectorizer()` + `LinearSVC(random_state=42)` | **0.9925 (99.25%)** | **0.9957** | 1.3968 ms | 0.0035 ms | Terpilih (`models/categorizer_model_1000rows.joblib`) |
+
+**Alasan pemilihan:** `LinearSVC` tetap lebih akurat (**99.25% Accuracy**, **0.9957 Macro F1**) dibanding `MultinomialNB` (**97.50% Accuracy**, **0.9867 Macro F1**) pada catatan kasir yang beragam dengan singkatan/typo, dengan latensi tetap ~`0.0035 ms` per sampel. Model lama (`models/categorizer_model.joblib`) tetap disimpan terpisah.
+
 ## Endpoints
 
 | Method | Path | Auth | Description |
