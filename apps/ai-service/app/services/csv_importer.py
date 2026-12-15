@@ -25,7 +25,7 @@ from app.schemas import (
 )
 from app.services.catalog_db import BranchProductItem
 from app.services.categorizer import LocalCategorizer, infer_transaction_type
-from app.services.llm_client import generate_structured, get_menu_context
+from app.services.llm_client import generate_structured
 
 _DEFAULT_CHANNELS: set[str] = {"OFFLINE", "SHOPEE", "GRAB", "WHATSAPP"}
 
@@ -111,7 +111,6 @@ def _map_columns_with_llm(df: pd.DataFrame) -> CsvColumnMapping:
 
     system_prompt = (
         "Kamu adalah AI Data Engineer untuk POS UMKM F&B Crunchy Green. "
-        f"{get_menu_context()} "
         "Tugasmu memetakan nama kolom mentah dari file CSV ekspor merchant/kasir "
         "ke skema standar: date_col, description_col, qty_col, amount_col, "
         "channel_col, payment_method_col. Isi null jika kolom tidak ada di CSV."

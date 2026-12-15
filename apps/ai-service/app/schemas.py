@@ -126,7 +126,7 @@ class CategorizeResult(BaseModel):
 
     type: TransactionType = Field(..., description="Tipe transaksi hasil prediksi (`INCOME` atau `EXPENSE`).")
     category: str = Field(..., description="Nama kategori hasil prediksi (mis. `Penjualan Produk`, `Pembelian Bahan Baku`).")
-    channel: SalesChannelType = Field(..., description="Channel penjualan (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).")
+    channel: SalesChannelType = Field(..., description="Channel penjualan dinamis (mis. `OFFLINE`, `SHOPEE`, `GRAB`, `WHATSAPP`, `GOJEK`, dll.).")
     paymentMethod: PaymentMethodType = Field(..., description="Metode pembayaran (`CASH`, `QRIS`, atau `TRANSFER`).")
     totalAmount: int = Field(..., ge=0, description="Total nominal transaksi dalam Rupiah.")
     items: list[CategorizeItemResponse] = Field(default_factory=list, description="Daftar item yang cocok dengan katalog produk cabang.")
@@ -231,7 +231,7 @@ class ImportedTransaction(BaseModel):
     date: str = Field(..., description="Tanggal transaksi ternormalisasi (format `YYYY-MM-DD`).")
     type: TransactionType = Field(..., description="Tipe transaksi (`INCOME` atau `EXPENSE`).")
     category: str = Field(..., description="Kategori hasil prediksi model lokal.")
-    channel: SalesChannelType = Field(..., description="Channel penjualan (`OFFLINE`, `SHOPEE`, `GRAB`, atau `WHATSAPP`).")
+    channel: SalesChannelType = Field(..., description="Channel penjualan dinamis (mis. `OFFLINE`, `SHOPEE`, `GRAB`, `WHATSAPP`, `GOJEK`, dll.).")
     paymentMethod: PaymentMethodType = Field(..., description="Metode pembayaran (`CASH`, `QRIS`, atau `TRANSFER`).")
     totalAmount: int = Field(..., ge=0, description="Total nominal transaksi dalam Rupiah (`sum(subtotal)` untuk `INCOME`, nominal CSV untuk `EXPENSE`).")
     items: list[CategorizeItemResponse] = Field(default_factory=list, description="Daftar item yang cocok dengan katalog produk cabang.")
