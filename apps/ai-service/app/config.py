@@ -20,14 +20,13 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     llm_api_key: str = ""
     llm_model_name: str = "gemini-3.5-flash-lite"
-    llm_fallback_model_name: str = "gemini-3.5-flash"
+    llm_fallback_model_name: str = ""
 
     deepseek_api_key: str = ""
     deepseek_model: str = "deepseek-chat"
     deepseek_base_url: str = "https://api.deepseek.com/v1"
 
     model_path: str = "models/categorizer_model.joblib"
-    dataset_path: str = "dataset/Dummy_Dataset_Crunchy_Green_Asah2026.xlsx"
     database_url: str = ""
 
     model_config = SettingsConfigDict(
@@ -62,11 +61,6 @@ class Settings(BaseSettings):
     @property
     def resolved_model_path(self) -> Path:
         path = Path(self.model_path)
-        return path if path.is_absolute() else BASE_DIR / path
-
-    @property
-    def resolved_dataset_path(self) -> Path:
-        path = Path(self.dataset_path)
         return path if path.is_absolute() else BASE_DIR / path
 
 

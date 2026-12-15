@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from contextvars import ContextVar
-from functools import lru_cache
 import json
 import logging
 import re
@@ -12,7 +11,6 @@ from typing import Callable, TypeVar
 from google import genai
 from google.genai import types
 import httpx
-import pandas as pd
 from pydantic import BaseModel
 
 from app.config import get_settings
@@ -33,25 +31,6 @@ def get_last_used_provider() -> str:
     return _last_used_provider.get()
 
 
-@lru_cache
-def get_menu_context() -> str:
-    """Ambil daftar menu produk untuk konteks prompt LLM."""
-    dataset_path = get_settings().resolved_dataset_path
-    if not dataset_path.exists():
-        return "Produk Crunchy Green antara lain: Brownie Moods, Burnt Cheesecake D10, Classic Tiramisu."
-
-    try:
-        df = pd.read_excel(dataset_path, sheet_name="Daftar_Menu_Produk", skiprows=1)
-        if "product_name" in df.columns:
-            names = [str(name).strip() for name in df["product_name"].dropna().tolist()[:30]]
-            if names:
-                return "Daftar produk resmi Crunchy Green: " + ", ".join(names) + "."
-    except Exception as exc:  # pragma: no cover - defensive read
-        logger.warning("Failed to load Daftar_Menu_Produk context: %s", exc)
-
-    return "Produk Crunchy Green antara lain: Brownie Moods, Burnt Cheesecake D10, Classic Tiramisu."
-
-
 def _call_gemini(
     api_key: str,
     model_name: str,
@@ -59,7 +38,10 @@ def _call_gemini(
     user_prompt: str,
     response_model: type[T],
 ) -> T:
-    client = genai.Client(api_key=api_key)
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=10_000),
+    )
     response = client.models.generate_content(
         model=model_name,
         contents=user_prompt,
