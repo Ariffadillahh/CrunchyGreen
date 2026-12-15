@@ -39,7 +39,7 @@ const setRefreshTokenCookie = (
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax",
+    sameSite: isProd ? "none" : "lax",
     path: "/",
     maxAge,
   });
@@ -49,7 +49,7 @@ const clearRefreshTokenCookie = (res: Response) => {
   res.clearCookie("refreshToken", {
     httpOnly: true,
     secure: isProd,
-    sameSite: "lax",
+    sameSite: isProd ? "none" : "lax",
     path: "/",
   });
 };
@@ -83,6 +83,15 @@ export const refreshToken = async (
 ): Promise<void> => {
   try {
     const token = req.cookies?.refreshToken || req.body?.refreshToken;
+
+    if (!token || typeof token !== "string") {
+      res.status(401).json({
+        success: false,
+        message: "Refresh token tidak ditemukan",
+      });
+      return;
+    }
+
     const result = await authService.refreshToken({ refreshToken: token });
 
     setRefreshTokenCookie(res, result.refreshToken);
