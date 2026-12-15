@@ -86,9 +86,8 @@ export default function BranchesPage() {
   );
 
   return (
-    <div className="space-y-6 pb-10">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
+    <div className="space-y-6 pb-20 md:pb-10">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             {isLoading ? (
@@ -98,19 +97,19 @@ export default function BranchesPage() {
               </div>
             ) : (
               <>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold">
-                  <Building2 className="w-3.5 h-3.5" />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-neutral-100 text-neutral-900 text-xs font-semibold whitespace-nowrap">
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
                   <span>Total {branches.length} Cabang</span>
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold">
-                  <Users className="w-3.5 h-3.5" />
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold whitespace-nowrap">
+                  <Users className="w-3.5 h-3.5 shrink-0" />
                   <span>{totalStaffCount} Penugasan Staff</span>
                 </div>
               </>
             )}
           </div>
 
-          <h1 className="text-lg sm:text-xl font-bold text-neutral-900 tracking-tight pt-1">
+          <h1 className="text-lg lg:text-xl font-bold text-neutral-900 tracking-tight pt-1">
             Manajemen Cabang &amp; Tim
           </h1>
           <p className="text-xs text-slate-500">
@@ -119,14 +118,14 @@ export default function BranchesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setAddMemberBranchId(branches[0]?.id ?? "")}
             disabled={branches.length === 0}
-            className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 py-2.5 text-xs lg:text-sm font-semibold text-neutral-900 bg-neutral-100 hover:bg-neutral-200 rounded-xl whitespace-nowrap transition-colors cursor-pointer disabled:opacity-50"
           >
-            <UserPlus className="w-4 h-4" />
+            <UserPlus className="w-4 h-4 shrink-0" />
             <span>Tambah Staff</span>
           </button>
 
@@ -137,17 +136,16 @@ export default function BranchesPage() {
                 setEditingBranch(null);
                 setIsFormModalOpen(true);
               }}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl transition-colors cursor-pointer"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs lg:text-sm font-semibold text-white bg-[#222222] hover:bg-black rounded-xl whitespace-nowrap transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Tambah Cabang</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* Filter & Search */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="flex items-center gap-1 bg-slate-50 p-1 rounded-xl border border-slate-200/70 w-fit">
           {(
             [
@@ -160,7 +158,7 @@ export default function BranchesPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 statusFilter === tab.id
                   ? "bg-[#222222] text-white"
                   : "text-slate-500 hover:text-neutral-900"
@@ -171,21 +169,20 @@ export default function BranchesPage() {
           ))}
         </div>
 
-        <div className="relative flex-1 md:max-w-sm">
+        <div className="relative flex-1 lg:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nama cabang, kode, atau alamat..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
+            className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
           />
         </div>
       </div>
 
-      {/* Grid Cabang */}
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           {[1, 2, 3].map((n) => (
             <div
               key={n}
@@ -203,7 +200,7 @@ export default function BranchesPage() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredBranches.map((branch) => (
             <BranchCard
               key={branch.id}
@@ -221,7 +218,6 @@ export default function BranchesPage() {
         </div>
       )}
 
-      {/* Drawer Kelola Tim & Log Auth */}
       <BranchTeamDrawer
         key={drawerBranch?.id ?? "closed-drawer"}
         branch={drawerBranch}
@@ -233,7 +229,6 @@ export default function BranchesPage() {
         onOpenAddStaff={(branchId) => setAddMemberBranchId(branchId)}
       />
 
-      {/* Modal Tambah/Edit/Hapus Cabang */}
       <BranchFormModals
         key={`${isFormModalOpen}-${editingBranch?.id ?? "new"}`}
         isFormOpen={isFormModalOpen}

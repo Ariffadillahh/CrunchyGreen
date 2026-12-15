@@ -1,3 +1,4 @@
+import { AxiosError } from "axios";
 import {
   GetProductsParams,
   PaginatedProductsResponse,
@@ -7,6 +8,21 @@ import {
 } from "@/types/productTypes";
 import { axiosInstance } from "../lib/axios";
 import toast from "react-hot-toast";
+
+interface ApiErrorResponse {
+  message?: string;
+}
+
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof AxiosError) {
+    const data = error.response?.data as ApiErrorResponse | undefined;
+    if (data?.message) return data.message;
+  }
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+  return fallback;
+}
 
 function buildProductFormData(payload: UpsertProductFormPayload): FormData {
   const formData = new FormData();
@@ -54,10 +70,8 @@ export const productService = {
         data: response.data.data,
         meta: response.data.meta,
       };
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal memuat daftar produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal memuat daftar produk"));
       throw error;
     }
   },
@@ -66,10 +80,8 @@ export const productService = {
     try {
       const response = await axiosInstance.get(`/products/${identifier}`);
       return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal memuat detail produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal memuat detail produk"));
       throw error;
     }
   },
@@ -82,11 +94,44 @@ export const productService = {
       const response = await axiosInstance.post("/products", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      toast.success("Produk baru berhasil ditambahkan!");
       return response.data.data;
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Gagal menambahkan produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal menambahkan produk"));
+      throw error;
+    }
+  },
+
+  createProductsBulk: async (
+    payloads: UpsertProductFormPayload[],
+  ): Promise<ProductItem[]> => {
+    try {
+      const formData = new FormData();
+
+      const itemsMeta = payloads.map((item, idx) => {
+        if (item.imageFile) {
+          formData.append(`image_${idx}`, item.imageFile);
+        }
+        return {
+          name: item.name,
+          sku: item.sku || undefined,
+          barcode: item.barcode || undefined,
+          categoryId: item.categoryId || undefined,
+          description: item.description || undefined,
+          status: item.status || "ACTIVE",
+          branchPrices: item.branchPrices,
+        };
+      });
+
+      formData.append("products", JSON.stringify(itemsMeta));
+
+      const response = await axiosInstance.post("/products/bulk", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      return response.data.data;
+    } catch (error: unknown) {
+      toast.error(
+        getErrorMessage(error, "Gagal menambahkan beberapa produk sekaligus"),
+      );
       throw error;
     }
   },
@@ -102,9 +147,8 @@ export const productService = {
       });
       toast.success("Produk berhasil diperbarui!");
       return response.data.data;
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Gagal memperbarui produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal memperbarui produk"));
       throw error;
     }
   },
@@ -123,10 +167,8 @@ export const productService = {
           : "Produk dinonaktifkan",
       );
       return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal mengubah status produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal mengubah status produk"));
       throw error;
     }
   },
@@ -141,10 +183,8 @@ export const productService = {
         { branches },
       );
       return response.data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message || "Gagal menyimpan harga cabang";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal menyimpan harga cabang"));
       throw error;
     }
   },
@@ -153,9 +193,8 @@ export const productService = {
     try {
       await axiosInstance.delete(`/products/${id}`);
       toast.success("Produk berhasil dihapus!");
-    } catch (error: any) {
-      const msg = error?.response?.data?.message || "Gagal menghapus produk";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Gagal menghapus produk"));
       throw error;
     }
   },
@@ -172,11 +211,10 @@ export const productService = {
       );
       toast.success("Harga & stok cabang diperbarui!");
       return data.data;
-    } catch (error: any) {
-      const msg =
-        error?.response?.data?.message ||
-        "Gagal memperbarui harga & stok cabang";
-      toast.error(msg);
+    } catch (error: unknown) {
+      toast.error(
+        getErrorMessage(error, "Gagal memperbarui harga & stok cabang"),
+      );
       throw error;
     }
   },

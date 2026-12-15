@@ -66,8 +66,7 @@ export default function AiTransactionActionCard({
     return (
       availableChannels.find(
         (c) =>
-          c.code.toUpperCase() === code ||
-          c.name.trim().toUpperCase() === code,
+          c.code.toUpperCase() === code || c.name.trim().toUpperCase() === code,
       )?.id ??
       availableChannels.find((c) => c.code.toUpperCase() === "OFFLINE")?.id ??
       availableChannels[0]?.id ??
@@ -138,7 +137,10 @@ export default function AiTransactionActionCard({
   }, [products, branchId]);
 
   // Gabungkan stockWarnings dari response AI + validasi real-time dari katalog cabang
+  // Abaikan pengecekan stok jika transaksi sudah berhasil dibuat (isCreated)
   const effectiveStockWarnings = useMemo(() => {
+    if (isCreated) return [];
+
     const warningsMap = new Map<string, StockWarningItem>();
 
     // 1. Dari response AI (stockWarnings)
@@ -178,9 +180,9 @@ export default function AiTransactionActionCard({
     }
 
     return Array.from(warningsMap.values());
-  }, [result.stockWarnings, result.items, getItemStockInfo]);
+  }, [isCreated, result.stockWarnings, result.items, getItemStockInfo]);
 
-  const hasStockExceeded = effectiveStockWarnings.length > 0;
+  const hasStockExceeded = !isCreated && effectiveStockWarnings.length > 0;
 
   const subtotal = result.totalAmount;
 
@@ -353,7 +355,7 @@ export default function AiTransactionActionCard({
           )}
       </div>
 
-      {/* Peringatan Stok Tidak Mencukupi */}
+      {/* Peringatan Stok Tidak Mencukupi (hanya tampil jika transaksi belum dibuat) */}
       {hasStockExceeded && (
         <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5 text-[11px] text-rose-800">
           <div className="flex items-center gap-1.5 font-bold text-rose-700">
@@ -475,15 +477,17 @@ export default function AiTransactionActionCard({
           </div>
 
           {result.items.map((item, idx) => {
-            const stockInfo = getItemStockInfo(
-              item.productId,
-              item.productName,
-            );
-            const warning = effectiveStockWarnings.find(
-              (w) =>
-                w.productId === item.productId ||
-                w.productName.toLowerCase() === item.productName.toLowerCase(),
-            );
+            const stockInfo = !isCreated
+              ? getItemStockInfo(item.productId, item.productName)
+              : null;
+            const warning = !isCreated
+              ? effectiveStockWarnings.find(
+                  (w) =>
+                    w.productId === item.productId ||
+                    w.productName.toLowerCase() ===
+                      item.productName.toLowerCase(),
+                )
+              : undefined;
             const displayStock =
               stockInfo !== null ? stockInfo.stock : warning?.availableStock;
 
@@ -499,7 +503,7 @@ export default function AiTransactionActionCard({
                     <p className="font-semibold text-neutral-900 truncate">
                       {item.productName}
                     </p>
-                    {displayStock !== undefined && (
+                    {!isCreated && displayStock !== undefined && (
                       <span
                         className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
                           warning

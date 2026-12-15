@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import {
-  Search,
   Bell,
   UserCog,
   KeyRound,
@@ -13,7 +14,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { UserState } from "@/types/navigationTypes";
-import { RiMenu2Line } from "react-icons/ri";
 import {
   useChangePassword,
   useLogout,
@@ -28,8 +28,8 @@ interface HeaderProps {
   displayRole: string;
   unreadCount: number;
   isSidebarCollapsed?: boolean;
-  onOpenMobileSidebar: () => void;
-  onOpenSearch: () => void;
+  onOpenMobileSidebar?: () => void;
+  onOpenSearch?: () => void;
   onOpenNotif: () => void;
 }
 
@@ -39,15 +39,29 @@ export default function Header({
   displayRole,
   unreadCount,
   isSidebarCollapsed = false,
-  onOpenMobileSidebar,
-  onOpenSearch,
   onOpenNotif,
 }: HeaderProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const prevUnreadCountRef = useRef<number>(unreadCount);
 
   const updateProfileMutation = useUpdateProfile();
   const changePasswordMutation = useChangePassword();
   const logoutMutation = useLogout();
+
+  const [isRingingBurst, setIsRingingBurst] = useState(false);
+
+  useEffect(() => {
+    if (unreadCount > prevUnreadCountRef.current) {
+      const startTimer = window.setTimeout(() => setIsRingingBurst(true), 0);
+      const stopTimer = window.setTimeout(() => setIsRingingBurst(false), 1800);
+      prevUnreadCountRef.current = unreadCount;
+      return () => {
+        window.clearTimeout(startTimer);
+        window.clearTimeout(stopTimer);
+      };
+    }
+    prevUnreadCountRef.current = unreadCount;
+  }, [unreadCount]);
 
   const [dropdownState, setDropdownState] = useState<{
     userId: string | undefined;
@@ -187,16 +201,21 @@ export default function Header({
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={onOpenMobileSidebar}
-            className="flex items-center justify-center w-9 h-9 rounded-xl border border-slate-200/80 text-slate-700 hover:bg-slate-50 hover:text-neutral-900 md:hidden shrink-0 transition-colors"
-            aria-label="Buka Menu Sidebar"
+          <Link
+            href="/"
+            className="group flex items-center shrink-0 md:hidden"
+            title="Crunchy Green"
           >
-            <RiMenu2Line className="w-4 h-4" />
-          </button>
+            <Image
+              src="/cg-logo.webp"
+              alt="Crunchy Green"
+              width={36}
+              height={36}
+              className="w-9 h-9 rounded-full object-contain shrink-0 transition-transform duration-150 group-hover:scale-105"
+            />
+          </Link>
 
-          <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight truncate">
+          <h2 className="text-base sm:text-lg font-light text-neutral-900 tracking-tight truncate">
             {pageTitle}
           </h2>
         </div>
@@ -204,36 +223,28 @@ export default function Header({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
-            onClick={onOpenSearch}
-            className="hidden lg:flex items-center justify-between w-64 xl:w-72 h-9 px-3 text-xs bg-slate-50 border border-slate-200/80 rounded-xl text-slate-400 hover:border-neutral-300 hover:bg-white transition-all cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Search className="w-3.5 h-3.5 text-slate-400" />
-              <span>Cari menu atau fitur...</span>
-            </span>
-            <kbd className="px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 bg-white rounded-md border border-slate-200">
-              Ctrl K
-            </kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSearch}
-            className="flex lg:hidden items-center justify-center w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-neutral-900 hover:bg-slate-50 transition-colors cursor-pointer"
-            aria-label="Cari"
-          >
-            <Search className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
             onClick={onOpenNotif}
-            className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-white border border-slate-200/80 text-slate-600 hover:text-neutral-900 hover:bg-slate-50 transition-colors cursor-pointer"
+            className={`group relative flex items-center justify-center w-9 h-9 rounded-xl border transition-all duration-200 active:scale-95 cursor-pointer ${
+              unreadCount > 0
+                ? "bg-amber-50/60 border-amber-200/90 text-neutral-900 hover:bg-amber-50"
+                : "bg-white border-slate-200/80 text-slate-600 hover:text-neutral-900 hover:bg-slate-50"
+            }`}
             aria-label="Notifikasi"
           >
-            <Bell className="w-4 h-4" />
+            <Bell
+              className={`w-4 h-4 origin-top transition-transform duration-300 group-hover:rotate-12 ${
+                isRingingBurst
+                  ? "animate-bounce text-amber-600"
+                  : unreadCount > 0
+                    ? "animate-pulse text-neutral-900"
+                    : ""
+              }`}
+            />
             {unreadCount > 0 && (
-              <span className="absolute top-2 right-2 w-2 h-2 bg-rose-500 rounded-full ring-2 ring-white" />
+              <span className="absolute top-1.5 right-1.5 flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500 ring-2 ring-white" />
+              </span>
             )}
           </button>
 
