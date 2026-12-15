@@ -1,8 +1,8 @@
 import rateLimit from "express-rate-limit";
 
 export const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
+  windowMs: 1 * 60 * 1000,
+  max: 200,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -14,7 +14,7 @@ export const apiLimiter = rateLimit({
 
 export const strictAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 7,
+  max: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
