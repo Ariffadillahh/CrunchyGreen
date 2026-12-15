@@ -14,7 +14,7 @@ export const apiLimiter = rateLimit({
 
 export const strictAuthLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 7,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
