@@ -5,6 +5,7 @@ import {
   RefundStatus,
   TransactionStatus,
 } from "@crunchygreen/database";
+import { prisma } from "../../lib/prisma.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
 import { GetSalesReportQueryDTO } from "../../schema/transaction.schema.js";
 import {
@@ -15,6 +16,72 @@ import {
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
+
+export interface ChannelReportItem {
+  channelId: string | null;
+  channelName: string;
+  channelCode: string | null;
+  count: number;
+  revenue: number;
+  refunded: number;
+  netSales: number;
+  averageOrderValue: number;
+  revenueShare: number;
+  orderShare: number;
+}
+
+const normalizeChannel = (
+  rawName?: string | null,
+  rawCode?: string | null,
+): { displayName: string; code: string | null; key: string } => {
+  const token = `${rawCode ?? ""} ${rawName ?? ""}`.trim().toUpperCase();
+
+  if (token.includes("GRAB")) {
+    const code = rawCode?.trim().toUpperCase() || "GRAB";
+    return { displayName: "Grab", code, key: `channel:${code}` };
+  }
+
+  if (token.includes("SHOPEE")) {
+    const code = rawCode?.trim().toUpperCase() || "SHOPEE";
+    return { displayName: "Shopee", code, key: `channel:${code}` };
+  }
+
+  if (
+    token.includes("OFFLINE") ||
+    token.includes("DINE_IN") ||
+    token.includes("DINE-IN") ||
+    token.includes("TAKEAWAY") ||
+    token.includes("POS")
+  ) {
+    const code = rawCode?.trim().toUpperCase() || "OFFLINE";
+    return { displayName: "Offline", code, key: `channel:${code}` };
+  }
+
+  const cleanName = rawName?.trim() || "";
+  const cleanCode = rawCode?.trim().toUpperCase() || null;
+
+  if (cleanCode) {
+    return {
+      displayName: cleanName || cleanCode,
+      code: cleanCode,
+      key: `channel:${cleanCode}`,
+    };
+  }
+
+  if (cleanName) {
+    return {
+      displayName: cleanName,
+      code: null,
+      key: `name:${cleanName.toLowerCase()}`,
+    };
+  }
+
+  return {
+    displayName: "Tanpa Channel",
+    code: null,
+    key: "channel:UNASSIGNED",
+  };
+};
 
 export const getSalesReport = async (
   user: TransactionUserContext | undefined,
@@ -42,7 +109,17 @@ export const getSalesReport = async (
     where.createdAt = dateFilter;
   }
 
-  const transactions = await transactionRepo.findTransactionsForReport(where);
+  const [transactions, activeChannels] = await Promise.all([
+    transactionRepo.findTransactionsForReport(where),
+    prisma.salesChannel.findMany({
+      where: {
+        organizationId: access.organizationId,
+        isActive: true,
+        ...(query.salesChannelId ? { id: query.salesChannelId } : {}),
+      },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   let completedTransactions = 0;
   let pendingTransactions = 0;
@@ -91,16 +168,23 @@ export const getSalesReport = async (
 
   const channelMap = new Map<
     string,
-    {
-      channelId: string | null;
-      channelName: string;
-      channelCode: string | null;
-      count: number;
-      revenue: number;
-      refunded: number;
-      netSales: number;
-    }
+    Omit<ChannelReportItem, "averageOrderValue" | "revenueShare" | "orderShare">
   >();
+
+  for (const ch of activeChannels) {
+    const norm = normalizeChannel(ch.name, ch.code);
+    if (!channelMap.has(norm.key)) {
+      channelMap.set(norm.key, {
+        channelId: ch.id,
+        channelName: norm.displayName,
+        channelCode: norm.code,
+        count: 0,
+        revenue: 0,
+        refunded: 0,
+        netSales: 0,
+      });
+    }
+  }
 
   for (const tx of transactions) {
     if (tx.status === TransactionStatus.COMPLETED) completedTransactions++;
@@ -180,23 +264,30 @@ export const getSalesReport = async (
     day.netSales = roundMoney(day.revenue - day.refunded);
     dailyMap.set(dateKey, day);
 
-    const chName =
-      tx.salesChannelName || tx.salesChannel?.name || "Tanpa Channel";
-    const chKey = tx.salesChannelId || chName;
-    const chEntry = channelMap.get(chKey) || {
+    const normChannel = normalizeChannel(
+      tx.salesChannelName || tx.salesChannel?.name,
+      tx.salesChannel?.code,
+    );
+
+    const chEntry = channelMap.get(normChannel.key) || {
       channelId: tx.salesChannelId,
-      channelName: chName,
-      channelCode: tx.salesChannel?.code ?? null,
+      channelName: normChannel.displayName,
+      channelCode: normChannel.code,
       count: 0,
       revenue: 0,
       refunded: 0,
       netSales: 0,
     };
+
+    if (!chEntry.channelId && tx.salesChannelId) {
+      chEntry.channelId = tx.salesChannelId;
+    }
+
     chEntry.count += 1;
     chEntry.revenue = roundMoney(chEntry.revenue + txTotal);
     chEntry.refunded = roundMoney(chEntry.refunded + txRefunded);
     chEntry.netSales = roundMoney(chEntry.revenue - chEntry.refunded);
-    channelMap.set(chKey, chEntry);
+    channelMap.set(normChannel.key, chEntry);
   }
 
   const activeTransactionsCount = transactions.length - cancelledTransactions;
@@ -205,6 +296,19 @@ export const getSalesReport = async (
     activeTransactionsCount > 0
       ? roundMoney(totalRevenue / activeTransactionsCount)
       : 0;
+
+  const byChannel: ChannelReportItem[] = Array.from(channelMap.values())
+    .map((ch) => ({
+      ...ch,
+      averageOrderValue: ch.count > 0 ? roundMoney(ch.revenue / ch.count) : 0,
+      revenueShare:
+        totalRevenue > 0 ? roundMoney((ch.revenue / totalRevenue) * 100) : 0,
+      orderShare:
+        activeTransactionsCount > 0
+          ? roundMoney((ch.count / activeTransactionsCount) * 100)
+          : 0,
+    }))
+    .sort((a, b) => b.revenue - a.revenue || b.count - a.count);
 
   const topProducts = Array.from(productMap.values())
     .sort((a, b) => b.revenue - a.revenue)
@@ -227,9 +331,7 @@ export const getSalesReport = async (
       totalItemsSold,
     },
     byPaymentMethod: Array.from(paymentMap.values()),
-    byChannel: Array.from(channelMap.values()).sort(
-      (a, b) => b.revenue - a.revenue,
-    ),
+    byChannel,
     dailyTrend: Array.from(dailyMap.values()),
     topProducts,
   };

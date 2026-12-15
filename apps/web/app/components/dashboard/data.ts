@@ -1,38 +1,171 @@
-// DEMO DATA — replace these exports with API responses later.
-export type Channel = "Grab" | "Shopee" | "Offline";
-export type Tx = { id: string; date: string; branch: string; channel: Channel; product: string; cat: string; qty: number; gross: number; revenue: number; cost: number; pay: string };
-export type Move = { id: string; date: string; type: "IN" | "OUT" | "TRANSFER"; product: string; from: string; to: string; qty: number };
-export type Inv = { branch: string; product: string; stock: number; min: number };
-export const TODAY = "2026-12-07";
-export const addDays = (s: string, n: number) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-function rng(s: number) { return () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-const r = rng(2026);
-export const BRANCHES = ["Jakarta Pusat", "Bandung", "Surabaya", "Bali"];
-export const CHANNELS: Channel[] = ["Grab", "Shopee", "Offline"];
-export const PAYMENTS = ["CASH", "QRIS", "TRANSFER"];
-export const PRODUCTS = ([
-  ["Green Salad Bowl", "Food", 38000, 0.48], ["Avocado Toast", "Food", 45000, 0.52], ["Quinoa Power Bowl", "Food", 62000, 0.5],
-  ["Cold Pressed Juice", "Drink", 35000, 0.4], ["Matcha Latte", "Drink", 32000, 0.38], ["Kombucha", "Drink", 28000, 0.45],
-  ["Veggie Wrap", "Food", 42000, 0.5], ["Granola Cup", "Snack", 25000, 0.55], ["Almond Crunch", "Snack", 30000, 0.6],
-  ["Kale Chips", "Snack", 22000, 0.58], ["Smoothie Bowl", "Food", 55000, 0.47], ["Herbal Tea Pack", "Retail", 48000, 0.62],
-] as [string, string, number, number][]).map(([name, cat, price, c]) => ({ name, cat, price, cost: Math.round(price * c) }));
-const W = [14, 11, 9, 13, 12, 6, 8, 7, 4, 3, 7, 2], WT = W.reduce((a, b) => a + b, 0);
-const pick = () => { let x = r() * WT; for (let i = 0; i < W.length; i++) { x -= W[i]; if (x <= 0) return PRODUCTS[i]; } return PRODUCTS[0]; };
-export const TX: Tx[] = [];
-for (let i = 119; i >= 0; i--) {
-  const date = addDays(TODAY, -i), dow = new Date(date + "T00:00:00Z").getUTCDay(), wk = dow === 0 || dow === 6 ? 1.3 : 1;
-  BRANCHES.forEach((b, bi) => {
-    const n = Math.round([18, 13, 12, 10][bi] * wk * (0.8 + r() * 0.4) * (1 + (119 - i) / 600));
-    for (let k = 0; k < n; k++) {
-      const p = pick(), qty = 1 + Math.floor(r() * 4), gross = qty * p.price, d = r() < 0.25 ? (r() < 0.5 ? 0.05 : 0.1) : 0, pr = r(), ch = r();
-      const channel: Channel = ch < 0.42 ? "Offline" : ch < 0.74 ? "Grab" : "Shopee";
-      const pay = channel === "Offline" ? (pr < 0.45 ? "CASH" : pr < 0.85 ? "QRIS" : "TRANSFER") : (pr < 0.65 ? "QRIS" : "TRANSFER");
-      TX.push({ id: `TRX-${date.replace(/-/g, "")}-${b[0]}${k}`, date, branch: b, channel, product: p.name, cat: p.cat, qty, gross, revenue: Math.round(gross * (1 - d)), cost: Math.round(qty * p.cost * (0.97 + r() * 0.06)), pay });
-    }
-  });
+import * as axiosLib from "@/lib/axios";
+
+const api =
+  (axiosLib as { default?: any; api?: any }).api ??
+  (axiosLib as { default?: any }).default ??
+  Object.values(axiosLib).find((v) => typeof v === "function" || typeof (v as any)?.get === "function");
+
+export type Channel = "Grab" | "Shopee" | "Offline" | string;
+
+export interface ChannelReportItem {
+  channelId: string | null;
+  channelName: Channel;
+  channelCode: string | null;
+  count: number;
+  revenue: number;
+  refunded: number;
+  netSales: number;
+  averageOrderValue: number;
+  revenueShare: number;
+  orderShare: number;
 }
-export const INVENTORY: Inv[] = BRANCHES.flatMap((branch) => PRODUCTS.map((p) => ({ branch, product: p.name, stock: r() < 0.07 ? 0 : Math.floor(r() * 90), min: 20 })));
-export const MOVES: Move[] = Array.from({ length: 90 }, (_, i) => {
-  const t = r(), type = t < 0.45 ? "IN" : t < 0.7 ? "OUT" : "TRANSFER", a = Math.floor(r() * 4), b = (a + 1 + Math.floor(r() * 3)) % 4;
-  return { id: `MV-${1000 + i}`, date: addDays(TODAY, -Math.floor(r() * 60)), type, product: PRODUCTS[Math.floor(r() * 12)].name, from: type === "IN" ? "Supplier" : BRANCHES[a], to: type === "IN" ? BRANCHES[a] : type === "OUT" ? "Waste/Adjustment" : BRANCHES[b], qty: 5 + Math.floor(r() * 60) } as Move;
-}).sort((x, y) => (x.date < y.date ? 1 : -1));
+
+export interface PaymentReportItem {
+  method: string;
+  count: number;
+  amount: number;
+}
+
+export interface DailyTrendItem {
+  date: string;
+  transactions: number;
+  revenue: number;
+  refunded: number;
+  netSales: number;
+}
+
+export interface TopProductItem {
+  productId: string | null;
+  productName: string;
+  productSku: string;
+  quantity: number;
+  revenue: number;
+}
+
+export interface SalesReportData {
+  summary: {
+    totalTransactions: number;
+    completedTransactions: number;
+    pendingTransactions: number;
+    cancelledTransactions: number;
+    refundedTransactions: number;
+    grossSales: number;
+    totalDiscount: number;
+    totalTax: number;
+    totalRevenue: number;
+    totalRefunded: number;
+    netSales: number;
+    averageOrderValue: number;
+    totalItemsSold: number;
+  };
+  byPaymentMethod: PaymentReportItem[];
+  byChannel: ChannelReportItem[];
+  dailyTrend: DailyTrendItem[];
+  topProducts: TopProductItem[];
+}
+
+export interface BranchOption {
+  id: string;
+  name: string;
+}
+
+export interface ChannelOption {
+  id: string;
+  name: Channel;
+  code: string;
+}
+
+export const TODAY = new Date().toISOString().slice(0, 10);
+
+export const addDays = (s: string, n: number) => {
+  const d = new Date(s + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+export const DEFAULT_CHANNELS: ChannelOption[] = [
+  { id: "grab", name: "Grab", code: "GRAB" },
+  { id: "shopee", name: "Shopee", code: "SHOPEE" },
+  { id: "offline", name: "Offline", code: "OFFLINE" },
+];
+
+export async function fetchDashboardReport(params?: {
+  branchId?: string;
+  salesChannelId?: string;
+  startDate?: string;
+  endDate?: string;
+}): Promise<SalesReportData> {
+  const query: Record<string, string> = {};
+  if (params?.branchId && params.branchId !== "All") {
+    query.branchId = params.branchId;
+  }
+  if (params?.salesChannelId && params.salesChannelId !== "All") {
+    query.salesChannelId = params.salesChannelId;
+  }
+  if (params?.startDate) query.startDate = params.startDate;
+  if (params?.endDate) query.endDate = params.endDate;
+
+  const res = await api.get("/transactions/report", { params: query });
+  const payload = res.data?.data ?? res.data;
+
+  return {
+    summary: {
+      totalTransactions: Number(payload?.summary?.totalTransactions ?? 0),
+      completedTransactions: Number(payload?.summary?.completedTransactions ?? 0),
+      pendingTransactions: Number(payload?.summary?.pendingTransactions ?? 0),
+      cancelledTransactions: Number(payload?.summary?.cancelledTransactions ?? 0),
+      refundedTransactions: Number(payload?.summary?.refundedTransactions ?? 0),
+      grossSales: Number(payload?.summary?.grossSales ?? 0),
+      totalDiscount: Number(payload?.summary?.totalDiscount ?? 0),
+      totalTax: Number(payload?.summary?.totalTax ?? 0),
+      totalRevenue: Number(payload?.summary?.totalRevenue ?? 0),
+      totalRefunded: Number(payload?.summary?.totalRefunded ?? 0),
+      netSales: Number(payload?.summary?.netSales ?? 0),
+      averageOrderValue: Number(payload?.summary?.averageOrderValue ?? 0),
+      totalItemsSold: Number(payload?.summary?.totalItemsSold ?? 0),
+    },
+    byPaymentMethod: Array.isArray(payload?.byPaymentMethod) ? payload.byPaymentMethod : [],
+    byChannel: Array.isArray(payload?.byChannel) ? payload.byChannel : [],
+    dailyTrend: Array.isArray(payload?.dailyTrend) ? payload.dailyTrend : [],
+    topProducts: Array.isArray(payload?.topProducts) ? payload.topProducts : [],
+  };
+}
+
+export async function fetchDashboardOptions(): Promise<{
+  branches: BranchOption[];
+  channels: ChannelOption[];
+}> {
+  const [branchRes, posRes] = await Promise.allSettled([
+    api.get("/branches"),
+    api.get("/transactions/pos-options"),
+  ]);
+
+  const branches: BranchOption[] =
+    branchRes.status === "fulfilled"
+      ? (branchRes.value.data?.data ?? branchRes.value.data ?? []).map((b: any) => ({
+          id: b.id,
+          name: b.name,
+        }))
+      : [];
+
+  const rawChannels =
+    posRes.status === "fulfilled"
+      ? (posRes.value.data?.data?.salesChannels ?? posRes.value.data?.salesChannels ?? [])
+      : [];
+
+  const chMap = new Map<string, ChannelOption>();
+  DEFAULT_CHANNELS.forEach((c) => chMap.set(c.name, c));
+  rawChannels.forEach((c: any) => {
+    const name = String(c.name || c.code || "Offline").trim();
+    chMap.set(name, {
+      id: c.id || name.toLowerCase(),
+      name,
+      code: String(c.code || name).toUpperCase(),
+    });
+  });
+
+  return {
+    branches,
+    channels: Array.from(chMap.values()),
+  };
+}
