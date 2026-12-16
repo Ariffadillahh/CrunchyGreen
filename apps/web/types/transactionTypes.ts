@@ -251,6 +251,58 @@ export interface PaginatedTransactionsResponse {
   };
 }
 
+export interface RefundListItem extends RefundRecord {
+  transactionId: string;
+  createdAt: string;
+  transaction: {
+    id: string;
+    transactionNumber: string;
+    status: TransactionStatus;
+    totalAmount: number | string;
+    createdAt: string;
+    branch: {
+      id: string;
+      name: string;
+      code: string;
+    };
+    createdBy: {
+      id: string;
+      name: string;
+      email: string;
+    };
+  };
+}
+
+export interface RefundStatusSummary {
+  pending: number;
+  approved: number;
+  completed: number;
+  rejected: number;
+  total: number;
+}
+
+export interface GetRefundsParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: RefundStatus | "";
+  method?: RefundMethod | "";
+  branchId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface PaginatedRefundsResponse {
+  data: RefundListItem[];
+  meta: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+  };
+  summary: RefundStatusSummary;
+}
+
 export interface ReceiptData {
   receiptNumber: string;
   transactionId: string;

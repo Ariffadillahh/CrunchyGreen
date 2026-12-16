@@ -12,8 +12,10 @@ import {
   CreateTransactionPayload,
   CreateVoucherPayload,
   DiscountRecord,
+  GetRefundsParams,
   GetSalesReportParams,
   GetTransactionsParams,
+  PaginatedRefundsResponse,
   PaginatedTransactionsResponse,
   PosOptionsResponse,
   PromotionsResponse,
@@ -180,6 +182,33 @@ export const transactionService = {
     }
   },
 
+  getRefunds: async (
+    params: GetRefundsParams,
+  ): Promise<PaginatedRefundsResponse> => {
+    try {
+      const response = await axiosInstance.get("/transactions/refunds", {
+        params: {
+          page: params.page ?? 1,
+          limit: params.limit ?? 15,
+          ...(params.search ? { search: params.search } : {}),
+          ...(params.status ? { status: params.status } : {}),
+          ...(params.method ? { method: params.method } : {}),
+          ...(params.branchId ? { branchId: params.branchId } : {}),
+          ...(params.startDate ? { startDate: params.startDate } : {}),
+          ...(params.endDate ? { endDate: params.endDate } : {}),
+        },
+      });
+      return {
+        data: response.data.data,
+        meta: response.data.meta,
+        summary: response.data.summary,
+      };
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Gagal memuat daftar refund"));
+      throw error;
+    }
+  },
+
   createRefund: async (
     transactionId: string,
     payload: CreateRefundPayload,
@@ -189,7 +218,14 @@ export const transactionService = {
         `/transactions/${transactionId}/refunds`,
         payload,
       );
-      toast.success("Refund berhasil diproses");
+      const createdRefund = response.data.data?.refund as
+        | RefundRecord
+        | undefined;
+      toast.success(
+        createdRefund?.status === "COMPLETED"
+          ? "Refund berhasil diselesaikan"
+          : "Pengajuan refund berhasil dikirim (menunggu persetujuan)",
+      );
       return response.data.data;
     } catch (error) {
       toast.error(extractErrorMessage(error, "Gagal membuat refund"));
@@ -206,7 +242,12 @@ export const transactionService = {
         `/transactions/refunds/${refundId}`,
         payload,
       );
-      toast.success("Status refund diperbarui");
+      const messageMap = {
+        APPROVED: "Pengajuan refund disetujui",
+        COMPLETED: "Refund berhasil diselesaikan",
+        REJECTED: "Pengajuan refund ditolak",
+      } as const;
+      toast.success(messageMap[payload.status] || "Status refund diperbarui");
       return response.data.data;
     } catch (error) {
       toast.error(
