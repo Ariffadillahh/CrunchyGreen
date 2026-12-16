@@ -180,34 +180,37 @@ export default function BranchTeamDrawer({
 
   if (!branch || typeof document === "undefined") return null;
 
+  const hasInternalModal = Boolean(editingMember || deletingMember);
+
   return createPortal(
     <>
-      {/* Backdrop full layar */}
       <div
         onClick={handleSmoothClose}
-        className={`fixed top-0 left-0 right-0 bottom-0 w-screen h-dvh z-40 bg-black/40 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 w-screen h-dvh ${
+          hasInternalModal ? "z-[55]" : "z-30"
+        } bg-black/40 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
           isVisible && !isClosing ? "opacity-100" : "opacity-0"
         }`}
       />
 
-      {/* Drawer Panel Kanan */}
       <aside
-        className={`fixed top-0 right-0 bottom-0 h-dvh z-50 w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 bottom-0 h-dvh ${
+          hasInternalModal ? "z-[60]" : "z-40"
+        } w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
           isVisible && !isClosing ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        {/* Top Bar Drawer sejajar tinggi Header (h-16) */}
-        <div className="h-16 px-5 border-b border-slate-200 flex items-center justify-between gap-3 shrink-0 bg-white">
+        <div className="h-16 px-4 sm:px-5 border-b border-slate-200 flex items-center justify-between gap-2.5 shrink-0 bg-white">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold rounded-md bg-slate-100 text-slate-700 shrink-0">
-              <Building2 className="w-3 h-3" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono font-bold rounded-md bg-slate-100 text-slate-700 shrink-0 whitespace-nowrap">
+              <Building2 className="w-3 h-3 shrink-0" />
               {branch.code}
             </span>
             <h2 className="text-sm sm:text-base font-bold text-neutral-900 truncate">
               {branch.name}
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 shrink-0">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-emerald-50 text-emerald-700 shrink-0 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
               {onlineCount} Online
             </span>
           </div>
@@ -222,31 +225,30 @@ export default function BranchTeamDrawer({
           </button>
         </div>
 
-        {/* Navigation Tabs + Tombol Tambah Staff */}
-        <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
+        <div className="px-4 sm:px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
             <button
               type="button"
               onClick={() => setActiveTab("MEMBERS")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === "MEMBERS"
                   ? "bg-[#222222] text-white"
                   : "text-slate-600 hover:text-neutral-900"
               }`}
             >
-              <Users className="w-3.5 h-3.5" />
+              <Users className="w-3.5 h-3.5 shrink-0" />
               <span>Anggota ({members.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("LOGS")}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                 activeTab === "LOGS"
                   ? "bg-[#222222] text-white"
                   : "text-slate-600 hover:text-neutral-900"
               }`}
             >
-              <Activity className="w-3.5 h-3.5" />
+              <Activity className="w-3.5 h-3.5 shrink-0" />
               <span>Log Auth</span>
             </button>
           </div>
@@ -255,16 +257,15 @@ export default function BranchTeamDrawer({
             <button
               type="button"
               onClick={() => onOpenAddStaff(branch.id)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-white bg-[#222222] hover:bg-black transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap text-white bg-[#222222] hover:bg-black transition-colors cursor-pointer shrink-0"
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
               <span>Tambah Staff</span>
             </button>
           )}
         </div>
 
-        {/* Body Drawer (Scrollable) */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {activeTab === "MEMBERS" ? (
             <div className="space-y-3">
               {members.length > 0 && (
@@ -347,7 +348,7 @@ export default function BranchTeamDrawer({
                               <p className="text-xs font-bold text-neutral-900 truncate">
                                 {member.name}
                               </p>
-                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-slate-700">
+                              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-slate-700 whitespace-nowrap">
                                 {roleLabel}
                               </span>
                             </div>
@@ -363,16 +364,16 @@ export default function BranchTeamDrawer({
                               type="button"
                               title="Ubah Role"
                               onClick={() => handleOpenEditRole(member)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold text-neutral-800 bg-neutral-100 hover:bg-neutral-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold whitespace-nowrap text-neutral-800 bg-neutral-100 hover:bg-neutral-200 transition-colors cursor-pointer"
                             >
-                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                               <span>Role</span>
                             </button>
                             <button
                               type="button"
                               title="Hapus Staff"
                               onClick={() => setDeletingMember(member)}
-                              className="p-2 rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer"
+                              className="p-2 rounded-xl text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors cursor-pointer shrink-0"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -403,7 +404,6 @@ export default function BranchTeamDrawer({
         </div>
       </aside>
 
-      {/* Modal Edit Role Member */}
       <BaseModal
         isOpen={Boolean(editingMember)}
         onClose={() => setEditingMember(null)}
@@ -487,7 +487,6 @@ export default function BranchTeamDrawer({
         )}
       </BaseModal>
 
-      {/* Modal Konfirmasi Hapus Member */}
       <BaseModal
         isOpen={Boolean(deletingMember)}
         onClose={() => setDeletingMember(null)}
@@ -544,7 +543,7 @@ export default function BranchTeamDrawer({
                   })
                 }
                 onHold={handleConfirmDeleteMember}
-                className="text-xs font-semibold"
+                className="text-xs font-semibold whitespace-nowrap"
               >
                 {deleteMemberMutation.isPending
                   ? "Menghapus..."
