@@ -196,7 +196,7 @@ export default function Header({
   return (
     <>
       <header
-        className={`fixed top-0 right-0 left-0 h-16 bg-white/95 backdrop-blur-xs px-5 lg:px-7 flex items-center justify-between gap-3 z-30 border-b border-slate-200/80 transition-all duration-300 ease-in-out ${
+        className={`fixed top-0 right-0 left-0 h-16 bg-white/95 backdrop-blur-xs px-5 lg:px-7 flex items-center justify-between gap-3 z-20 border-b border-slate-200/80 transition-all duration-300 ease-in-out ${
           isSidebarCollapsed ? "md:left-20" : "md:left-60"
         }`}
       >
