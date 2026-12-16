@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   QrCode,
   Banknote,
@@ -99,6 +99,7 @@ export default function PaymentConfirmationModal({
   const [showOrderOptions, setShowOrderOptions] = useState(false);
   const [showPromoOptions, setShowPromoOptions] = useState(false);
   const [isSplitMode, setIsSplitMode] = useState(false);
+  const [isCashAmountManual, setIsCashAmountManual] = useState(false);
 
   const validateVoucherMutation = useValidateVoucher();
 
@@ -148,6 +149,43 @@ export default function PaymentConfirmationModal({
   }, [selectedTax, taxableBase]);
 
   const totalPayment = taxableBase + taxAmount;
+
+  useEffect(() => {
+    const exactStr = String(Math.round(totalPayment));
+    setPayments((prev) => {
+      if (prev.length === 0) return prev;
+
+      if (!isSplitMode) {
+        const first = prev[0];
+        if (first.method !== "CASH" || !isCashAmountManual) {
+          if (first.amount === exactStr) return prev;
+          return [{ ...first, amount: exactStr }, ...prev.slice(1)];
+        }
+        return prev;
+      }
+
+      const hasCash = prev.some((line) => line.method === "CASH");
+      const totalSubmitted = prev.reduce(
+        (sum, line) => sum + (Number(line.amount) || 0),
+        0,
+      );
+      if (hasCash || totalSubmitted <= totalPayment) {
+        return prev;
+      }
+
+      let excess = totalSubmitted - totalPayment;
+      const next = [...prev];
+      for (let i = next.length - 1; i >= 0 && excess > 0; i--) {
+        const line = next[i];
+        if (line.method === "CASH") continue;
+        const currentAmt = Number(line.amount) || 0;
+        const reduction = Math.min(currentAmt, excess);
+        next[i] = { ...line, amount: String(Math.round(currentAmt - reduction)) };
+        excess -= reduction;
+      }
+      return next;
+    });
+  }, [totalPayment, isSplitMode, isCashAmountManual]);
 
   const paymentSummary = useMemo(() => {
     let totalSuccess = 0;
@@ -217,6 +255,7 @@ export default function PaymentConfirmationModal({
   };
 
   const handleFillExact = (id: string) => {
+    setIsCashAmountManual(false);
     const othersTotal = payments
       .filter((p) => p.id !== id && p.status === "SUCCESS")
       .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
@@ -227,11 +266,11 @@ export default function PaymentConfirmationModal({
   const handleSelectSingleMethod = (method: PaymentMethod) => {
     const first = payments[0];
     if (!first) return;
-    const nextPatch: Partial<Omit<PaymentLine, "id">> = { method };
-    if (method !== "CASH") {
-      nextPatch.amount = String(Math.round(totalPayment));
-    }
-    handleUpdateLine(first.id, nextPatch);
+    setIsCashAmountManual(false);
+    handleUpdateLine(first.id, {
+      method,
+      amount: String(Math.round(totalPayment)),
+    });
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -366,9 +405,10 @@ export default function PaymentConfirmationModal({
                   <CurrencyInput
                     required
                     value={primaryLine.amount}
-                    onChange={(rawDigits) =>
-                      handleUpdateLine(primaryLine.id, { amount: rawDigits })
-                    }
+                    onChange={(rawDigits) => {
+                      setIsCashAmountManual(true);
+                      handleUpdateLine(primaryLine.id, { amount: rawDigits });
+                    }}
                     placeholder="0"
                   />
                 </div>
