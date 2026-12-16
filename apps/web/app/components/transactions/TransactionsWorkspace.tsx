@@ -287,7 +287,7 @@ export default function TransactionsWorkspace() {
     <div className="space-y-4 w-full pb-12 md:pb-8">
       <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 max-w-full overflow-x-auto">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 max-w-full overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setActiveTab("history")}
@@ -348,7 +348,6 @@ export default function TransactionsWorkspace() {
 
         {activeTab !== "promotions" && (
           <div className="pt-3 border-t border-slate-100 space-y-2.5">
-            {/* Baris utama: Search + Tombol Filter Mobile */}
             <div className="flex items-center gap-2">
               {activeTab === "history" ? (
                 <div className="relative flex-1 min-w-0">
@@ -370,7 +369,6 @@ export default function TransactionsWorkspace() {
                 </span>
               )}
 
-              {/* Tombol Trigger Filter Khusus Mobile (< 768px) */}
               <div className="relative md:hidden shrink-0">
                 <button
                   type="button"
