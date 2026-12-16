@@ -605,3 +605,168 @@ export const getStockTransfers = async (
   await redis.set(cacheKey, JSON.stringify(transfers), "EX", CACHE_TTL);
   return transfers;
 };
+
+export const createProductsBulk = async (
+  user: UserSessionContext | undefined,
+  rawProducts: CreateProductDTO[] | string,
+  files: Express.Multer.File[] = [],
+) => {
+  const organizationId = await resolveOrganizationId(user);
+
+  let items: CreateProductDTO[];
+  if (typeof rawProducts === "string") {
+    try {
+      items = JSON.parse(rawProducts) as CreateProductDTO[];
+    } catch {
+      throw new AppError("Format data produk tidak valid", 400);
+    }
+  } else {
+    items = rawProducts;
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new AppError("Minimal 1 produk wajib dikirimkan", 400);
+  }
+
+  if (items.length > 50) {
+    throw new AppError("Maksimal 50 produk dalam sekali tambah", 400);
+  }
+
+  const fileMap = new Map<string, Express.Multer.File>();
+  for (const file of files) {
+    fileMap.set(file.fieldname, file);
+  }
+
+  const usedSkusInBatch = new Set<string>();
+  const usedBarcodesInBatch = new Set<string>();
+  const uploadedImages: { imageUrl: string; publicId: string }[] = [];
+
+  try {
+    const preparedItems: Array<{
+      productData: Omit<CreateProductDTO, "branchPrices" | "sku"> & {
+        sku: string;
+      };
+      branchPrices?: BranchPriceInput[];
+    }> = [];
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
+      const name = item.name?.trim();
+      if (!name) {
+        throw new AppError(`Produk #${idx + 1}: Nama produk wajib diisi`, 400);
+      }
+
+      const categoryId =
+        item.categoryId === "" || !item.categoryId ? null : item.categoryId;
+
+      if (categoryId) {
+        const category = await categoryRepo.findById(
+          organizationId,
+          categoryId,
+        );
+        if (!category) {
+          throw new AppError(
+            `Produk #${idx + 1} (${name}): Kategori tidak ditemukan`,
+            404,
+          );
+        }
+      }
+
+      let sku = item.sku?.trim() || "";
+      if (sku) {
+        if (usedSkusInBatch.has(sku)) {
+          throw new AppError(`SKU '${sku}' duplikat dalam daftar input`, 409);
+        }
+        const existingSku = await productRepo.findProductBySku(
+          organizationId,
+          sku,
+        );
+        if (existingSku) {
+          throw new AppError(`SKU '${sku}' sudah digunakan`, 409);
+        }
+      } else {
+        do {
+          sku = await generateUniqueSku(organizationId, name);
+        } while (usedSkusInBatch.has(sku));
+      }
+      usedSkusInBatch.add(sku);
+
+      let barcode = item.barcode?.trim() || "";
+      if (barcode) {
+        if (usedBarcodesInBatch.has(barcode)) {
+          throw new AppError(
+            `Barcode '${barcode}' duplikat dalam daftar input`,
+            409,
+          );
+        }
+        const existingBarcode = await productRepo.findProductByBarcode(
+          organizationId,
+          barcode,
+        );
+        if (existingBarcode) {
+          throw new AppError(`Barcode '${barcode}' sudah digunakan`, 409);
+        }
+      } else {
+        do {
+          barcode = await generateUniqueEan13Barcode(organizationId);
+        } while (usedBarcodesInBatch.has(barcode));
+      }
+      usedBarcodesInBatch.add(barcode);
+
+      let parsedBranchPrices: BranchPriceInput[] | undefined;
+      if (Array.isArray(item.branchPrices)) {
+        parsedBranchPrices = item.branchPrices;
+      } else if (typeof item.branchPrices === "string") {
+        try {
+          parsedBranchPrices = JSON.parse(
+            item.branchPrices,
+          ) as BranchPriceInput[];
+        } catch {
+          parsedBranchPrices = undefined;
+        }
+      }
+
+      const matchedFile = fileMap.get(`image_${idx}`);
+      let imageUrl: string | undefined;
+      if (matchedFile) {
+        const uploaded = await uploadToCloudinary(
+          matchedFile.buffer,
+          `organizations/${organizationId}/products`,
+          matchedFile.mimetype,
+        );
+        uploadedImages.push(uploaded);
+        imageUrl = uploaded.imageUrl;
+      }
+
+      preparedItems.push({
+        productData: {
+          name,
+          sku,
+          barcode,
+          categoryId,
+          description: item.description?.trim() || null,
+          status: item.status || "ACTIVE",
+          ...(imageUrl && { image: imageUrl }),
+        },
+        branchPrices: parsedBranchPrices,
+      });
+    }
+
+    const createdProducts = await productRepo.createProductsBulkWithBranches(
+      organizationId,
+      preparedItems,
+    );
+
+    await invalidateCache(organizationId);
+    return createdProducts;
+  } catch (error) {
+    if (uploadedImages.length > 0) {
+      await Promise.all(
+        uploadedImages.map((img) =>
+          deleteFromCloudinary(img.publicId).catch(() => {}),
+        ),
+      );
+    }
+    throw error;
+  }
+};

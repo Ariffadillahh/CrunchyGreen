@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import ProductForm from "@/app/components/products/ProductForm";
-import { useCreateProduct } from "@/hooks/useProducts";
+import { useCreateProduct, useCreateProductsBulk } from "@/hooks/useProducts";
 import { UpsertProductFormPayload } from "@/types/productTypes";
 import { UserState } from "@/types/navigationTypes";
 
@@ -12,15 +12,6 @@ interface OrgMembershipItem {
   id?: string;
   organization?: {
     id?: string;
-  };
-}
-
-interface BranchMembershipItem {
-  branchId?: string;
-  id?: string;
-  branch?: {
-    id?: string;
-    name?: string;
   };
 }
 
@@ -50,7 +41,11 @@ function extractOrganizationId(user: UserState | null): string | undefined {
 
 export default function CreateProductPage() {
   const router = useRouter();
-  const { mutate: createProduct, isPending } = useCreateProduct();
+  const { mutateAsync: createProductAsync, isPending: isCreatingSingle } =
+    useCreateProduct();
+  const { mutateAsync: createProductsBulkAsync, isPending: isCreatingBulk } =
+    useCreateProductsBulk();
+
   const [currentUser, setCurrentUser] = useState<UserState | null>(null);
 
   useEffect(() => {
@@ -73,44 +68,39 @@ export default function CreateProductPage() {
     [currentUser],
   );
 
-  const branchList =
-    (currentUser?.branchMemberships as BranchMembershipItem[] | undefined) ??
-    (currentUser?.branches as BranchMembershipItem[] | undefined) ??
-    [];
-  const activeBranch = branchList[0];
-  const singleBranchId =
-    activeBranch?.branchId ||
-    activeBranch?.branch?.id ||
-    currentUser?.activeBranchId;
-  const singleBranchName = activeBranch?.branch?.name;
-
-  const handleCreate = (
+  const handleCreateSingle = async (
     payload: UpsertProductFormPayload,
     resetForm: () => void,
   ) => {
-    createProduct(
-      {
-        ...payload,
-        ...(organizationId ? { organizationId } : {}),
-      },
-      {
-        onSuccess: () => {
-          resetForm();
-          router.push("/admin/products");
-        },
-      },
-    );
+    await createProductAsync({
+      ...payload,
+      ...(organizationId ? { organizationId } : {}),
+    });
+    resetForm();
+    router.push("/admin/products");
+  };
+
+  const handleCreateBatch = async (
+    payloads: UpsertProductFormPayload[],
+    resetForm: () => void,
+  ) => {
+    const enrichedPayloads = payloads.map((p) => ({
+      ...p,
+      ...(organizationId ? { organizationId } : {}),
+    }));
+    await createProductsBulkAsync(enrichedPayloads);
+    resetForm();
+    router.push("/admin/products");
   };
 
   return (
     <div data-organization-id={organizationId ?? ""}>
       <ProductForm
         mode="create"
-        singleBranchId={singleBranchId}
-        singleBranchName={singleBranchName}
         backHref="/admin/products"
-        isSubmitting={isPending}
-        onSubmit={handleCreate}
+        isSubmitting={isCreatingSingle || isCreatingBulk}
+        onSubmit={handleCreateSingle}
+        onSubmitBatch={handleCreateBatch}
       />
     </div>
   );

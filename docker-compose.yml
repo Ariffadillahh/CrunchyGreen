@@ -1,0 +1,31 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crunchygreen-api
+    restart: unless-stopped
+    env_file:
+      - .env
+      - apps/api/.env
+    environment:
+      NODE_ENV: production
+      PORT: 5002
+    ports:
+      - "5002:5002"
+    command: ["tsx", "apps/api/src/app.ts"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crunchygreen-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+      - apps/worker/.env
+    environment:
+      NODE_ENV: production
+    command: ["tsx", "apps/worker/src/index.ts"]
+    depends_on:
+      - api

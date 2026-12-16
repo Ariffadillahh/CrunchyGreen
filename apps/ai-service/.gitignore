@@ -7,3 +7,4 @@ __pycache__/
 *.joblib
 !models/.gitkeep
 !models/categorizer_model.joblib
+!models/categorizer_model_1000rows.joblib

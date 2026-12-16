@@ -11,7 +11,7 @@ import { startEmailWorker } from "./workers/email.worker.js";
 let emailWorker: Worker | null = null;
 
 const startWorker = async () => {
-  emailWorker = startEmailWorker();
+  emailWorker = await startEmailWorker();
   console.log("📧 Email worker active");
 
   const shutdown = async () => {

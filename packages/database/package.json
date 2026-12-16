@@ -23,7 +23,9 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
+    "argon2": "^0.45.2",
     "prisma": "7",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }
 }

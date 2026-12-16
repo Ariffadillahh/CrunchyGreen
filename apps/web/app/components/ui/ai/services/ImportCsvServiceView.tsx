@@ -170,12 +170,16 @@ export default function ImportCsvServiceView({
       toast.error("Pilih cabang aktif terlebih dahulu.");
       return;
     }
+    if (!channelOverride.trim()) {
+      toast.error("Pilih Chanel Penjualan terlebih dahulu.");
+      return;
+    }
 
     importCsv(
       {
         file: selectedFile,
         branchId,
-        channel: channelOverride || undefined,
+        channel: channelOverride.trim(),
       },
       {
         onSuccess: (res) => {
@@ -216,21 +220,24 @@ export default function ImportCsvServiceView({
       await bulkCreateTransactions({
         branchId,
         transactions: validIncomeRows.map(({ row }) => {
-          const rowCode = row.channel.trim().toUpperCase();
+          const selectedCode = (channelOverride || row.channel)
+            .trim()
+            .toUpperCase();
           const matchedChannel = availableChannels.find(
             (c) =>
-              c.code.toUpperCase() === rowCode ||
-              c.name.trim().toUpperCase() === rowCode,
+              c.code.toUpperCase() === selectedCode ||
+              c.name.trim().toUpperCase() === selectedCode,
           );
+          const resolvedCode = matchedChannel?.code ?? selectedCode;
           return {
             date: row.date,
             salesChannelId: matchedChannel?.id ?? null,
-            salesChannelCode: rowCode,
+            salesChannelCode: resolvedCode,
             items: row.items.map((item) => ({
               productId: item.productId,
               quantity: item.qty,
             })),
-            notes: `[${row.channel}] AI Import CSV (${row.date})`,
+            notes: `[${resolvedCode}] AI Import CSV (${row.date})`,
             payments: [
               {
                 method: row.paymentMethod,
@@ -343,9 +350,10 @@ export default function ImportCsvServiceView({
 
           <div>
             <label className="block mb-1 text-[11px] font-semibold text-slate-700">
-              Override Sales Channel (Opsional)
+              Chanel Penjualan <span className="text-red-500">*</span>
             </label>
             <select
+              required
               value={channelOverride}
               onChange={(e) =>
                 updateState({
@@ -356,7 +364,9 @@ export default function ImportCsvServiceView({
               disabled={isPending || isSavingAll}
               className="w-full px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer"
             >
-              <option value="">Deteksi Otomatis dari File</option>
+              <option value="" disabled>
+                Pilih Chanel Penjualan
+              </option>
               {availableChannels.length > 0 ? (
                 availableChannels.map((ch) => (
                   <option key={ch.id} value={ch.code}>
@@ -376,7 +386,7 @@ export default function ImportCsvServiceView({
 
           <button
             type="submit"
-            disabled={isPending || isSavingAll || !selectedFile}
+            disabled={isPending || isSavingAll || !selectedFile || !channelOverride.trim()}
             className="w-full py-2.5 px-4 rounded-xl bg-[#222222] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
           >
             {isPending ? (

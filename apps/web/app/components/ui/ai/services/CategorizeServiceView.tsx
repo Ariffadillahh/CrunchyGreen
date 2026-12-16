@@ -6,12 +6,12 @@ import {
   Send,
   Loader2,
   ArrowUpRight,
-  ArrowDownLeft,
   Tag,
   Bot,
   User,
   Mic,
   Square,
+  AlertCircle,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { useCategorizeTransaction } from "@/hooks/useAi";
@@ -27,6 +27,7 @@ export interface CategorizeChatMessage {
   sourcePrompt?: string;
   result?: CategorizeTransactionResult;
   isTransactionCreated?: boolean;
+  isRejectedType?: boolean;
   timestamp: string;
 }
 
@@ -94,12 +95,55 @@ function formatTime(date = new Date()) {
   }).format(date);
 }
 
-function formatRupiah(amount: number) {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+function getFriendlyAiErrorMessage(err: unknown): string {
+  const axiosLike = err as {
+    response?: {
+      status?: number;
+      data?: { message?: string };
+    };
+    code?: string;
+    message?: string;
+  };
+
+  const backendMessage = axiosLike?.response?.data?.message;
+  if (
+    typeof backendMessage === "string" &&
+    backendMessage.trim() &&
+    !backendMessage.toLowerCase().includes("status code")
+  ) {
+    return backendMessage;
+  }
+
+  const status = axiosLike?.response?.status;
+  const rawMsg = (axiosLike?.message || "").toLowerCase();
+
+  if (
+    status === 504 ||
+    axiosLike?.code === "ECONNABORTED" ||
+    rawMsg.includes("504") ||
+    rawMsg.includes("timeout")
+  ) {
+    return "Asisten AI lagi butuh waktu lebih lama buat mikir nih. Coba kirim ulang pesanan kamu sebentar lagi ya!";
+  }
+
+  if (
+    status === 502 ||
+    status === 503 ||
+    rawMsg.includes("502") ||
+    rawMsg.includes("503")
+  ) {
+    return "Asisten AI sedang sibuk atau baru bangun dari mode hemat daya. Tunggu beberapa detik lalu coba kirim ulang ya.";
+  }
+
+  if (status === 429 || rawMsg.includes("429")) {
+    return "Permintaan ke Asisten AI lagi padat banget. Tunggu sebentar sebelum mencoba lagi ya.";
+  }
+
+  if (rawMsg.includes("network error")) {
+    return "Koneksi internet terputus. Periksa jaringan kamu lalu coba kirim ulang.";
+  }
+
+  return "Maaf, Asisten AI belum bisa memproses catatan transaksi ini sekarang. Silakan coba beberapa saat lagi.";
 }
 
 export default function CategorizeServiceView({
@@ -117,7 +161,6 @@ export default function CategorizeServiceView({
   const baseInputRef = useRef("");
   const isSubmittingRef = useRef(false);
 
-  // Query produk cabang aktif: /api/products?page=1&limit=100&status=ACTIVE&branchId=...
   const { data: productsData, isLoading: isLoadingProducts } =
     useInfiniteProducts({
       branchId: branchId || undefined,
@@ -130,7 +173,6 @@ export default function CategorizeServiceView({
     [productsData],
   );
 
-  // Ambil daftar diskon & pajak aktif
   const { data: posOptions } = usePosOptions();
   const discounts = posOptions?.discounts ?? [];
   const taxes = posOptions?.taxes ?? [];
@@ -271,13 +313,26 @@ export default function CategorizeServiceView({
       { branchId, text: trimmed },
       {
         onSuccess: (res) => {
+          // Filter ketat: hanya izinkan transaksi bertipe INCOME
+          if (res.type !== "INCOME") {
+            const rejectedMsg: CategorizeChatMessage = {
+              id: createMessageId("rejected"),
+              sender: "ai",
+              text: "Transaksi tidak dapat diproses. Fitur ini hanya mendukung pencatatan transaksi penjualan produk (Pemasukan / INCOME).",
+              isRejectedType: true,
+              timestamp: formatTime(),
+            };
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === rejectedMsg.id)) return prev;
+              return [...prev, rejectedMsg];
+            });
+            return;
+          }
+
           const aiMsg: CategorizeChatMessage = {
             id: createMessageId("ai"),
             sender: "ai",
-            text:
-              res.type === "INCOME"
-                ? `Terdeteksi sebagai Pemasukan (${res.category}). Silakan periksa rincian, stok, serta pajak/diskon sebelum membuat transaksi.`
-                : `Terdeteksi sebagai Pengeluaran (${res.category}) sebesar ${formatRupiah(res.totalAmount)}.`,
+            text: `Terdeteksi sebagai Pemasukan (${res.category}). Silakan periksa rincian, stok, serta pajak/diskon sebelum membuat transaksi.`,
             sourcePrompt: trimmed,
             result: res,
             isTransactionCreated: false,
@@ -289,10 +344,7 @@ export default function CategorizeServiceView({
           });
         },
         onError: (err: unknown) => {
-          const errMessage =
-            err instanceof Error
-              ? err.message
-              : "Maaf, AI Service sedang tidak dapat memproses catatan tersebut.";
+          const errMessage = getFriendlyAiErrorMessage(err);
           const errMsg: CategorizeChatMessage = {
             id: createMessageId("err"),
             sender: "ai",
@@ -314,7 +366,7 @@ export default function CategorizeServiceView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) {
-      toast.error("Tulis atau ucapkan catatan transaksi terlebih dahulu");
+      toast.error("Tulis atau ucapkan catatan pesanan terlebih dahulu");
       return;
     }
     sendPrompt(input);
@@ -332,11 +384,12 @@ export default function CategorizeServiceView({
 
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-neutral-900">
-                Kategorisasi &amp; Buat Transaksi Instan
+                Catat Pesanan Penjualan Instan
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Ketik atau tekan ikon mikrofon untuk menyebutkan pesanan kasir.
-                AI akan mencocokkan produk cabang dan menyiapkan transaksi.
+                Ketik atau tekan ikon mikrofon untuk menyebutkan pesanan
+                pelanggan. AI akan mencocokkan produk cabang dan menyiapkan
+                transaksi penjualan.
               </p>
             </div>
 
@@ -397,12 +450,25 @@ export default function CategorizeServiceView({
                   </div>
 
                   <div className="flex-1 min-w-0 space-y-1">
-                    <div className="bg-white border border-slate-200/90 rounded-2xl rounded-tl-sm p-3.5 space-y-3">
-                      <p className="text-xs text-neutral-800 leading-relaxed">
-                        {msg.text}
-                      </p>
+                    <div
+                      className={`border rounded-2xl rounded-tl-sm p-3.5 space-y-3 ${
+                        msg.isRejectedType
+                          ? "bg-rose-50/60 border-rose-200/90"
+                          : "bg-white border-slate-200/90"
+                      }`}
+                    >
+                      {msg.isRejectedType ? (
+                        <div className="flex items-start gap-2 text-xs text-rose-700 leading-relaxed">
+                          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+                          <span>{msg.text}</span>
+                        </div>
+                      ) : (
+                        <p className="text-xs text-neutral-800 leading-relaxed">
+                          {msg.text}
+                        </p>
+                      )}
 
-                      {msg.result && (
+                      {msg.result && msg.result.type === "INCOME" && (
                         <>
                           <div className="grid grid-cols-2 gap-2">
                             <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 space-y-1.5">
@@ -410,17 +476,10 @@ export default function CategorizeServiceView({
                                 Tipe Transaksi
                               </span>
                               <div>
-                                {msg.result.type === "INCOME" ? (
-                                  <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                                    <ArrowUpRight className="h-3 w-3" />
-                                    Pemasukan
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
-                                    <ArrowDownLeft className="h-3 w-3" />
-                                    Pengeluaran
-                                  </span>
-                                )}
+                                <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                                  <ArrowUpRight className="h-3 w-3" />
+                                  Pemasukan
+                                </span>
                               </div>
                             </div>
 
@@ -473,7 +532,7 @@ export default function CategorizeServiceView({
                 </div>
                 <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-white border border-slate-200/90 inline-flex items-center gap-2 text-xs text-slate-500">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-neutral-900" />
-                  <span>Menganalisis transaksi...</span>
+                  <span>Menganalisis pesanan...</span>
                 </div>
               </div>
             )}
@@ -523,7 +582,7 @@ export default function CategorizeServiceView({
               placeholder={
                 isListening
                   ? "Mendengarkan suara Anda..."
-                  : "Ketik atau ucapkan catatan transaksi..."
+                  : "Ketik atau ucapkan pesanan penjualan..."
               }
               className={`w-full h-10 pl-3.5 pr-10 text-xs bg-slate-50 border rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white transition-colors ${
                 isListening

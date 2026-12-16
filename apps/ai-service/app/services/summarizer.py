@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import HTTPException, status
 
 from app.schemas import FinancialSummaryRequest, FinancialSummaryResponse
-from app.services.llm_client import generate_structured, get_menu_context
+from app.services.llm_client import generate_structured
 
 
 def _format_idr(amount: float) -> str:
@@ -36,9 +36,8 @@ def _mock_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
 
 def generate_financial_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
     system_prompt = (
-        "Kamu adalah konsultan bisnis dan keuangan F&B profesional untuk UMKM dessert & bakery "
+        "Kamu adalah konsultan bisnis dan keuangan F&B profesional untuk UMKM "
         "Crunchy Green. "
-        f"{get_menu_context()} "
         "Berikan analisis arus kas dalam bahasa Indonesia yang ringkas, akurat sesuai angka yang diberikan, "
         "dan rekomendasi operasional yang praktis. Kembalikan tepat 2 field JSON: "
         "'summary' (2-3 kalimat) dan 'recommendation' (1-2 kalimat)."

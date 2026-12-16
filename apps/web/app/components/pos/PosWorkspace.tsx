@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect } from "react";
-import { ShoppingBag, ChevronUp } from "lucide-react";
+import React, { useState, useMemo } from "react";
+import { ShoppingBag, ChevronLeft } from "lucide-react";
 import toast from "react-hot-toast";
 import { UserState } from "@/types/navigationTypes";
 import { useInfiniteProducts } from "@/hooks/useProducts";
@@ -35,20 +35,13 @@ function getStoredUser(): UserState | null {
 }
 
 export default function PosWorkspace() {
-  const [user, setUser] = useState<UserState | null>(null);
-  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
-
-  useEffect(() => {
-    const stored = getStoredUser();
-    setUser(stored);
-    const branchId =
-      stored?.branches?.[0]?.branch?.id ||
-      stored?.branchMemberships?.[0]?.branch?.id ||
-      "";
-    if (branchId) {
-      setSelectedBranchId(branchId);
-    }
-  }, []);
+  const [user] = useState<UserState | null>(() => getStoredUser());
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(
+    () =>
+      user?.branches?.[0]?.branch?.id ||
+      user?.branchMemberships?.[0]?.branch?.id ||
+      "",
+  );
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -177,9 +170,7 @@ export default function PosWorkspace() {
   }, [catalogProducts, selectedCategoryId, searchQuery]);
 
   const getProductQtyInCart = (productId: string) => {
-    return (
-      cart.find((item) => item.product.id === productId)?.quantity ?? 0
-    );
+    return cart.find((item) => item.product.id === productId)?.quantity ?? 0;
   };
 
   const handleSelectBranch = (nextBranchId: string) => {
@@ -298,7 +289,7 @@ export default function PosWorkspace() {
   };
 
   return (
-    <div className="flex flex-col md:flex-row gap-4 lg:gap-5 w-full h-[calc(100vh-6.5rem)] min-h-[540px]">
+    <div className="flex flex-col md:flex-row gap-4 lg:gap-5 w-full h-[calc(100vh-6.5rem)] min-h-[540px] mb-12 md:mb-0">
       <ProductCatalog
         products={filteredProducts}
         isLoading={isLoadingProducts}
@@ -324,27 +315,37 @@ export default function PosWorkspace() {
         <OrderSummaryPanel {...summaryProps} />
       </div>
 
-      <div className="md:hidden fixed bottom-5 right-5 z-30">
+      {!isMobileDrawerOpen && (
         <button
           type="button"
           onClick={() => setIsMobileDrawerOpen(true)}
-          className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#222222] text-white shadow-xl hover:bg-black transition-all cursor-pointer"
+          title="Buka Ringkasan Pesanan"
+          aria-label="Buka Ringkasan Pesanan"
+          className="group md:hidden fixed right-0 bottom-24 -translate-y-1/2 z-40 flex items-center gap-2 pl-2.5 pr-2 py-2.5 rounded-l-2xl bg-[#222222]/95 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 active:scale-95 cursor-pointer"
         >
-          <div className="relative flex items-center justify-center">
-            <ShoppingBag className="w-4 h-4" />
+          <ChevronLeft className="w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition-transform duration-200 group-hover:-translate-x-0.5 shrink-0" />
+
+          <div className="relative flex items-center justify-center shrink-0">
+            <ShoppingBag className="w-4 h-4 text-white" />
             {totalCartItems > 0 && (
-              <span className="absolute -top-2 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-neutral-900 text-[10px] font-extrabold flex items-center justify-center">
+              <span className="absolute -top-2 -right-2 min-w-[16px] h-[16px] px-1 rounded-full bg-emerald-400 text-neutral-950 text-[9px] font-extrabold flex items-center justify-center">
                 {totalCartItems}
               </span>
             )}
           </div>
-          <span className="text-xs font-bold pl-1">Order Summary</span>
-          <span className="text-xs font-semibold text-neutral-300 border-l border-white/20 pl-3">
-            {formatRupiah(estimatedTotal)}
-          </span>
-          <ChevronUp className="w-4 h-4 text-neutral-400" />
+
+          {totalCartItems > 0 && (
+            <div className="flex flex-col text-left pl-1 border-l border-white/15 leading-tight">
+              <span className="text-[9px] font-medium text-neutral-400">
+                Total
+              </span>
+              <span className="text-[11px] font-bold text-white whitespace-nowrap">
+                {formatRupiah(estimatedTotal)}
+              </span>
+            </div>
+          )}
         </button>
-      </div>
+      )}
 
       <OrderSummaryDrawer
         isOpen={isMobileDrawerOpen}

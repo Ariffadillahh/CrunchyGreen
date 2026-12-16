@@ -123,7 +123,7 @@ export const categorizeTransaction = async (
   payload: CategorizeTransactionDTO,
 ): Promise<CategorizeResult> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15_000);
+  const timeout = setTimeout(() => controller.abort(), 60_000); // 60 detik
 
   try {
     const response = await fetch(`${AI_SERVICE_URL}/api/v1/ai/categorize`, {
@@ -147,7 +147,7 @@ export const categorizeTransaction = async (
     if (!response.ok || !data?.results?.[0]) {
       const detailMessage = extractFastApiError(
         data?.detail,
-        "Gagal memproses kategorisasi transaksi pada AI Service",
+        "Asisten AI sedang sibuk memproses permintaan. Silakan coba beberapa saat lagi.",
       );
       throw new AiServiceError(response.status || 502, detailMessage);
     }
@@ -162,9 +162,15 @@ export const categorizeTransaction = async (
   } catch (error) {
     if (error instanceof AiServiceError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new AiServiceError(504, "Koneksi ke AI Service timeout");
+      throw new AiServiceError(
+        504,
+        "Asisten AI membutuhkan waktu terlalu lama untuk merespons. Silakan kirim ulang catatan transaksi Anda.",
+      );
     }
-    throw new AiServiceError(503, "AI Service tidak dapat dihubungi");
+    throw new AiServiceError(
+      503,
+      "Layanan Asisten AI sedang tidak aktif atau dalam pemeliharaan. Coba lagi sebentar lagi ya.",
+    );
   } finally {
     clearTimeout(timeout);
   }
@@ -175,14 +181,7 @@ export const importCsvTransactions = async (
   dto: ImportCsvRequestDTO,
 ): Promise<ImportCsvResult> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45_000);
-
-  // 🔍 LOG PAYLOAD DI EXPRESS
-  const filePreview = file.buffer
-    .toString("utf-8")
-    .split(/\r?\n/)
-    .slice(0, 5)
-    .join("\n");
+  const timeout = setTimeout(() => controller.abort(), 120_000); // 120 detik
 
   try {
     const formData = new FormData();
@@ -215,7 +214,7 @@ export const importCsvTransactions = async (
     if (!response.ok || !Array.isArray(data?.results)) {
       const detailMessage = extractFastApiError(
         data?.detail,
-        "Gagal memproses file CSV/XLSX pada AI Service",
+        "Gagal membaca isi file CSV/Excel. Pastikan format kolom sudah sesuai dan coba lagi.",
       );
       throw new AiServiceError(response.status || 502, detailMessage);
     }
@@ -229,9 +228,15 @@ export const importCsvTransactions = async (
   } catch (error) {
     if (error instanceof AiServiceError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new AiServiceError(504, "Proses impor CSV pada AI Service timeout");
+      throw new AiServiceError(
+        504,
+        "Proses pembacaan file memakan waktu terlalu lama. Coba unggah ulang dengan jumlah baris yang lebih sedikit.",
+      );
     }
-    throw new AiServiceError(503, "AI Service tidak dapat dihubungi");
+    throw new AiServiceError(
+      503,
+      "Layanan Asisten AI sedang tidak tersedia. Silakan coba beberapa saat lagi.",
+    );
   } finally {
     clearTimeout(timeout);
   }
@@ -241,12 +246,10 @@ export const generateFinancialSummary = async (
   organizationId: string,
   dto: FinancialSummaryRequestDTO,
 ): Promise<FinancialSummaryResponse> => {
-  // Rentang waktu penuh bulan & tahun dalam WIB (UTC+7)
   const startDate = new Date(Date.UTC(dto.year, dto.month - 1, 1, -7, 0, 0));
   const endDate = new Date(Date.UTC(dto.year, dto.month, 1, -7, 0, 0));
   const periodLabel = `${MONTH_NAMES_ID[dto.month - 1]} ${dto.year}`;
 
-  // Global seluruh organisasi (tanpa filter per cabang)
   const txWhere = {
     organizationId,
     status: {
@@ -326,7 +329,7 @@ export const generateFinancialSummary = async (
   };
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25_000);
+  const timeout = setTimeout(() => controller.abort(), 60_000); // 60 detik
 
   try {
     const response = await fetch(
@@ -351,7 +354,7 @@ export const generateFinancialSummary = async (
     if (!response.ok || !data?.summary || !data?.recommendation) {
       const detailMessage = extractFastApiError(
         data?.detail,
-        "Gagal menghasilkan ringkasan keuangan pada AI Service",
+        "Asisten AI gagal menyusun ringkasan keuangan saat ini. Silakan coba lagi.",
       );
       throw new AiServiceError(response.status || 502, detailMessage);
     }
@@ -365,9 +368,15 @@ export const generateFinancialSummary = async (
   } catch (error) {
     if (error instanceof AiServiceError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new AiServiceError(504, "Koneksi ke AI Service timeout");
+      throw new AiServiceError(
+        504,
+        "Asisten AI membutuhkan waktu terlalu lama untuk menganalisis laporan. Silakan klik buat ringkasan lagi.",
+      );
     }
-    throw new AiServiceError(503, "AI Service tidak dapat dihubungi");
+    throw new AiServiceError(
+      503,
+      "Layanan Asisten AI sedang tidak aktif atau dalam pemeliharaan. Silakan coba sebentar lagi.",
+    );
   } finally {
     clearTimeout(timeout);
   }

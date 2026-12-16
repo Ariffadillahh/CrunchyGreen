@@ -158,7 +158,7 @@ export default function ProductCatalog({
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto pt-4 pb-16 md:pb-2 pr-1 custom-scrollbar">
+      <div className="flex-1 overflow-y-auto pt-4 pb-4 pr-1 custom-scrollbar">
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5">
             {Array.from({ length: 8 }).map((_, idx) => (

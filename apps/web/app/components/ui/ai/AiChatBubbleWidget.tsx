@@ -216,7 +216,7 @@ export default function AiChatBubbleWidget() {
           }}
           title="Buka CrunchyGreen AI Assistant"
           aria-label="Buka CrunchyGreen AI Assistant"
-          className="group fixed right-0 bottom-0 -translate-y-1/2 z-40 flex items-center gap-1.5 pl-2.5 pr-2 py-3 rounded-l-2xl bg-[#222222]/90 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 cursor-pointer"
+          className="group fixed right-0 bottom-12 md:bottom-5  -translate-y-1/2 z-40 flex items-center gap-1.5 pl-2.5 pr-2 py-3 rounded-l-2xl bg-[#222222]/90 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 cursor-pointer"
         >
           <ChevronLeft className="w-3 h-3 text-neutral-400 group-hover:text-white transition-transform duration-200 group-hover:-translate-x-0.5" />
           <div className="relative flex items-center justify-center">

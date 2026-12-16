@@ -13,6 +13,7 @@ import {
   ProductStatus,
   UpsertProductFormPayload,
 } from "@/types/productTypes";
+import toast from "react-hot-toast";
 
 export const useInfiniteProducts = (
   filters: Omit<GetProductsParams, "page"> = {},
@@ -80,6 +81,47 @@ export const useCreateProduct = () => {
 
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["categories"] });
+      toast.success("Produk baru berhasil ditambahkan!");
+    },
+  });
+};
+
+export const useCreateProductsBulk = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (payloads: UpsertProductFormPayload[]) =>
+      productService.createProductsBulk(payloads),
+    onSuccess: (newProducts) => {
+      queryClient.setQueriesData<InfiniteData<PaginatedProductsResponse>>(
+        { queryKey: ["products", "infinite"] },
+        (oldData) => {
+          if (!oldData || oldData.pages.length === 0) return oldData;
+
+          const firstPage = oldData.pages[0];
+          const existingIds = new Set(firstPage.data.map((i) => i.id));
+          const uniqueNew = newProducts.filter((p) => !existingIds.has(p.id));
+
+          return {
+            ...oldData,
+            pages: [
+              {
+                ...firstPage,
+                data: [...uniqueNew, ...firstPage.data],
+                meta: {
+                  ...firstPage.meta,
+                  total: firstPage.meta.total + uniqueNew.length,
+                },
+              },
+              ...oldData.pages.slice(1),
+            ],
+          };
+        },
+      );
+
+      queryClient.invalidateQueries({ queryKey: ["products"] });
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      toast.success(`${newProducts.length} produk baru berhasil ditambahkan!`);
     },
   });
 };

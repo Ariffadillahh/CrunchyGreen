@@ -28,7 +28,7 @@ export function AuthSplitLayout({ children }: AuthSplitLayoutProps) {
         </div>
 
         <div className="relative z-10 my-auto">
-          <p className="text-xs font-medium uppercase tracking-[0.35em] text-neutral-400 mb-3">
+          <p className="text-xs font-medium uppercase tracking-[0.35em] text-neutral-400 mb-4">
             Point of Sale &amp; Operations
           </p>
           <h2 className="text-4xl xl:text-5xl font-light tracking-[0.22em] leading-tight text-white uppercase">

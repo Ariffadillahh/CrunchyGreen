@@ -16,18 +16,26 @@ import {
   updateProfileSchema,
   updateMemberRoleSchema,
 } from "../schema/auth.schema.js";
+import { strictAuthLimiter } from "../middlewares/rateLimiterMiddleware.js";
 
 const authRouter = Router();
 
-authRouter.post("/login", validate(loginSchema), AuthController.login);
+authRouter.post(
+  "/login",
+  strictAuthLimiter,
+  validate(loginSchema),
+  AuthController.login,
+);
 authRouter.post("/refresh-token", AuthController.refreshToken);
 authRouter.post(
   "/forgot-password",
+  strictAuthLimiter,
   validate(forgotPasswordSchema),
   AuthController.forgotPassword,
 );
 authRouter.post(
   "/reset-password",
+  strictAuthLimiter,
   validate(resetPasswordSchema),
   AuthController.resetPassword,
 );

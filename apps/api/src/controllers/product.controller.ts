@@ -218,3 +218,21 @@ export const getStockTransfers = async (
     next(err);
   }
 };
+
+export const createProductsBulk = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const files = (req.files as Express.Multer.File[]) ?? [];
+    const result = await productService.createProductsBulk(
+      req.user,
+      req.body.products,
+      files,
+    );
+    res.status(201).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+};

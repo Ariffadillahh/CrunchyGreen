@@ -184,19 +184,16 @@ function AdminProductsContent() {
   const [selectedStatus, setSelectedStatus] = useState<ProductStatus | "">("");
   const [selectedTransferBranchId, setSelectedTransferBranchId] = useState("");
 
-  // Modal Delete Master Produk
   const [deletingProduct, setDeletingProduct] = useState<ProductItem | null>(
     null,
   );
 
-  // Modal Atur Harga & Stok Cabang
   const [editingPricingProduct, setEditingPricingProduct] =
     useState<ProductItem | null>(null);
   const [priceInput, setPriceInput] = useState("");
   const [stockInput, setStockInput] = useState("0");
   const [isAvailableInput, setIsAvailableInput] = useState(true);
 
-  // Modal Transfer Stok Antar Cabang
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [fromBranchId, setFromBranchId] = useState("");
   const [toBranchId, setToBranchId] = useState("");
@@ -419,7 +416,6 @@ function AdminProductsContent() {
       data-organization-id={organizationId ?? ""}
       className="space-y-6 pb-10"
     >
-      {/* Header Card */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -518,7 +514,6 @@ function AdminProductsContent() {
         </div>
       </div>
 
-      {/* Mode Switcher Tabs (URL Synced) */}
       <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3 overflow-x-auto custom-scrollbar">
         <button
           type="button"
@@ -560,7 +555,6 @@ function AdminProductsContent() {
         </button>
       </div>
 
-      {/* Filter & Search Bar */}
       <div className="bg-white border border-slate-200/80 rounded-2xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
         {activeTab !== "TRANSFERS" ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -1088,7 +1082,6 @@ function AdminProductsContent() {
         </div>
       )}
 
-      {/* Modal Konfirmasi Hapus Produk */}
       <BaseModal
         isOpen={Boolean(deletingProduct)}
         onClose={() => setDeletingProduct(null)}
@@ -1138,7 +1131,6 @@ function AdminProductsContent() {
         </div>
       </BaseModal>
 
-      {/* Modal Atur Harga & Stok Cabang */}
       <BaseModal
         isOpen={Boolean(editingPricingProduct)}
         onClose={() => {
@@ -1226,7 +1218,6 @@ function AdminProductsContent() {
         </form>
       </BaseModal>
 
-      {/* Modal Stock Transfer Antar Cabang */}
       <BaseModal
         isOpen={isTransferOpen}
         onClose={() => {
