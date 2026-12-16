@@ -186,17 +186,13 @@ export default function BranchTeamDrawer({
     <>
       <div
         onClick={handleSmoothClose}
-        className={`fixed inset-0 w-screen h-dvh ${
-          hasInternalModal ? "z-[55]" : "z-30"
-        } bg-black/40 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
+        className={`fixed inset-0 w-screen h-dvh z-40 bg-black/40 backdrop-blur-[1px] transition-opacity duration-300 ease-out ${
           isVisible && !isClosing ? "opacity-100" : "opacity-0"
         }`}
       />
 
       <aside
-        className={`fixed top-0 right-0 bottom-0 h-dvh ${
-          hasInternalModal ? "z-[60]" : "z-40"
-        } w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
+        className={`fixed top-0 right-0 bottom-0 h-dvh z-[45] w-full max-w-lg bg-white border-l border-slate-200 shadow-2xl flex flex-col transform transition-transform duration-300 ease-out ${
           isVisible && !isClosing ? "translate-x-0" : "translate-x-full"
         }`}
       >

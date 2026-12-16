@@ -326,7 +326,7 @@ export default function Sidebar() {
           onClick={handleToggleCollapse}
           title={isCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"}
           aria-label={isCollapsed ? "Perbesar Sidebar" : "Kecilkan Sidebar"}
-          className="hidden md:flex items-center justify-center absolute -right-3 top-[52px] z-40 w-6 h-6 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-neutral-900 hover:border-slate-300 shadow-xs transition-colors cursor-pointer"
+          className="hidden md:flex items-center justify-center absolute -right-3 top-[52px] z-30 w-6 h-6 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-neutral-900 hover:border-slate-300 shadow-xs transition-colors cursor-pointer"
         >
           {isCollapsed ? (
             <ChevronRight className="w-3.5 h-3.5" />

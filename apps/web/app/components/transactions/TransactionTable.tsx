@@ -402,17 +402,14 @@ export default function TransactionTable({
         </table>
       </div>
 
-      {/* =========================================================
-          PAGINATION
-         ========================================================= */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-2xl md:rounded-none border md:border-0 md:border-t border-slate-200/80 md:border-slate-100 bg-white md:bg-slate-50/50 text-xs whitespace-nowrap">
+      <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2.5 px-4 py-3 rounded-2xl md:rounded-none border md:border-0 md:border-t border-slate-200/80 md:border-slate-100 bg-white md:bg-slate-50/50 text-xs whitespace-nowrap text-center sm:text-left">
         <span className="text-slate-500">
           Menampilkan{" "}
           <span className="font-semibold text-neutral-900">{items.length}</span>{" "}
           dari <span className="font-semibold text-neutral-900">{total}</span>{" "}
           transaksi
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-center gap-1.5">
           <button
             type="button"
             disabled={page <= 1}
