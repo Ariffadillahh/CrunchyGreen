@@ -616,7 +616,7 @@ export default function Dashboard({
     "w-full appearance-none cursor-pointer rounded-xl border border-zinc-200/90 bg-white py-2.5 pl-3.5 pr-9 text-xs font-semibold text-zinc-900 transition-colors hover:border-zinc-300 focus:border-zinc-900 focus:outline-none";
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-6 pb-12">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-zinc-200/90 bg-white p-5 sm:flex-row sm:items-center">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-900">
@@ -706,7 +706,6 @@ export default function Dashboard({
         ))}
       </nav>
 
-      {/* Mobile Filter (Collapsible) */}
       <div className="space-y-3 md:hidden">
         <div className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
@@ -836,7 +835,6 @@ export default function Dashboard({
         )}
       </div>
 
-      {/* Desktop Filter (Inline) */}
       <div className="hidden flex-wrap items-center gap-2.5 rounded-2xl border border-zinc-200/90 bg-white p-4 md:flex">
         <select
           className={desktopInp}
