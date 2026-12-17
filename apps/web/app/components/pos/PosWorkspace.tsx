@@ -18,6 +18,7 @@ import { CreateTransactionPayload } from "@/types/transactionTypes";
 import { ProductItem } from "@/types/productTypes";
 import { useMqtt } from "@/providers/MqttProvider";
 import { StockUpdatedPayload } from "@/types/mqttTypes";
+import { readBranchId, readUser } from "@/lib/authStorage";
 import ProductCatalog, { PosCategoryTab } from "./ProductCatalog";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 import OrderSummaryDrawer from "./OrderSummaryDrawer";
@@ -32,16 +33,6 @@ interface BranchProductWithStock {
   isAvailable: boolean;
 }
 
-function getStoredUser(): UserState | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as UserState) : null;
-  } catch {
-    return null;
-  }
-}
-
 export default function PosWorkspace() {
   const { subscribe } = useMqtt();
   const recentlyCheckedOutIdsRef = useRef<Set<string>>(new Set());
@@ -51,14 +42,11 @@ export default function PosWorkspace() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const stored = getStoredUser();
-      if (!stored) return;
-
-      setUser(stored);
-      const branchId =
-        stored.branches?.[0]?.branch?.id ||
-        stored.branchMemberships?.[0]?.branch?.id ||
-        "";
+      const stored = readUser<UserState>();
+      if (stored) {
+        setUser(stored);
+      }
+      const branchId = readBranchId();
       if (branchId) {
         setSelectedBranchId(branchId);
       }

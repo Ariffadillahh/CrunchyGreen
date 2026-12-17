@@ -8,7 +8,11 @@ import { notificationService } from "@/services/notificationService";
 import { useMqtt } from "@/providers/MqttProvider";
 import { handleNotificationEvent } from "@/lib/mqttHandlers";
 
-export function useNotifications(enabled = true, branchId?: string) {
+export function useNotifications(
+  enabled = true,
+  branchId?: string,
+  organizationId?: string,
+) {
   const { branchId: ctxBranchId, subscribe } = useMqtt();
   const effectiveBranchId = branchId || ctxBranchId;
 
@@ -21,9 +25,10 @@ export function useNotifications(enabled = true, branchId?: string) {
     try {
       const items =
         await notificationService.getNotifications(effectiveBranchId);
+
       setNotifications(items);
     } catch (error) {
-      console.error("Gagal memuat notifikasi:", error);
+      console.error("[NOTIF API] Gagal memuat notifikasi:", error);
     } finally {
       setIsLoading(false);
     }
@@ -37,17 +42,72 @@ export function useNotifications(enabled = true, branchId?: string) {
   }, [fetchNotifications]);
 
   useEffect(() => {
-    if (!enabled || !effectiveBranchId) return;
+    if (!enabled) return;
 
-    const topic = `branches/${effectiveBranchId}/notifications`;
+    const unsubs: Array<() => void> = [];
 
-    return subscribe(topic, (_, rawPayload) => {
-      handleNotificationEvent(rawPayload as NotificationEventPayload, {
-        branchId: effectiveBranchId,
-        setNotifications,
-      });
-    });
-  }, [enabled, effectiveBranchId, subscribe]);
+    if (organizationId) {
+      const orgNotifTopic = `organizations/${organizationId}/notifications`;
+
+      unsubs.push(
+        subscribe(orgNotifTopic, (_topic, rawPayload) => {
+          const payload = rawPayload as NotificationEventPayload & {
+            data?: { branchId?: string };
+            branchId?: string;
+          };
+          const eventBranchId =
+            payload.data?.branchId ||
+            payload.branchId ||
+            effectiveBranchId ||
+            "";
+
+          handleNotificationEvent(rawPayload as NotificationEventPayload, {
+            branchId: eventBranchId,
+            setNotifications,
+          });
+        }),
+      );
+    }
+
+    if (effectiveBranchId) {
+      const notifTopic = `branches/${effectiveBranchId}/notifications`;
+      const stockTopic = `branches/${effectiveBranchId}/stock`;
+
+      unsubs.push(
+        subscribe(notifTopic, (_topic, rawPayload) => {
+          handleNotificationEvent(rawPayload as NotificationEventPayload, {
+            branchId: effectiveBranchId,
+            setNotifications,
+          });
+        }),
+      );
+
+      unsubs.push(
+        subscribe(stockTopic, (_topic, rawPayload) => {
+          const payload = rawPayload as {
+            event?: string;
+            productId?: string;
+            currentStock?: number;
+            updatedAt?: string;
+          };
+
+          if (payload.event === "STOCK_UPDATED" && payload.currentStock === 0) {
+            void fetchNotifications();
+          }
+        }),
+      );
+    }
+
+    return () => {
+      unsubs.forEach((unsub) => unsub());
+    };
+  }, [
+    enabled,
+    effectiveBranchId,
+    organizationId,
+    subscribe,
+    fetchNotifications,
+  ]);
 
   const handleMarkSingleAsRead = useCallback(
     async (id: string) => {

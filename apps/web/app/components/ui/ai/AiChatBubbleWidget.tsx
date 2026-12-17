@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useBranches } from "@/hooks/useBranches";
 import { UserState } from "@/types/navigationTypes";
+import { readBranchId, readUser } from "@/lib/authStorage";
 import CategorizeServiceView, {
   CategorizeChatMessage,
 } from "./services/CategorizeServiceView";
@@ -63,20 +64,17 @@ const AI_SERVICES: {
 const CHAT_STORAGE_PREFIX = "cg_ai_categorize_history_v1";
 
 const emptySubscribe = () => () => {};
-let cachedUserRaw: string | null = null;
+let cachedUserKey: string | null = null;
 let cachedUserSnapshot: UserState | null = null;
 
 function getStoredUserSnapshot(): UserState | null {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (raw === cachedUserRaw) return cachedUserSnapshot;
-    cachedUserRaw = raw;
-    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
-    return cachedUserSnapshot;
-  } catch {
-    return null;
-  }
+  const user = readUser<UserState>();
+  const key = user ? JSON.stringify(user) : null;
+  if (key === cachedUserKey) return cachedUserSnapshot;
+  cachedUserKey = key;
+  cachedUserSnapshot = user;
+  return cachedUserSnapshot;
 }
 
 function loadChatHistory(storageKey: string): CategorizeChatMessage[] {
@@ -96,6 +94,11 @@ export default function AiChatBubbleWidget() {
     emptySubscribe,
     getStoredUserSnapshot,
     () => null,
+  );
+  const storedBranchId = useSyncExternalStore(
+    emptySubscribe,
+    () => readBranchId() ?? "",
+    () => "",
   );
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -126,7 +129,7 @@ export default function AiChatBubbleWidget() {
 
   const userBranchMembership =
     currentUser?.branchMemberships?.[0] || currentUser?.branches?.[0];
-  const managerBranchId = userBranchMembership?.branch?.id;
+  const managerBranchId = storedBranchId || userBranchMembership?.branch?.id;
   const managerBranchName = userBranchMembership?.branch?.name || "Cabang Anda";
 
   const { data: branches = [], isLoading: isLoadingBranches } =

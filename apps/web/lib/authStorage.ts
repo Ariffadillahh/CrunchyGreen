@@ -54,3 +54,33 @@ export function readBranchId(): string | undefined {
 
   return undefined;
 }
+
+type OrgItem = {
+  id?: string;
+  organizationId?: string;
+  organization?: { id?: string };
+};
+
+type UserWithOrg = {
+  organizationId?: string;
+  organizationMemberships?: OrgItem[];
+  organizations?: OrgItem[];
+};
+
+export function readOrganizationId(): string | undefined {
+  const user = readUser<UserWithOrg>();
+  if (!user) return undefined;
+
+  if (user.organizationId) return user.organizationId;
+
+  const membership = user.organizationMemberships?.[0];
+  if (membership?.organizationId) return membership.organizationId;
+  if (membership?.organization?.id) return membership.organization.id;
+
+  const org = user.organizations?.[0];
+  if (org?.organizationId) return org.organizationId;
+  if (org?.organization?.id) return org.organization.id;
+  if (org?.id) return org.id;
+
+  return undefined;
+}

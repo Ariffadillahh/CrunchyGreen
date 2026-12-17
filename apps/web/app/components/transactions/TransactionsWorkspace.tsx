@@ -26,6 +26,7 @@ import {
   RefundStatus,
   TransactionStatus,
 } from "@/types/transactionTypes";
+import { readUser } from "@/lib/authStorage";
 import TransactionTable from "./TransactionTable";
 import RefundsPanel from "./RefundsPanel";
 import TransactionDetailModal from "./TransactionDetailModal";
@@ -36,20 +37,17 @@ import ReceiptModal from "@/app/components/pos/ReceiptModal";
 type ActiveTab = "history" | "refunds" | "report" | "promotions";
 
 const emptySubscribe = () => () => {};
-let cachedUserRaw: string | null = null;
+let cachedUserKey: string | null = null;
 let cachedUserSnapshot: UserState | null = null;
 
 function getStoredUserSnapshot(): UserState | null {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (raw === cachedUserRaw) return cachedUserSnapshot;
-    cachedUserRaw = raw;
-    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
-    return cachedUserSnapshot;
-  } catch {
-    return null;
-  }
+  const user = readUser<UserState>();
+  const key = user ? JSON.stringify(user) : null;
+  if (key === cachedUserKey) return cachedUserSnapshot;
+  cachedUserKey = key;
+  cachedUserSnapshot = user;
+  return cachedUserSnapshot;
 }
 
 export default function TransactionsWorkspace() {

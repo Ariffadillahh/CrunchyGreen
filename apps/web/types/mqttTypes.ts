@@ -11,6 +11,7 @@ export interface RawRefundNotification {
   status: "PENDING" | "COMPLETED" | "REJECTED";
   reason?: string | null;
   createdAt: string;
+  branchName?: string;
 }
 
 export type NotificationEventPayload =

@@ -45,23 +45,13 @@ import {
   useCreateStockTransfer,
 } from "@/hooks/useStockTransfers";
 import { ProductItem, ProductStatus } from "@/types/productTypes";
-import { UserState } from "@/types/navigationTypes";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import HoldButton from "@/app/components/ui/HoldButton";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import { downloadProductBarcodePng } from "@/lib/downloadBarcode";
+import { readOrganizationId } from "@/lib/authStorage";
 
 type ProductTabType = "CATALOG" | "BRANCH_PRICING" | "TRANSFERS";
-
-interface OrgMembershipItem {
-  organizationId?: string;
-  id?: string;
-  role?: string;
-  organization?: {
-    id?: string;
-    name?: string;
-  };
-}
 
 interface TransferWithCreator {
   createdBy?: {
@@ -74,31 +64,6 @@ interface TransferWithCreator {
 }
 
 const emptySubscribe = () => () => {};
-let cachedUserRaw: string | null = null;
-let cachedUserSnapshot: UserState | null = null;
-
-function getStoredUserSnapshot(): UserState | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (raw === cachedUserRaw) return cachedUserSnapshot;
-    cachedUserRaw = raw;
-    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
-    return cachedUserSnapshot;
-  } catch {
-    return null;
-  }
-}
-
-function extractOrganizationId(user: UserState | null): string | undefined {
-  if (!user) return undefined;
-  const orgs =
-    (user.organizations as OrgMembershipItem[] | undefined) ??
-    (user.organizationMemberships as OrgMembershipItem[] | undefined) ??
-    [];
-  const first = orgs[0];
-  return first?.organizationId || first?.organization?.id || first?.id;
-}
 
 function formatRupiah(amount: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -166,10 +131,10 @@ function AdminProductsContent() {
     [searchParams],
   );
 
-  const currentUser = useSyncExternalStore(
+  const organizationId = useSyncExternalStore(
     emptySubscribe,
-    getStoredUserSnapshot,
-    () => null,
+    () => readOrganizationId() ?? "",
+    () => "",
   );
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -200,11 +165,6 @@ function AdminProductsContent() {
   const [transferProductId, setTransferProductId] = useState("");
   const [transferQty, setTransferQty] = useState("1");
   const [transferNotes, setTransferNotes] = useState("");
-
-  const organizationId = useMemo(
-    () => extractOrganizationId(currentUser),
-    [currentUser],
-  );
 
   const handleTabChange = (nextTab: ProductTabType) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -412,10 +372,7 @@ function AdminProductsContent() {
   };
 
   return (
-    <div
-      data-organization-id={organizationId ?? ""}
-      className="space-y-6 pb-10"
-    >
+    <div data-organization-id={organizationId} className="space-y-6 pb-10">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white border border-slate-200/80 rounded-2xl p-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">

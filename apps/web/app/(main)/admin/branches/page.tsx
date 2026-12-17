@@ -9,22 +9,20 @@ import AddMemberModal from "@/app/components/members/AddCashierModal";
 import BranchCard from "@/app/components/branches/BranchCard";
 import BranchTeamDrawer from "@/app/components/branches/BranchTeamDrawer";
 import BranchFormModals from "@/app/components/branches/BranchFormModals";
+import { readUser } from "@/lib/authStorage";
 
 const emptySubscribe = () => () => {};
-let cachedUserRaw: string | null = null;
+let cachedUserKey: string | null = null;
 let cachedUserSnapshot: UserState | null = null;
 
 function getStoredUserSnapshot(): UserState | null {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (raw === cachedUserRaw) return cachedUserSnapshot;
-    cachedUserRaw = raw;
-    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
-    return cachedUserSnapshot;
-  } catch {
-    return null;
-  }
+  const user = readUser<UserState>();
+  const key = user ? JSON.stringify(user) : null;
+  if (key === cachedUserKey) return cachedUserSnapshot;
+  cachedUserKey = key;
+  cachedUserSnapshot = user;
+  return cachedUserSnapshot;
 }
 
 export default function BranchesPage() {

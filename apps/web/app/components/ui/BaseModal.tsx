@@ -12,6 +12,7 @@ interface BaseModalProps {
 
 const DEFAULT_MOBILE_VH = 75;
 const EXPANDED_MOBILE_VH = 94;
+const ANIMATION_DURATION = 220;
 
 export const BaseModal: React.FC<BaseModalProps> = ({
   isOpen,
@@ -19,6 +20,9 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   title,
   children,
 }) => {
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isVisible, setIsVisible] = useState(false);
+
   const [sheetHeightVh, setSheetHeightVh] = useState<number>(DEFAULT_MOBILE_VH);
   const [dragTranslateY, setDragTranslateY] = useState<number>(0);
   const [isDragging, setIsDragging] = useState<boolean>(false);
@@ -28,12 +32,52 @@ export const BaseModal: React.FC<BaseModalProps> = ({
   const currentTranslateYRef = useRef<number>(0);
   const currentHeightVhRef = useRef<number>(DEFAULT_MOBILE_VH);
 
+  // Sync render state saat prop isOpen berubah tanpa memanggil setState di dalam useEffect
+  const [prevIsOpen, setPrevIsOpen] = useState(isOpen);
+  if (isOpen !== prevIsOpen) {
+    setPrevIsOpen(isOpen);
+    if (isOpen) {
+      setShouldRender(true);
+      setSheetHeightVh(DEFAULT_MOBILE_VH);
+      setDragTranslateY(0);
+    }
+  }
+
+  useEffect(() => {
+    let rafId1: number;
+    let rafId2: number;
+    let timerId: number;
+
+    if (isOpen) {
+      currentHeightVhRef.current = DEFAULT_MOBILE_VH;
+      currentTranslateYRef.current = 0;
+
+      // Double rAF agar browser merender posisi awal (translate-y-full di mobile)
+      // sebelum transisi slide-up dimulai
+      rafId1 = requestAnimationFrame(() => {
+        rafId2 = requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      timerId = window.setTimeout(() => {
+        setIsVisible(false);
+        setShouldRender(false);
+      }, ANIMATION_DURATION);
+    }
+
+    return () => {
+      cancelAnimationFrame(rafId1);
+      cancelAnimationFrame(rafId2);
+      window.clearTimeout(timerId);
+    };
+  }, [isOpen]);
+
   const handleClose = useCallback(() => {
-    setSheetHeightVh(DEFAULT_MOBILE_VH);
-    currentHeightVhRef.current = DEFAULT_MOBILE_VH;
+    setIsDragging(false);
     setDragTranslateY(0);
     currentTranslateYRef.current = 0;
-    setIsDragging(false);
+    setIsVisible(false);
     onClose();
   }, [onClose]);
 
@@ -41,7 +85,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") handleClose();
     };
-    if (isOpen) {
+    if (shouldRender) {
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
     }
@@ -49,7 +93,7 @@ export const BaseModal: React.FC<BaseModalProps> = ({
       document.body.style.overflow = "unset";
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, handleClose]);
+  }, [shouldRender, handleClose]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (typeof window !== "undefined" && window.innerWidth >= 640) return;
@@ -100,24 +144,35 @@ export const BaseModal: React.FC<BaseModalProps> = ({
     currentHeightVhRef.current = snappedVh;
   };
 
-  if (!isOpen) return null;
+  if (!shouldRender) return null;
+
+  const isShown = isOpen && isVisible;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs">
+    <div
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs transition-opacity duration-200 ease-out ${
+        isShown ? "opacity-100" : "opacity-0 pointer-events-none"
+      }`}
+    >
       <div className="fixed inset-0" onClick={handleClose} />
 
       <div
         style={
           {
             "--sheet-h": `${sheetHeightVh}dvh`,
-            transform:
-              dragTranslateY > 0
-                ? `translateY(${dragTranslateY}px)`
-                : undefined,
+            ...(isDragging && dragTranslateY > 0
+              ? { transform: `translateY(${dragTranslateY}px)` }
+              : {}),
           } as React.CSSProperties
         }
-        className={`relative z-10 flex flex-col w-full sm:max-w-md max-h-[var(--sheet-h)] sm:max-h-[90vh] bg-white text-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200/80 overflow-hidden ${
-          isDragging ? "" : "transition-all duration-200 ease-out"
+        className={`relative z-10 flex flex-col w-full sm:max-w-md max-h-[var(--sheet-h)] sm:max-h-[90vh] bg-white text-slate-900 rounded-t-3xl sm:rounded-2xl shadow-2xl border-t sm:border border-slate-200/80 overflow-hidden will-change-transform ${
+          isDragging
+            ? ""
+            : "transition-[transform,opacity,max-height] duration-200 ease-out"
+        } ${
+          isShown
+            ? "translate-y-0 opacity-100 sm:scale-100"
+            : "translate-y-full sm:translate-y-3 opacity-0 sm:scale-95"
         }`}
       >
         <div

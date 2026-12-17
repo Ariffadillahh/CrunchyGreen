@@ -37,11 +37,12 @@ const formatRelativeTime = (isoDate: string): string => {
 export const mapRawToNotificationItem = (
   raw: RawLowStockNotification,
 ): NotificationItem => ({
-  id: raw.productId,
+  id: raw.id || `${raw.branchId}:${raw.productId}`,
   title: `Stok Menipis: ${raw.productName}`,
   description: `SKU ${raw.sku} tersisa ${raw.currentStock} unit (batas minimum ${raw.threshold} unit).`,
   time: formatRelativeTime(raw.updatedAt),
   isUnread: !raw.isRead,
+  branchName: raw.branchName,
 });
 
 export const notificationService = {

@@ -180,8 +180,6 @@ export default function BranchTeamDrawer({
 
   if (!branch || typeof document === "undefined") return null;
 
-  const hasInternalModal = Boolean(editingMember || deletingMember);
-
   return createPortal(
     <>
       <div

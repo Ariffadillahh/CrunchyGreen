@@ -30,3 +30,23 @@ export const publishBranchEvent = (
     }
   });
 };
+
+export const publishOrgEvent = (
+  organizationId: string,
+  channel: string,
+  payload: unknown,
+): void => {
+  if (!mqttClient || !mqttClient.connected) {
+    console.warn(
+      `[MQTT] Client belum terkoneksi, gagal publish ke organizations/${organizationId}/${channel}`,
+    );
+    return;
+  }
+
+  const topic = `organizations/${organizationId}/${channel}`;
+  mqttClient.publish(topic, JSON.stringify(payload), { qos: 1 }, (err) => {
+    if (err) {
+      console.error(`[MQTT] Gagal publish ke ${topic}:`, err);
+    }
+  });
+};

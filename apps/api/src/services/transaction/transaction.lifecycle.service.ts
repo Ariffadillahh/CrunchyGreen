@@ -21,7 +21,7 @@ import {
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
-import { publishBranchEvent } from "../../lib/mqtt.js";
+import { publishBranchEvent, publishOrgEvent } from "../../lib/mqtt.js";
 
 export const cancelTransaction = async (
   user: TransactionUserContext | undefined,
@@ -251,11 +251,12 @@ export const createRefund = async (
     };
   });
 
-  await publishBranchEvent(existing.branchId, "notifications", {
+  const refundNotifPayload = {
     event: "REFUND_CREATED",
     data: {
       id: `refund:${result.refund.id}`,
       branchId: existing.branchId,
+      branchName: existing.branch.name,
       transactionId: existing.id,
       refundId: result.refund.id,
       refundNumber: result.refund.refundNumber,
@@ -265,7 +266,19 @@ export const createRefund = async (
       reason: result.refund.reason,
       createdAt: result.refund.createdAt,
     },
-  });
+  };
+
+  await publishBranchEvent(
+    existing.branchId,
+    "notifications",
+    refundNotifPayload,
+  );
+
+  await publishOrgEvent(
+    access.organizationId,
+    "notifications",
+    refundNotifPayload,
+  );
 
   return result;
 };
