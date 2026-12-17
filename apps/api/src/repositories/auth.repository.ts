@@ -271,7 +271,6 @@ export const replaceUserRoleAndRevokeSessions = (data: {
   branchRole?: BranchRole;
 }) => {
   return prisma.$transaction(async (tx) => {
-    // Hapus role lama (baik di organisasi maupun di seluruh cabang organisasi ini)
     await tx.organizationMember.deleteMany({
       where: {
         userId: data.userId,
@@ -286,7 +285,6 @@ export const replaceUserRoleAndRevokeSessions = (data: {
       },
     });
 
-    // Pasang role baru secara eksklusif (1 User = 1 Role)
     if (data.organizationRole) {
       await tx.organizationMember.create({
         data: {
@@ -305,7 +303,6 @@ export const replaceUserRoleAndRevokeSessions = (data: {
       });
     }
 
-    // Cabut sesi aktif agar user login ulang dengan hak akses baru
     await tx.authentication.updateMany({
       where: { userId: data.userId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -343,7 +340,6 @@ export const softDeleteMemberAndRevokeSessions = (
       select: { email: true, deletedAt: true },
     });
 
-    // Hapus membership dari organisasi & cabang
     await tx.organizationMember.deleteMany({
       where: { userId, organizationId },
     });
@@ -355,7 +351,6 @@ export const softDeleteMemberAndRevokeSessions = (
       },
     });
 
-    // Soft delete user & ubah email agar jika didaftarkan ulang tidak bentrok @unique
     if (targetUser && !targetUser.deletedAt) {
       await tx.user.update({
         where: { id: userId },
@@ -367,7 +362,6 @@ export const softDeleteMemberAndRevokeSessions = (
       });
     }
 
-    // Cabut semua sesi aktif
     await tx.authentication.updateMany({
       where: { userId, revokedAt: null },
       data: { revokedAt: new Date() },

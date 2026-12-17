@@ -393,7 +393,6 @@ export const bulkCreateTransactions = async (
     ),
   );
 
-  // 1. Validasi cabang, channel & ambil katalog produk cabang sebelum masuk transaksi DB
   const [branch, branchProducts, orgChannels] = await Promise.all([
     prisma.branch.findFirst({
       where: { id: branchId, organizationId, isActive: true },
@@ -486,7 +485,6 @@ export const bulkCreateTransactions = async (
     paidAt: Date | null;
   }> = [];
 
-  // 2. Siapkan seluruh payload & UUID di memori (0 query DB di dalam loop)
   for (let idx = 0; idx < dto.transactions.length; idx++) {
     const entry = dto.transactions[idx];
 
@@ -587,16 +585,14 @@ export const bulkCreateTransactions = async (
 
     const transactionId = randomUUID();
 
-    const rawChannelKey = (
-      entry.salesChannelCode ||
-      entry.channel ||
-      ""
-    )
+    const rawChannelKey = (entry.salesChannelCode || entry.channel || "")
       .trim()
       .toUpperCase();
 
     const resolvedChannel =
-      (entry.salesChannelId ? channelById.get(entry.salesChannelId) : undefined) ||
+      (entry.salesChannelId
+        ? channelById.get(entry.salesChannelId)
+        : undefined) ||
       (rawChannelKey
         ? channelByCode.get(rawChannelKey) || channelByName.get(rawChannelKey)
         : undefined) ||
@@ -643,7 +639,6 @@ export const bulkCreateTransactions = async (
     }
   }
 
-  // 3. Eksekusi hanya 3 query batch di dalam $transaction
   await prisma.$transaction(
     async (tx) => {
       await tx.transaction.createMany({

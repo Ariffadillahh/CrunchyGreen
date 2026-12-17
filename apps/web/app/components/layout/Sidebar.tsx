@@ -45,11 +45,9 @@ export default function Sidebar() {
   );
 
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState(false);
-  // Inisialisasi false agar SSR dan Client render pertama sama persis (fix hydration mismatch)
   const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
 
-  // State visibilitas Bottom Navigation pada Mobile
   const [isBottomNavVisible, setIsBottomNavVisible] = useState(true);
 
   const [user, setUser] = useState<UserState | null>(null);
@@ -59,7 +57,6 @@ export default function Sidebar() {
   const lastScrollTopRef = useRef<number>(0);
   const scrollStopTimerRef = useRef<number | null>(null);
 
-  // Sinkronisasi state client setelah mount (mencegah hydration error)
   useEffect(() => {
     const sync = () => {
       setUser(getStoredUser());
@@ -80,7 +77,6 @@ export default function Sidebar() {
     };
   }, [isPosRoute]);
 
-  // Otomatis mengecil saat baru masuk ke rute /.../pos
   useEffect(() => {
     const wasPos = prevIsPosRouteRef.current;
     prevIsPosRouteRef.current = isPosRoute;
@@ -93,9 +89,6 @@ export default function Sidebar() {
     }
   }, [isPosRoute]);
 
-  // Deteksi scroll untuk Mobile Bottom Navigation:
-  // - Scroll ke bawah -> sembunyikan
-  // - Scroll ke atas / berhenti scroll -> munculkan kembali
   useEffect(() => {
     const handleScroll = (e: Event) => {
       const target = e.target;
@@ -105,7 +98,6 @@ export default function Sidebar() {
         currentScrollTop =
           window.scrollY || document.documentElement.scrollTop || 0;
       } else if (target instanceof HTMLElement) {
-        // Abaikan scroll internal elemen kecil seperti dropdown/horizontal table
         if (target.scrollHeight <= target.clientHeight + 20) return;
         currentScrollTop = target.scrollTop;
       } else {
@@ -117,16 +109,13 @@ export default function Sidebar() {
       if (currentScrollTop <= 16) {
         setIsBottomNavVisible(true);
       } else if (diff > 6) {
-        // Scroll ke bawah -> sembunyikan
         setIsBottomNavVisible(false);
       } else if (diff < -4) {
-        // Scroll ke atas -> tampilkan
         setIsBottomNavVisible(true);
       }
 
       lastScrollTopRef.current = Math.max(0, currentScrollTop);
 
-      // Jika berhenti scroll selama 280ms -> munculkan kembali
       if (scrollStopTimerRef.current) {
         window.clearTimeout(scrollStopTimerRef.current);
       }
@@ -188,7 +177,6 @@ export default function Sidebar() {
     });
   }, [orgRole, branchRole]);
 
-  // Pembagian menu untuk Mobile Bottom Navigation (maksimal 5 slot agar proporsional)
   const { primaryBottomMenus, extraBottomMenus } = useMemo(() => {
     if (filteredMenu.length <= 5) {
       return { primaryBottomMenus: filteredMenu, extraBottomMenus: [] };

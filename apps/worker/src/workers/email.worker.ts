@@ -175,7 +175,6 @@ export const startEmailWorker = async () => {
   const connection = createBullMQConnection();
   const queue = new Queue<EmailJobData>(EMAIL_QUEUE_NAME, { connection });
 
-  // Default setiap hari jam 21:00 WIB (bisa diatur via DAILY_RECAP_CRON di .env)
   const cronPattern = process.env.DAILY_RECAP_CRON || "0 21 * * *";
 
   await queue.upsertJobScheduler(

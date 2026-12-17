@@ -77,7 +77,6 @@ export default function MembersWorkspace({
   const [logPage, setLogPage] = useState(1);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
-  // State Modal Edit Role & Delete Member
   const [editingMember, setEditingMember] = useState<BranchMemberItem | null>(
     null,
   );

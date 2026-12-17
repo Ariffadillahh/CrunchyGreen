@@ -95,7 +95,10 @@ function getRouteMiddlewares(
       entry.route?.path === path && Boolean(entry.route.methods[method]),
   );
 
-  assert.ok(layer?.route, `Route ${method.toUpperCase()} ${path} tidak ditemukan`);
+  assert.ok(
+    layer?.route,
+    `Route ${method.toUpperCase()} ${path} tidak ditemukan`,
+  );
   return layer.route.stack.map((s) => s.handle);
 }
 
@@ -170,8 +173,14 @@ describe("RBAC Middleware Unit Tests", () => {
     try {
       const mw = requireOrgRole(OrganizationRole.OWNER, OrganizationRole.ADMIN);
 
-      assert.equal(await runMiddleware(mw, { user: buildUser("OWNER") }), undefined);
-      assert.equal(await runMiddleware(mw, { user: buildUser("ADMIN") }), undefined);
+      assert.equal(
+        await runMiddleware(mw, { user: buildUser("OWNER") }),
+        undefined,
+      );
+      assert.equal(
+        await runMiddleware(mw, { user: buildUser("ADMIN") }),
+        undefined,
+      );
 
       const managerErr = await runMiddleware(mw, {
         user: buildUser("BRANCH_MANAGER"),
@@ -202,8 +211,14 @@ describe("RBAC Middleware Unit Tests", () => {
     try {
       const mw = requireBranchRole(BranchRole.BRANCH_MANAGER);
 
-      assert.equal(await runMiddleware(mw, { user: buildUser("OWNER") }), undefined);
-      assert.equal(await runMiddleware(mw, { user: buildUser("ADMIN") }), undefined);
+      assert.equal(
+        await runMiddleware(mw, { user: buildUser("OWNER") }),
+        undefined,
+      );
+      assert.equal(
+        await runMiddleware(mw, { user: buildUser("ADMIN") }),
+        undefined,
+      );
       assert.equal(
         await runMiddleware(mw, { user: buildUser("BRANCH_MANAGER") }),
         undefined,
@@ -237,7 +252,10 @@ describe("RBAC Middleware Unit Tests", () => {
     );
 
     try {
-      const mw = requireBranchRole(BranchRole.BRANCH_MANAGER, BranchRole.CASHIER);
+      const mw = requireBranchRole(
+        BranchRole.BRANCH_MANAGER,
+        BranchRole.CASHIER,
+      );
 
       for (const role of [
         "OWNER",
@@ -245,7 +263,10 @@ describe("RBAC Middleware Unit Tests", () => {
         "BRANCH_MANAGER",
         "CASHIER",
       ] as RoleName[]) {
-        assert.equal(await runMiddleware(mw, { user: buildUser(role) }), undefined);
+        assert.equal(
+          await runMiddleware(mw, { user: buildUser(role) }),
+          undefined,
+        );
       }
 
       const outsiderErr = await runMiddleware(mw, {
@@ -278,7 +299,6 @@ describe("Route RBAC Enforcement Matrix", () => {
       path: string;
       allowed: RoleName[];
     }> = [
-      // Auth routes
       {
         name: "POST /api/auth/register-member",
         router: authRouter,
@@ -315,7 +335,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN", "BRANCH_MANAGER"],
       },
 
-      // Branch routes
       {
         name: "GET /api/branches/",
         router: branchRouter,
@@ -352,7 +371,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN"],
       },
 
-      // Category routes
       {
         name: "GET /api/categories/",
         router: categoryRouter,
@@ -389,7 +407,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN"],
       },
 
-      // Product routes
       {
         name: "GET /api/products/",
         router: productRouter,
@@ -496,7 +513,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN"],
       },
 
-      // Transaction routes
       {
         name: "GET /api/transactions/pos-options",
         router: transactionRouter,
@@ -659,7 +675,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN", "BRANCH_MANAGER", "CASHIER"],
       },
 
-      // Notification routes
       {
         name: "GET /api/notifications/",
         router: notificationRouter,
@@ -689,7 +704,6 @@ describe("Route RBAC Enforcement Matrix", () => {
         allowed: ["OWNER", "ADMIN", "BRANCH_MANAGER"],
       },
 
-      // AI routes
       {
         name: "POST /api/ai/categorize",
         router: aiRouter,

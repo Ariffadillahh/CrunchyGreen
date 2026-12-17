@@ -313,7 +313,6 @@ export default function CategorizeServiceView({
       { branchId, text: trimmed },
       {
         onSuccess: (res) => {
-          // Filter ketat: hanya izinkan transaksi bertipe INCOME
           if (res.type !== "INCOME") {
             const rejectedMsg: CategorizeChatMessage = {
               id: createMessageId("rejected"),
@@ -470,7 +469,7 @@ export default function CategorizeServiceView({
 
                       {msg.result && msg.result.type === "INCOME" && (
                         <>
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                             <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-2.5 space-y-1.5">
                               <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                                 Tipe Transaksi

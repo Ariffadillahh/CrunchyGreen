@@ -11,6 +11,7 @@ import {
   Loader2,
   X,
   Ban,
+  ChevronDown,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -93,7 +94,6 @@ export default function AiTransactionActionCard({
     useCreateTransaction();
   const validateVoucherMutation = useValidateVoucher();
 
-  // Cari info stok dari daftar produk cabang (cocokkan by productId atau nama)
   const getItemStockInfo = useMemo(() => {
     return (productId: string, productName: string) => {
       const matchedProduct =
@@ -110,7 +110,6 @@ export default function AiTransactionActionCard({
           (item) => item.branchId === branchId,
         ) ?? matchedProduct.branchProducts?.[0];
 
-      // Antisipasi jika backend menaruh stock di branchProducts[0].stock atau langsung di root product.stock
       const rawProduct = matchedProduct as ProductItem & {
         stock?: number;
         isAvailable?: boolean;
@@ -136,19 +135,15 @@ export default function AiTransactionActionCard({
     };
   }, [products, branchId]);
 
-  // Gabungkan stockWarnings dari response AI + validasi real-time dari katalog cabang
-  // Abaikan pengecekan stok jika transaksi sudah berhasil dibuat (isCreated)
   const effectiveStockWarnings = useMemo(() => {
     if (isCreated) return [];
 
     const warningsMap = new Map<string, StockWarningItem>();
 
-    // 1. Dari response AI (stockWarnings)
     for (const w of result.stockWarnings ?? []) {
       warningsMap.set(w.productId || w.productName, w);
     }
 
-    // 2. Validasi langsung dari stok produk cabang
     for (const item of result.items) {
       if (
         warningsMap.has(item.productId) ||
@@ -302,7 +297,6 @@ export default function AiTransactionActionCard({
 
   return (
     <div className="space-y-2.5">
-      {/* Channel, Metode Pembayaran & Toggle Promo/Pajak */}
       <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-1.5">
           {availableChannels.length > 0 && !isCreated ? (
@@ -340,22 +334,26 @@ export default function AiTransactionActionCard({
             <button
               type="button"
               onClick={() => setShowPromoTax((prev) => !prev)}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border shadow-2xs transition-all cursor-pointer ${
                 showPromoTax ||
                 selectedDiscountId ||
                 selectedTaxId ||
                 appliedVoucher
                   ? "bg-neutral-900 text-white border-neutral-900"
-                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                  : "bg-white text-neutral-700 border-slate-200 hover:border-slate-300 hover:bg-slate-50 hover:text-neutral-950"
               }`}
             >
-              <TicketPercent className="w-3 h-3" />
+              <TicketPercent className="w-3.5 h-3.5 shrink-0" />
               <span>Promo &amp; Pajak</span>
+              <ChevronDown
+                className={`w-3 h-3 shrink-0 transition-transform duration-150 ${
+                  showPromoTax ? "rotate-180" : ""
+                }`}
+              />
             </button>
           )}
       </div>
 
-      {/* Peringatan Stok Tidak Mencukupi (hanya tampil jika transaksi belum dibuat) */}
       {hasStockExceeded && (
         <div className="rounded-xl border border-rose-200 bg-rose-50/90 p-2.5 space-y-1.5 text-[11px] text-rose-800">
           <div className="flex items-center gap-1.5 font-bold text-rose-700">
@@ -373,7 +371,6 @@ export default function AiTransactionActionCard({
         </div>
       )}
 
-      {/* Pilihan Diskon, Pajak & Voucher */}
       {result.type === "INCOME" &&
         result.items.length > 0 &&
         !isCreated &&
@@ -443,7 +440,7 @@ export default function AiTransactionActionCard({
                 </button>
               </div>
             ) : (
-              <div className="flex gap-1.5">
+              <div className="flex w-full items-center gap-1.5">
                 <input
                   type="text"
                   value={voucherInput}
@@ -451,7 +448,7 @@ export default function AiTransactionActionCard({
                     setVoucherInput(e.target.value.toUpperCase())
                   }
                   placeholder="Kode voucher..."
-                  className="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400 focus:outline-none focus:border-neutral-900"
+                  className="min-w-0 flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-neutral-900 placeholder-slate-400 focus:outline-none focus:border-neutral-900"
                 />
                 <button
                   type="button"
@@ -459,7 +456,7 @@ export default function AiTransactionActionCard({
                     !voucherInput.trim() || validateVoucherMutation.isPending
                   }
                   onClick={handleApplyVoucher}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-[#222222] hover:bg-black rounded-lg disabled:opacity-40 cursor-pointer shrink-0"
+                  className="shrink-0 px-3 py-1.5 text-xs font-semibold text-white bg-[#222222] hover:bg-black rounded-lg disabled:opacity-40 cursor-pointer"
                 >
                   {validateVoucherMutation.isPending ? "..." : "Pakai"}
                 </button>
@@ -468,7 +465,6 @@ export default function AiTransactionActionCard({
           </div>
         )}
 
-      {/* Daftar Item & Kalkulasi */}
       {result.items.length > 0 && (
         <div className="rounded-xl border border-slate-200/80 divide-y divide-slate-100 overflow-hidden">
           <div className="px-3 py-1.5 bg-slate-50 text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -571,7 +567,6 @@ export default function AiTransactionActionCard({
         </div>
       )}
 
-      {/* Peringatan Item Tidak Ditemukan */}
       {result.unmatchedItems.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-2.5 space-y-1 text-[11px] text-amber-800">
           <div className="flex items-center gap-1.5 font-semibold">
@@ -588,7 +583,6 @@ export default function AiTransactionActionCard({
         </div>
       )}
 
-      {/* Tombol Buat Transaksi */}
       {result.type === "INCOME" && result.items.length > 0 && (
         <div className="pt-0.5">
           {isCreated ? (

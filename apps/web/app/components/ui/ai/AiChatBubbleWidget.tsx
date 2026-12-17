@@ -207,181 +207,207 @@ export default function AiChatBubbleWidget() {
 
   return (
     <>
-      {!isOpen && (
-        <button
-          type="button"
-          onClick={() => {
-            setIsOpen(true);
-            setIsExpanded(false);
-          }}
-          title="Buka CrunchyGreen AI Assistant"
-          aria-label="Buka CrunchyGreen AI Assistant"
-          className="group fixed right-0 bottom-12 md:bottom-5  -translate-y-1/2 z-40 flex items-center gap-1.5 pl-2.5 pr-2 py-3 rounded-l-2xl bg-[#222222]/90 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 cursor-pointer"
-        >
-          <ChevronLeft className="w-3 h-3 text-neutral-400 group-hover:text-white transition-transform duration-200 group-hover:-translate-x-0.5" />
-          <div className="relative flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
-            <span className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          </div>
-          <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-bold tracking-wide opacity-0 transition-all duration-200 group-hover:max-w-[32px] group-hover:opacity-100 group-hover:ml-0.5">
-            AI
-          </span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => {
+          setIsOpen(true);
+          setIsExpanded(false);
+        }}
+        title="Buka CrunchyGreen AI Assistant"
+        aria-label="Buka CrunchyGreen AI Assistant"
+        className={`group fixed right-0 bottom-12 md:bottom-5 -translate-y-1/2 z-40 flex items-center gap-1.5 pl-2.5 pr-2 py-3 rounded-l-2xl bg-[#222222]/90 hover:bg-[#222222] text-white border border-r-0 border-white/10 shadow-lg transition-all duration-200 hover:pr-3 cursor-pointer ${
+          isOpen
+            ? "pointer-events-none translate-x-full opacity-0"
+            : "translate-x-0 opacity-100"
+        }`}
+      >
+        <ChevronLeft className="w-3 h-3 text-neutral-400 group-hover:text-white transition-transform duration-200 group-hover:-translate-x-0.5" />
+        <div className="relative flex items-center justify-center">
+          <Sparkles className="w-4 h-4 text-white" />
+          <span className="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+        </div>
+        <span className="max-w-0 overflow-hidden whitespace-nowrap text-[11px] font-bold tracking-wide opacity-0 transition-all duration-200 group-hover:max-w-[32px] group-hover:opacity-100 group-hover:ml-0.5">
+          AI
+        </span>
+      </button>
 
-      {isOpen && isExpanded && (
-        <div
-          onClick={() => setIsExpanded(false)}
-          className="fixed inset-0 z-60 bg-black/45"
-        />
-      )}
+      <div
+        onClick={() => setIsExpanded(false)}
+        className={`fixed inset-0 z-50 bg-black/45 transition-opacity duration-200 ${
+          isOpen && isExpanded
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        }`}
+      />
 
-      {isOpen && (
-        <div
-          style={{ contain: "layout paint" }}
-          className={`fixed bg-white border border-slate-200 flex flex-col overflow-hidden ${
-            isExpanded
-              ? "z-60 inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl shadow-xl"
-              : "z-40 bottom-5 right-5 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl shadow-xl"
-          }`}
-        >
-          <div className="px-4 py-3.5 bg-[#222222] text-white flex items-center justify-between gap-2.5 shrink-0">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <h2 className="text-xs sm:text-sm font-bold truncate">
-                    CrunchyGreen AI
-                  </h2>
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-semibold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    Online
-                  </span>
-                </div>
-                <p className="text-[11px] text-neutral-400 truncate">
-                  {activeConfig.subtitle}
-                </p>
+      <div
+        style={{ contain: "layout paint" }}
+        className={`fixed bg-white border border-slate-200 flex flex-col overflow-hidden origin-bottom-right transition-all duration-200 ease-out ${
+          isExpanded
+            ? "z-60 inset-3 sm:inset-6 md:inset-10 lg:inset-x-28 lg:inset-y-10 rounded-3xl shadow-xl"
+            : "z-40 bottom-5 right-5 w-[calc(100vw-2rem)] sm:w-[420px] h-[580px] max-h-[82vh] rounded-2xl shadow-xl"
+        } ${
+          isOpen
+            ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+            : "opacity-0 translate-y-4 scale-95 pointer-events-none"
+        }`}
+      >
+        <div className="px-4 py-3.5 bg-[#222222] text-white flex items-center justify-between gap-2.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-xs sm:text-sm font-bold truncate">
+                  CrunchyGreen AI
+                </h2>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[9px] font-semibold">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  Online
+                </span>
               </div>
+              <p className="text-[11px] text-neutral-400 truncate">
+                {activeConfig.subtitle}
+              </p>
             </div>
+          </div>
 
-            <div className="flex items-center gap-1 shrink-0">
-              {hasClearableData && (
-                <button
-                  type="button"
-                  onClick={handleClearActive}
-                  title="Bersihkan percakapan"
-                  className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                </button>
-              )}
-
+          <div className="flex items-center gap-1 shrink-0">
+            {hasClearableData && (
               <button
                 type="button"
-                onClick={() => setIsExpanded((prev) => !prev)}
-                title={isExpanded ? "Perkecil jendela" : "Perbesar layar"}
-                className="hidden sm:flex p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-              >
-                {isExpanded ? (
-                  <Minimize2 className="w-3.5 h-3.5" />
-                ) : (
-                  <Maximize2 className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                title="Tutup (Esc)"
+                onClick={handleClearActive}
+                title="Bersihkan percakapan"
                 className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <RotateCcw className="w-3.5 h-3.5" />
               </button>
-            </div>
-          </div>
+            )}
 
-          <div className="px-3 py-2 bg-neutral-900 flex items-center gap-1.5 overflow-x-auto custom-scrollbar shrink-0">
-            {availableServices.map((service) => {
-              const Icon = service.icon;
-              const isSelected = resolvedActiveService === service.id;
-
-              return (
-                <button
-                  key={service.id}
-                  type="button"
-                  onClick={() => setActiveService(service.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                    isSelected
-                      ? "bg-white text-neutral-900"
-                      : "bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white"
-                  }`}
-                >
-                  <Icon className="w-3 h-3 shrink-0" />
-                  <span>{service.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {resolvedActiveService !== "FINANCIAL_SUMMARY" && (
-            <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-[11px] shrink-0">
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
-                <Store className="w-3.5 h-3.5 text-slate-500" />
-                Cabang:
-              </span>
-
-              {!isHydrated || (isLoadingBranches && isOrgAdmin) ? (
-                <div className="h-5 w-32 rounded bg-slate-200 animate-pulse" />
-              ) : isOrgAdmin ? (
-                <select
-                  value={resolvedAdminBranchId}
-                  onChange={(e) => setSelectedBranchId(e.target.value)}
-                  disabled={branches.length === 0}
-                  aria-label="Pilih cabang transaksi"
-                  className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
-                >
-                  {branches.length === 0 ? (
-                    <option value="">Belum ada cabang</option>
-                  ) : (
-                    branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))
-                  )}
-                </select>
+            <button
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              title={isExpanded ? "Perkecil jendela" : "Perbesar layar"}
+              className="hidden sm:flex p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              {isExpanded ? (
+                <Minimize2 className="w-3.5 h-3.5" />
               ) : (
-                <span className="font-semibold text-neutral-900 truncate">
-                  {managerBranchName}
-                </span>
+                <Maximize2 className="w-3.5 h-3.5" />
               )}
-            </div>
-          )}
+            </button>
 
-          {resolvedActiveService === "CATEGORIZE" && (
-            <CategorizeServiceView
-              branchId={effectiveBranchId}
-              messages={categorizeMessages}
-              setMessages={setCategorizeMessages}
-              isExpanded={isExpanded}
-            />
-          )}
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              title="Tutup (Esc)"
+              className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
 
-          {resolvedActiveService === "IMPORT_CSV" && (
-            <ImportCsvServiceView
-              branchId={effectiveBranchId}
-              isExpanded={isExpanded}
-              onBackToCategorize={() => setActiveService("CATEGORIZE")}
-            />
-          )}
+        <div className="px-3 py-2 bg-neutral-900 flex items-center gap-1.5 overflow-x-auto custom-scrollbar shrink-0">
+          {availableServices.map((service) => {
+            const Icon = service.icon;
+            const isSelected = resolvedActiveService === service.id;
 
-          {isOrgAdmin && resolvedActiveService === "FINANCIAL_SUMMARY" && (
+            return (
+              <button
+                key={service.id}
+                type="button"
+                onClick={() => setActiveService(service.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-white text-neutral-900"
+                    : "bg-white/5 text-neutral-300 hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <Icon className="w-3 h-3 shrink-0" />
+                <span>{service.shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {resolvedActiveService !== "FINANCIAL_SUMMARY" && (
+          <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 shrink-0">
+              <Store className="w-3.5 h-3.5 text-slate-500" />
+              Cabang:
+            </span>
+
+            {!isHydrated || (isLoadingBranches && isOrgAdmin) ? (
+              <div className="h-5 w-32 rounded bg-slate-200 animate-pulse" />
+            ) : isOrgAdmin ? (
+              <select
+                value={resolvedAdminBranchId}
+                onChange={(e) => setSelectedBranchId(e.target.value)}
+                disabled={branches.length === 0}
+                aria-label="Pilih cabang transaksi"
+                className="flex-1 max-w-[240px] h-7 px-2 text-[11px] font-semibold text-neutral-900 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-neutral-900 cursor-pointer truncate disabled:cursor-not-allowed"
+              >
+                {branches.length === 0 ? (
+                  <option value="">Belum ada cabang</option>
+                ) : (
+                  branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            ) : (
+              <span className="font-semibold text-neutral-900 truncate">
+                {managerBranchName}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div
+          className={
+            resolvedActiveService === "CATEGORIZE"
+              ? "flex flex-1 min-h-0 flex-col"
+              : "hidden"
+          }
+        >
+          <CategorizeServiceView
+            branchId={effectiveBranchId}
+            messages={categorizeMessages}
+            setMessages={setCategorizeMessages}
+            isExpanded={isExpanded}
+          />
+        </div>
+
+        <div
+          className={
+            resolvedActiveService === "IMPORT_CSV"
+              ? "flex flex-1 min-h-0 flex-col"
+              : "hidden"
+          }
+        >
+          <ImportCsvServiceView
+            branchId={effectiveBranchId}
+            isExpanded={isExpanded}
+            onBackToCategorize={() => setActiveService("CATEGORIZE")}
+          />
+        </div>
+
+        {isOrgAdmin && (
+          <div
+            className={
+              resolvedActiveService === "FINANCIAL_SUMMARY"
+                ? "flex flex-1 min-h-0 flex-col"
+                : "hidden"
+            }
+          >
             <FinancialSummaryServiceView
               isExpanded={isExpanded}
               onBackToCategorize={() => setActiveService("CATEGORIZE")}
             />
-          )}
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </>
   );
 }

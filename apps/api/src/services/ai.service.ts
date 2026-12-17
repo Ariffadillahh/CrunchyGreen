@@ -123,7 +123,7 @@ export const categorizeTransaction = async (
   payload: CategorizeTransactionDTO,
 ): Promise<CategorizeResult> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000); // 60 detik
+  const timeout = setTimeout(() => controller.abort(), 90_000);
 
   try {
     const response = await fetch(`${AI_SERVICE_URL}/api/v1/ai/categorize`, {
@@ -181,7 +181,7 @@ export const importCsvTransactions = async (
   dto: ImportCsvRequestDTO,
 ): Promise<ImportCsvResult> => {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 120_000); // 120 detik
+  const timeout = setTimeout(() => controller.abort(), 150_000);
 
   try {
     const formData = new FormData();
@@ -329,7 +329,7 @@ export const generateFinancialSummary = async (
   };
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60_000); // 60 detik
+  const timeout = setTimeout(() => controller.abort(), 90_000);
 
   try {
     const response = await fetch(

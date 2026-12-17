@@ -16,7 +16,6 @@ export function middleware(request: NextRequest) {
     pathname.startsWith("/forgot-password") ||
     pathname.startsWith("/reset-password");
 
-  // Jika cookie isLoggedIn ada tapi role kosong/korup, bersihkan cookie agar tidak infinite loop
   if (!isAuthenticated && (isLoggedIn || orgRole || branchRole)) {
     const response = isPublicRoute
       ? NextResponse.next()

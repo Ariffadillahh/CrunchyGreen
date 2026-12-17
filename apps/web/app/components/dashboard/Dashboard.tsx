@@ -139,9 +139,7 @@ function readStoredUser(): ExtractedUserInfo {
           return extracted;
         }
       }
-    } catch {
-      // ignore non-JSON storage entries
-    }
+    } catch {}
   }
   return {};
 }

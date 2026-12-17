@@ -81,9 +81,7 @@ function saveStoredSummaryState(next: StoredFinancialSummaryState | null) {
       cachedRaw = serialized;
       cachedSnapshot = next;
     }
-  } catch {
-    // abaikan jika storage penuh
-  }
+  } catch {}
 }
 
 function formatRupiah(amount: number) {
@@ -149,10 +147,37 @@ export default function FinancialSummaryServiceView({
           toast.success("Ringkasan keuangan berhasil dibuat!");
         },
         onError: (err: unknown) => {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : "Gagal menghasilkan ringkasan keuangan.";
+          const axiosErr = err as {
+            code?: string;
+            response?: {
+              status?: number;
+              data?: { message?: string };
+            };
+          };
+
+          const status = axiosErr?.response?.status;
+          const serverMsg = axiosErr?.response?.data?.message;
+
+          let msg = "Gagal menghasilkan ringkasan keuangan.";
+
+          if (status === 504 || axiosErr?.code === "ECONNABORTED") {
+            msg =
+              "Analisis AI memakan waktu terlalu lama (timeout). Silakan coba beberapa saat lagi atau pilih periode lain.";
+          } else if (status === 502 || status === 503) {
+            msg =
+              "Layanan AI sedang sibuk atau sementara tidak tersedia. Coba lagi nanti.";
+          } else if (status === 429) {
+            msg =
+              "Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar lalu coba lagi.";
+          } else if (typeof serverMsg === "string" && serverMsg.trim()) {
+            msg = serverMsg;
+          } else if (
+            err instanceof Error &&
+            !err.message.includes("status code")
+          ) {
+            msg = err.message;
+          }
+
           toast.error(msg);
         },
       },
@@ -175,8 +200,8 @@ export default function FinancialSummaryServiceView({
     const text = [
       `RINGKASAN KEUANGAN EKSEKUTIF (${metrics.period})`,
       `• Pendapatan: ${formatRupiah(metrics.total_revenue)}`,
-      `• Refund / Pengeluaran: ${formatRupiah(metrics.total_expense)}`,
-      `• Laba Bersih: ${formatRupiah(metrics.net_profit)}`,
+      `• Total Refund: ${formatRupiah(metrics.total_expense)}`,
+      `• Penjualan Bersih: ${formatRupiah(metrics.net_profit)}`,
       `• Produk Terlaris (${metrics.period}): ${metrics.best_selling_product}`,
       `• Metode Pembayaran Dominan: ${metrics.top_payment_method}`,
       "",
@@ -333,7 +358,7 @@ export default function FinancialSummaryServiceView({
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/70 space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
                   <TrendingUp className="w-3 h-3" />
@@ -347,7 +372,7 @@ export default function FinancialSummaryServiceView({
               <div className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/70 space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700">
                   <TrendingDown className="w-3 h-3" />
-                  Refund / Beban
+                  Total Refund
                 </span>
                 <p className="text-xs font-bold text-neutral-900 truncate">
                   {formatRupiah(result.metrics.total_expense)}
@@ -357,7 +382,7 @@ export default function FinancialSummaryServiceView({
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
                   <Wallet className="w-3 h-3" />
-                  Laba Bersih
+                  Penjualan Bersih
                 </span>
                 <p
                   className={`text-xs font-bold truncate ${

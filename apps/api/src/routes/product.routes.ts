@@ -98,7 +98,6 @@ productRouter.patch(
   ProductController.updateProductStatus,
 );
 
-// Route "me" diletakkan SEBELUM ":branchId" agar tidak bentrok dengan requireBranchRole
 productRouter.put(
   "/branches/me/products/:productId",
   authenticate,

@@ -77,14 +77,12 @@ export default function ManagerProductsPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<ProductStatus | "">("");
 
-  // Modal Atur Harga & Stok
   const [editingPricingProduct, setEditingPricingProduct] =
     useState<ProductItem | null>(null);
   const [priceInput, setPriceInput] = useState("");
   const [stockInput, setStockInput] = useState("0");
   const [isAvailableInput, setIsAvailableInput] = useState(true);
 
-  // Modal Stock Transfer
   const [isTransferOpen, setIsTransferOpen] = useState(false);
   const [fromBranchId, setFromBranchId] = useState("");
   const [toBranchId, setToBranchId] = useState("");

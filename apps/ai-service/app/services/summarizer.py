@@ -17,7 +17,7 @@ def _format_idr(amount: float) -> str:
 def _mock_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
     if payload.total_expense <= 0:
         summary = (
-            f"Pada periode {payload.period}, Crunchy Green membukukan total omzet sebesar "
+            f"Pada periode {payload.period}, Crunchy Green membukukan total pendapatan sebesar "
             f"{_format_idr(payload.total_revenue)} dengan {payload.top_branch} sebagai cabang berkinerja terbaik. "
             f"Pertumbuhan penjualan didorong oleh {payload.best_selling_product} sebagai produk terlaris "
             f"dan {payload.top_payment_method} sebagai metode pembayaran yang paling diminati pelanggan."
@@ -29,55 +29,60 @@ def _mock_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
         )
         return FinancialSummaryResponse(summary=summary, recommendation=recommendation)
 
-    status_text = (
-        f"mencatat surplus sebesar {_format_idr(payload.net_profit)}"
-        if payload.net_profit >= 0
-        else f"mengalami defisit tipis sebesar {_format_idr(abs(payload.net_profit))}"
+    refund_pct = (
+        round((payload.total_expense / payload.total_revenue) * 100, 1)
+        if payload.total_revenue > 0
+        else 0.0
     )
     summary = (
-        f"Pada periode {payload.period}, Crunchy Green membukukan omzet sebesar "
-        f"{_format_idr(payload.total_revenue)} dengan total pengeluaran "
-        f"{_format_idr(payload.total_expense)} sehingga arus kas {status_text}. "
-        f"{payload.top_branch} menjadi kontributor utama dengan {payload.best_selling_product} "
-        f"sebagai produk terlaris dan {payload.top_payment_method} sebagai metode pembayaran dominan."
+        f"Pada periode {payload.period}, Crunchy Green membukukan pendapatan sebesar "
+        f"{_format_idr(payload.total_revenue)} dengan total refund pelanggan "
+        f"{_format_idr(payload.total_expense)} ({refund_pct}% dari pendapatan), sehingga penjualan bersih mencapai "
+        f"{_format_idr(payload.net_profit)}. {payload.top_branch} menjadi kontributor utama dengan "
+        f"{payload.best_selling_product} sebagai produk terlaris dan {payload.top_payment_method} sebagai metode pembayaran dominan."
     )
     recommendation = (
-        f"Optimalkan strategi bundling dan upsell pada {payload.best_selling_product} di seluruh kanal penjualan, "
-        f"replikasi performa {payload.top_branch} ke cabang lain, dan pertahankan efisiensi operasional untuk menjaga margin."
+        f"Perketat pengecekan kualitas dan ketepatan pesanan di cabang untuk menekan angka refund ({_format_idr(payload.total_expense)}), "
+        f"serta maksimalkan promo bundling {payload.best_selling_product} dan replikasi performa {payload.top_branch} ke cabang lain."
     )
     return FinancialSummaryResponse(summary=summary, recommendation=recommendation)
 
 
 def generate_financial_summary(payload: FinancialSummaryRequest) -> FinancialSummaryResponse:
-    has_expense = payload.total_expense > 0
+    has_refund = payload.total_expense > 0
 
-    expense_rule = (
-        "Data pengeluaran tersedia: sertakan evaluasi singkat efisiensi pengeluaran dan laba bersih secara proporsional, "
-        "namun tetap utamakan strategi peningkatan omzet dan performa bisnis. "
-        if has_expense
-        else "PENTING: Tidak ada data pengeluaran pada laporan ini (sistem hanya mencatat penjualan). "
-        "DILARANG menyebut, membahas, atau memberi saran tentang pengeluaran, beban operasional, biaya bahan baku, maupun laba/rugi. "
-        "Fokus 100% pada evaluasi performa penjualan dan strategi pertumbuhan omzet. "
+    refund_rule = (
+        "Data refund pelanggan tersedia: singgung total refund beserta porsinya terhadap pendapatan dan dampaknya ke penjualan bersih, "
+        "lalu sertakan saran praktis untuk menekan angka refund (seperti pengecekan kualitas produk dan ketepatan pesanan sebelum diserahkan ke pelanggan/kurir). "
+        if has_refund
+        else "Tidak ada refund pada periode ini: fokus 100% pada evaluasi performa penjualan dan strategi pertumbuhan omzet. "
     )
 
     system_prompt = (
         "Kamu adalah konsultan strategi bisnis F&B profesional untuk Crunchy Green. "
-        "Analisis performa penjualan dalam bahasa Indonesia yang ringkas, profesional, dan akurat sesuai angka yang diberikan. "
-        f"{expense_rule}"
-        "Berikan rekomendasi bisnis yang konkret dan dapat langsung dijalankan (seperti strategi bundling/upsell produk terlaris, "
-        "menjaga stok produk unggulan, replikasi performa cabang terbaik ke cabang lain, atau optimalisasi promo metode pembayaran dominan). "
+        "PENTING: Sistem ini HANYA mencatat data penjualan dan refund pelanggan (TIDAK ada data pengeluaran, biaya bahan baku, beban operasional, maupun laba rugi). "
+        "DILARANG KERAS menyebut atau mengasumsikan kata 'pengeluaran', 'beban operasi', 'biaya operasional', 'efisiensi biaya', 'margin laba', atau 'laba bersih'. "
+        "Gunakan istilah 'Pendapatan', 'Total Refund', dan 'Penjualan Bersih'. "
+        f"{refund_rule}"
+        "Berikan analisis dalam bahasa Indonesia yang ringkas, akurat sesuai angka yang diberikan, serta rekomendasi bisnis yang konkret "
+        "(seperti bundling/upsell produk terlaris, jaga stok, replikasi strategi cabang terbaik, atau promo metode pembayaran dominan). "
         "Kembalikan tepat 2 field JSON: 'summary' (2-3 kalimat) dan 'recommendation' (1-2 kalimat)."
     )
 
     metric_lines = [
         f"- Periode: {payload.period}",
-        f"- Total Omzet / Pemasukan: {_format_idr(payload.total_revenue)}",
+        f"- Total Pendapatan (sebelum refund): {_format_idr(payload.total_revenue)}",
     ]
-    if has_expense:
+    if has_refund:
+        refund_pct = (
+            round((payload.total_expense / payload.total_revenue) * 100, 1)
+            if payload.total_revenue > 0
+            else 0.0
+        )
         metric_lines.extend(
             [
-                f"- Total Pengeluaran: {_format_idr(payload.total_expense)}",
-                f"- Laba/Rugi Bersih: {_format_idr(payload.net_profit)}",
+                f"- Total Refund Pelanggan: {_format_idr(payload.total_expense)} ({refund_pct}% dari pendapatan)",
+                f"- Penjualan Bersih (Pendapatan - Refund): {_format_idr(payload.net_profit)}",
             ]
         )
     metric_lines.extend(
@@ -87,7 +92,7 @@ def generate_financial_summary(payload: FinancialSummaryRequest) -> FinancialSum
             f"- Metode Pembayaran Dominan: {payload.top_payment_method}",
         ]
     )
-    user_prompt = "Analisis performa bisnis Crunchy Green berikut:\n" + "\n".join(metric_lines)
+    user_prompt = "Analisis performa penjualan Crunchy Green berikut:\n" + "\n".join(metric_lines)
 
     try:
         return generate_structured(

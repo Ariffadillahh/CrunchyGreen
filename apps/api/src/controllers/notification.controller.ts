@@ -20,7 +20,6 @@ const resolveVerifiedBranchId = async (
 
   if (!requestedBranchId) return null;
 
-  // Pastikan user memang terdaftar sebagai BRANCH_MANAGER di cabang yang diminta
   const membership = await prisma.branchMember.findUnique({
     where: {
       userId_branchId: {

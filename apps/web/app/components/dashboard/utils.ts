@@ -31,11 +31,11 @@ export const SOFT_PALETTE = [
 
 export const getChannelColor = (name: string, index = 0): string => {
   const lower = name.toLowerCase();
-  if (lower.includes("grab")) return "#6b9e78"; // Soft sage green
-  if (lower.includes("shopee")) return "#d98a5f"; // Soft muted terracotta
-  if (lower.includes("whatsapp") || lower.includes("wa")) return "#7aa384"; // Calm moss green
-  if (lower.includes("gojek") || lower.includes("gofood")) return "#c97a7a"; // Soft dusty rose
-  if (lower.includes("offline") || lower.includes("kasir")) return "#334155"; // Soft charcoal slate
+  if (lower.includes("grab")) return "#6b9e78";
+  if (lower.includes("shopee")) return "#d98a5f";
+  if (lower.includes("whatsapp") || lower.includes("wa")) return "#7aa384";
+  if (lower.includes("gojek") || lower.includes("gofood")) return "#c97a7a";
+  if (lower.includes("offline") || lower.includes("kasir")) return "#334155";
   return SOFT_PALETTE[index % SOFT_PALETTE.length];
 };
 
@@ -303,29 +303,33 @@ export async function exportDashboardPdf(ctx: ExportContext): Promise<void> {
 
   appendTable(
     sheets.kanal_pesanan[0],
-    sheets.kanal_pesanan.slice(1).map((row) => [
-      row[0],
-      row[1],
-      nf.format(Number(row[2] ?? 0)),
-      `${row[3]}%`,
-      idr(Number(row[4] ?? 0)),
-      idr(Number(row[5] ?? 0)),
-      idr(Number(row[6] ?? 0)),
-      `${row[7]}%`,
-      idr(Number(row[8] ?? 0)),
-    ]),
+    sheets.kanal_pesanan
+      .slice(1)
+      .map((row) => [
+        row[0],
+        row[1],
+        nf.format(Number(row[2] ?? 0)),
+        `${row[3]}%`,
+        idr(Number(row[4] ?? 0)),
+        idr(Number(row[5] ?? 0)),
+        idr(Number(row[6] ?? 0)),
+        `${row[7]}%`,
+        idr(Number(row[8] ?? 0)),
+      ]),
   );
 
   appendTable(
     sheets.produk[0],
-    sheets.produk.slice(1).map((row) => [
-      row[0],
-      row[1],
-      row[2],
-      nf.format(Number(row[3] ?? 0)),
-      idr(Number(row[4] ?? 0)),
-      `${row[5]}%`,
-    ]),
+    sheets.produk
+      .slice(1)
+      .map((row) => [
+        row[0],
+        row[1],
+        row[2],
+        nf.format(Number(row[3] ?? 0)),
+        idr(Number(row[4] ?? 0)),
+        `${row[5]}%`,
+      ]),
   );
 
   if (sheets.diskon.length > 1) {

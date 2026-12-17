@@ -73,9 +73,7 @@ function saveStoredImportState(key: string, next: StoredImportCsvState | null) {
       sessionStorage.setItem(key, raw);
       snapshotCache.set(key, { raw, value: next });
     }
-  } catch {
-    // abaikan jika storage penuh
-  }
+  } catch {}
 }
 
 function formatRupiah(amount: number) {
@@ -193,10 +191,40 @@ export default function ImportCsvServiceView({
           toast.success(`Berhasil menganalisis ${res.total_rows} baris!`);
         },
         onError: (err: unknown) => {
-          const msg =
-            err instanceof Error
-              ? err.message
-              : "Gagal memproses file CSV/XLSX.";
+          const axiosErr = err as {
+            code?: string;
+            response?: {
+              status?: number;
+              data?: { message?: string };
+            };
+          };
+
+          const status = axiosErr?.response?.status;
+          const serverMsg = axiosErr?.response?.data?.message;
+
+          let msg = "Gagal memproses file CSV/XLSX.";
+
+          if (status === 504 || axiosErr?.code === "ECONNABORTED") {
+            msg =
+              "Proses impor memakan waktu terlalu lama (timeout). Coba kurangi jumlah baris file atau ulangi beberapa saat lagi.";
+          } else if (status === 502 || status === 503) {
+            msg =
+              "Layanan AI sedang sibuk atau sementara tidak tersedia. Coba lagi nanti.";
+          } else if (status === 413) {
+            msg =
+              "Ukuran file terlalu besar. Pastikan ukuran file sesuai batas yang didukung.";
+          } else if (status === 429) {
+            msg =
+              "Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar lalu coba lagi.";
+          } else if (typeof serverMsg === "string" && serverMsg.trim()) {
+            msg = serverMsg;
+          } else if (
+            err instanceof Error &&
+            !err.message.includes("status code")
+          ) {
+            msg = err.message;
+          }
+
           toast.error(msg);
         },
       },
@@ -256,9 +284,7 @@ export default function ImportCsvServiceView({
           ...validIncomeRows.map(({ idx }) => idx),
         ],
       });
-    } catch {
-      // Toast error sudah ditangani di transactionService.bulkCreateTransactions
-    }
+    } catch {}
   };
 
   const displayFileName = selectedFile?.name ?? fileName;
@@ -386,7 +412,12 @@ export default function ImportCsvServiceView({
 
           <button
             type="submit"
-            disabled={isPending || isSavingAll || !selectedFile || !channelOverride.trim()}
+            disabled={
+              isPending ||
+              isSavingAll ||
+              !selectedFile ||
+              !channelOverride.trim()
+            }
             className="w-full py-2.5 px-4 rounded-xl bg-[#222222] hover:bg-black text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
           >
             {isPending ? (

@@ -87,7 +87,6 @@ const generateTokens = async (
   const activeOrganizationId =
     orgMember?.organizationId || branchMember?.branch.organizationId;
 
-  // 1 User = 1 Role
   const organizationRole = orgMember?.role;
   const activeBranchId = organizationRole ? undefined : branchMember?.branchId;
   const branchRole = organizationRole ? undefined : branchMember?.role;

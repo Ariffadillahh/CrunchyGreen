@@ -143,10 +143,6 @@ export default function MemberCardList({
               !lastSession.revokedAt &&
               new Date(lastSession.expiresAt) > new Date();
 
-            // Aturan hak akses:
-            // - Tidak bisa edit/hapus diri sendiri
-            // - OWNER/ADMIN bisa kelola semua kecuali OWNER
-            // - BRANCH_MANAGER hanya bisa kelola CASHIER
             const isSelf = currentUserId === member.id;
             const canManage =
               !isSelf &&

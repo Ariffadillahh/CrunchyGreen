@@ -125,7 +125,6 @@ export const requireOrgRole = (...allowedRoles: OrganizationRole[]) => {
       let organizationId = req.user.activeOrganizationId;
       let userOrgRole = req.user.organizationRole;
 
-      // Fallback ke database jika payload JWT tidak menyertakan organizationRole / activeOrganizationId
       if (!userOrgRole || !organizationId) {
         const membership = await prisma.organizationMember.findFirst({
           where: {
@@ -191,7 +190,6 @@ export const requireBranchRole = (...allowedRoles: BranchRole[]) => {
         req.body?.branchId ||
         (req.query?.branchId as string | undefined);
 
-      // Cek apakah user adalah OWNER / ADMIN organisasi (baik dari JWT maupun fallback DB)
       let userOrgRole = req.user.organizationRole;
       if (!userOrgRole) {
         const orgMembership = await prisma.organizationMember.findFirst({
