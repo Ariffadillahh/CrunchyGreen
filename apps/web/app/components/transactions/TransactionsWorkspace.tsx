@@ -11,21 +11,29 @@ import {
   TicketPercent,
   SlidersHorizontal,
   X,
+  RotateCcw,
 } from "lucide-react";
 import { UserState } from "@/types/navigationTypes";
 import {
   usePosOptions,
+  useRefunds,
   useSalesReport,
   useTransactions,
 } from "@/hooks/useTransactions";
-import { PaymentMethod, TransactionStatus } from "@/types/transactionTypes";
+import {
+  PaymentMethod,
+  RefundMethod,
+  RefundStatus,
+  TransactionStatus,
+} from "@/types/transactionTypes";
 import TransactionTable from "./TransactionTable";
+import RefundsPanel from "./RefundsPanel";
 import TransactionDetailModal from "./TransactionDetailModal";
 import SalesReportPanel from "./SalesReportPanel";
 import PromotionsPanel from "./PromotionsPanel";
 import ReceiptModal from "@/app/components/pos/ReceiptModal";
 
-type ActiveTab = "history" | "report" | "promotions";
+type ActiveTab = "history" | "refunds" | "report" | "promotions";
 
 const emptySubscribe = () => () => {};
 let cachedUserRaw: string | null = null;
@@ -57,6 +65,9 @@ export default function TransactionsWorkspace() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<TransactionStatus | "">("");
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod | "">("");
+  const [refundPage, setRefundPage] = useState(1);
+  const [refundStatus, setRefundStatus] = useState<RefundStatus | "">("");
+  const [refundMethod, setRefundMethod] = useState<RefundMethod | "">("");
   const [salesChannelId, setSalesChannelId] = useState("");
   const [branchId, setBranchId] = useState("");
   const [startDate, setStartDate] = useState("");
@@ -104,6 +115,24 @@ export default function TransactionsWorkspace() {
   });
 
   const {
+    data: refundsResponse,
+    isLoading: isLoadingRefunds,
+    isRefetching: isRefetchingRefunds,
+    refetch: refetchRefunds,
+  } = useRefunds({
+    page: refundPage,
+    limit: 15,
+    search: activeTab === "refunds" ? search.trim() || undefined : undefined,
+    status: activeTab === "refunds" ? refundStatus || undefined : undefined,
+    method: activeTab === "refunds" ? refundMethod || undefined : undefined,
+    branchId: isOrgLevel && branchId ? branchId : undefined,
+    startDate: activeTab === "refunds" ? startDate || undefined : undefined,
+    endDate: activeTab === "refunds" ? endDate || undefined : undefined,
+  });
+
+  const pendingRefundCount = refundsResponse?.summary?.pending ?? 0;
+
+  const {
     data: salesReport,
     isLoading: isLoadingReport,
     isRefetching: isRefetchingReport,
@@ -118,6 +147,8 @@ export default function TransactionsWorkspace() {
   const handleRefresh = () => {
     if (activeTab === "history") {
       refetchTransactions();
+    } else if (activeTab === "refunds") {
+      refetchRefunds();
     } else {
       refetchReport();
     }
@@ -125,9 +156,12 @@ export default function TransactionsWorkspace() {
 
   const handleResetFilters = () => {
     setPage(1);
+    setRefundPage(1);
     setSearch("");
     setStatus("");
     setPaymentMethod("");
+    setRefundStatus("");
+    setRefundMethod("");
     setSalesChannelId("");
     setBranchId("");
     setStartDate("");
@@ -137,9 +171,11 @@ export default function TransactionsWorkspace() {
   const activeAdvancedFilterCount = useMemo(() => {
     let count = 0;
     if (isOrgLevel && branchId) count++;
-    if (salesChannelId) count++;
+    if (activeTab !== "refunds" && salesChannelId) count++;
     if (activeTab === "history" && status) count++;
     if (activeTab === "history" && paymentMethod) count++;
+    if (activeTab === "refunds" && refundStatus) count++;
+    if (activeTab === "refunds" && refundMethod) count++;
     if (startDate || endDate) count++;
     return count;
   }, [
@@ -149,6 +185,8 @@ export default function TransactionsWorkspace() {
     activeTab,
     status,
     paymentMethod,
+    refundStatus,
+    refundMethod,
     startDate,
     endDate,
   ]);
@@ -169,6 +207,7 @@ export default function TransactionsWorkspace() {
             onChange={(e) => {
               setBranchId(e.target.value);
               setPage(1);
+              setRefundPage(1);
             }}
             className="w-full bg-transparent font-semibold text-neutral-900 focus:outline-none cursor-pointer"
           >
@@ -182,7 +221,7 @@ export default function TransactionsWorkspace() {
         </div>
       )}
 
-      {channels.length > 0 && (
+      {activeTab !== "refunds" && channels.length > 0 && (
         <select
           value={salesChannelId}
           onChange={(e) => {
@@ -200,6 +239,43 @@ export default function TransactionsWorkspace() {
             </option>
           ))}
         </select>
+      )}
+
+      {activeTab === "refunds" && (
+        <>
+          <select
+            value={refundStatus}
+            onChange={(e) => {
+              setRefundStatus(e.target.value as RefundStatus | "");
+              setRefundPage(1);
+            }}
+            className={`px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer ${
+              isMobileLayout ? "w-full" : ""
+            }`}
+          >
+            <option value="">Semua Status Refund</option>
+            <option value="PENDING">Menunggu</option>
+            <option value="APPROVED">Disetujui</option>
+            <option value="COMPLETED">Selesai</option>
+            <option value="REJECTED">Ditolak</option>
+          </select>
+
+          <select
+            value={refundMethod}
+            onChange={(e) => {
+              setRefundMethod(e.target.value as RefundMethod | "");
+              setRefundPage(1);
+            }}
+            className={`px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 focus:outline-none focus:bg-white focus:border-neutral-900 cursor-pointer ${
+              isMobileLayout ? "w-full" : ""
+            }`}
+          >
+            <option value="">Semua Metode Refund</option>
+            <option value="CASH">Tunai</option>
+            <option value="QRIS">QRIS</option>
+            <option value="TRANSFER">Transfer</option>
+          </select>
+        </>
       )}
 
       {activeTab === "history" && (
@@ -252,6 +328,7 @@ export default function TransactionsWorkspace() {
           onChange={(e) => {
             setStartDate(e.target.value);
             setPage(1);
+            setRefundPage(1);
           }}
           className="bg-transparent text-neutral-900 focus:outline-none min-w-0 flex-1"
           aria-label="Tanggal mulai"
@@ -263,6 +340,7 @@ export default function TransactionsWorkspace() {
           onChange={(e) => {
             setEndDate(e.target.value);
             setPage(1);
+            setRefundPage(1);
           }}
           className="bg-transparent text-neutral-900 focus:outline-none min-w-0 flex-1"
           aria-label="Tanggal selesai"
@@ -302,6 +380,29 @@ export default function TransactionsWorkspace() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("refunds")}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === "refunds"
+                  ? "bg-[#222222] text-white shadow-2xs"
+                  : "text-slate-600 hover:text-neutral-900"
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+              <span>Pengajuan Refund</span>
+              {pendingRefundCount > 0 && (
+                <span
+                  className={`min-w-[18px] h-[18px] px-1.5 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center ${
+                    activeTab === "refunds"
+                      ? "bg-amber-400 text-neutral-900"
+                      : "bg-amber-100 text-amber-800 border border-amber-200"
+                  }`}
+                >
+                  {pendingRefundCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("report")}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === "report"
@@ -336,7 +437,9 @@ export default function TransactionsWorkspace() {
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${
-                  isRefetchingTransactions || isRefetchingReport
+                  isRefetchingTransactions ||
+                  isRefetchingRefunds ||
+                  isRefetchingReport
                     ? "animate-spin"
                     : ""
                 }`}
@@ -349,7 +452,7 @@ export default function TransactionsWorkspace() {
         {activeTab !== "promotions" && (
           <div className="pt-3 border-t border-slate-100 space-y-2.5">
             <div className="flex items-center gap-2">
-              {activeTab === "history" ? (
+              {activeTab === "history" || activeTab === "refunds" ? (
                 <div className="relative flex-1 min-w-0">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
                   <input
@@ -358,8 +461,13 @@ export default function TransactionsWorkspace() {
                     onChange={(e) => {
                       setSearch(e.target.value);
                       setPage(1);
+                      setRefundPage(1);
                     }}
-                    placeholder="Cari no. transaksi, produk, atau catatan..."
+                    placeholder={
+                      activeTab === "refunds"
+                        ? "Cari no. refund, no. transaksi, alasan, atau kasir..."
+                        : "Cari no. transaksi, produk, atau catatan..."
+                    }
                     className="w-full pl-8 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl text-neutral-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-neutral-900"
                   />
                 </div>
@@ -433,9 +541,28 @@ export default function TransactionsWorkspace() {
           page={transactionsResponse?.meta.page ?? page}
           totalPages={transactionsResponse?.meta.totalPages ?? 1}
           total={transactionsResponse?.meta.total ?? 0}
+          showBranch={isOrgLevel}
           onPageChange={setPage}
           onOpenDetail={setDetailTransactionId}
           onOpenReceipt={setReceiptTransactionId}
+        />
+      ) : activeTab === "refunds" ? (
+        <RefundsPanel
+          items={refundsResponse?.data ?? []}
+          summary={refundsResponse?.summary}
+          isLoading={isLoadingRefunds}
+          page={refundsResponse?.meta.page ?? refundPage}
+          totalPages={refundsResponse?.meta.totalPages ?? 1}
+          total={refundsResponse?.meta.total ?? 0}
+          selectedStatus={refundStatus}
+          canApproveRefund={canApproveRefund}
+          showBranch={isOrgLevel}
+          onStatusSelect={(nextStatus) => {
+            setRefundStatus(nextStatus);
+            setRefundPage(1);
+          }}
+          onPageChange={setRefundPage}
+          onOpenTransactionDetail={setDetailTransactionId}
         />
       ) : activeTab === "report" ? (
         <SalesReportPanel report={salesReport} isLoading={isLoadingReport} />

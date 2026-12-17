@@ -15,7 +15,6 @@ import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import {
   useAddPayment,
   useCancelTransaction,
-  useCreateRefund,
   useTransactionDetail,
   useUpdatePaymentStatus,
   useUpdateRefundStatus,
@@ -25,11 +24,11 @@ import {
   PAYMENT_STATUS_META,
   PaymentMethod,
   REFUND_STATUS_META,
-  RefundMethod,
   TRANSACTION_STATUS_META,
   formatDateTime,
   formatRupiah,
 } from "@/types/transactionTypes";
+import RefundRequestModal from "./RefundRequestModal";
 
 interface TransactionDetailModalProps {
   transactionId: string | null;
@@ -49,7 +48,6 @@ export default function TransactionDetailModal({
   const addPaymentMutation = useAddPayment();
   const updatePaymentMutation = useUpdatePaymentStatus();
   const cancelMutation = useCancelTransaction();
-  const createRefundMutation = useCreateRefund();
   const updateRefundMutation = useUpdateRefundStatus();
 
   const [showAddPayment, setShowAddPayment] = useState(false);
@@ -61,11 +59,7 @@ export default function TransactionDetailModal({
   const [voidReason, setVoidReason] = useState("");
   const [restoreStock, setRestoreStock] = useState(true);
 
-  const [showRefundForm, setShowRefundForm] = useState(false);
-  const [refundAmount, setRefundAmount] = useState("");
-  const [refundMethod, setRefundMethod] = useState<RefundMethod>("CASH");
-  const [refundReason, setRefundReason] = useState("");
-  const [autoCompleteRefund, setAutoCompleteRefund] = useState(true);
+  const [showRefundModal, setShowRefundModal] = useState(false);
 
   const remainingToPay = tx
     ? Math.max(0, Number(tx.totalAmount) - Number(tx.paidAmount))
@@ -124,34 +118,13 @@ export default function TransactionDetailModal({
     setShowVoidForm(false);
   };
 
-  const refundExceeded =
-    Boolean(refundAmount) && Number(refundAmount) > maxRefundable;
-
-  const handleCreateRefund = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!tx || !refundAmount || refundExceeded || Number(refundAmount) <= 0) {
-      return;
-    }
-    await createRefundMutation.mutateAsync({
-      transactionId: tx.id,
-      payload: {
-        amount: Number(refundAmount),
-        method: refundMethod,
-        reason: refundReason.trim() || undefined,
-        autoComplete: canApproveRefund ? autoCompleteRefund : false,
-      },
-    });
-    setRefundAmount("");
-    setRefundReason("");
-    setShowRefundForm(false);
-  };
-
   return (
-    <BaseModal
-      isOpen={Boolean(transactionId)}
-      onClose={onClose}
-      title={tx ? `Detail ${tx.transactionNumber}` : "Detail Transaksi"}
-    >
+    <>
+      <BaseModal
+        isOpen={Boolean(transactionId) && !showRefundModal}
+        onClose={onClose}
+        title={tx ? `Detail ${tx.transactionNumber}` : "Detail Transaksi"}
+      >
       {isLoading || !tx ? (
         <div className="py-12 text-center text-xs text-slate-400">
           Memuat detail transaksi...
@@ -365,13 +338,13 @@ export default function TransactionDetailModal({
                 onSubmit={handleAddPayment}
                 className="p-3 bg-slate-50 border-t border-slate-100 space-y-2"
               >
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 items-center gap-2">
                   <select
                     value={payMethod}
                     onChange={(e) =>
                       setPayMethod(e.target.value as PaymentMethod)
                     }
-                    className="px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
+                    className="h-9 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-neutral-900 focus:outline-none focus:border-neutral-900"
                   >
                     <option value="CASH">Tunai</option>
                     <option value="QRIS">QRIS</option>
@@ -416,185 +389,112 @@ export default function TransactionDetailModal({
 
           {(tx.refunds.length > 0 || canCreateRefund) && (
             <div className="border border-slate-200/80 rounded-xl overflow-hidden">
-              <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between gap-2">
                 <span className="font-bold text-neutral-800">
                   Refund ({tx.refunds.length})
                 </span>
                 {canCreateRefund && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setRefundAmount(String(Math.round(maxRefundable)));
-                      setShowRefundForm((prev) => !prev);
-                    }}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-neutral-900 hover:underline cursor-pointer"
+                    onClick={() => setShowRefundModal(true)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#222222] hover:bg-black text-white text-[11px] font-semibold transition-colors cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-3 h-3" />
                     <span>Ajukan Refund</span>
                   </button>
                 )}
               </div>
 
-              {tx.refunds.length > 0 && (
+              {tx.refunds.length === 0 ? (
+                <p className="p-3 text-slate-400 text-center text-[11px]">
+                  Belum ada pengajuan refund untuk transaksi ini
+                </p>
+              ) : (
                 <div className="divide-y divide-slate-100">
                   {tx.refunds.map((r) => (
                     <div
                       key={r.id}
-                      className="px-3.5 py-2.5 flex items-center justify-between gap-2"
+                      className="px-3.5 py-3 flex flex-col gap-2"
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-neutral-900">
-                            {r.refundNumber}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold ${REFUND_STATUS_META[r.status].className}`}
-                          >
-                            {REFUND_STATUS_META[r.status].label}
-                          </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold text-neutral-900 whitespace-nowrap">
+                              {r.refundNumber}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-md border text-[10px] font-semibold whitespace-nowrap ${REFUND_STATUS_META[r.status].className}`}
+                            >
+                              {REFUND_STATUS_META[r.status].label}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5 break-words">
+                            {PAYMENT_METHOD_LABEL[r.method]}
+                            {r.reason ? ` • ${r.reason}` : ""}
+                          </p>
+                          {(r.createdAt || r.processedAt) && (
+                            <p className="text-[10px] text-slate-400 mt-0.5">
+                              {r.processedAt
+                                ? `Diproses: ${formatDateTime(r.processedAt)}`
+                                : `Diajukan: ${formatDateTime(r.createdAt!)}`}
+                            </p>
+                          )}
                         </div>
-                        <p className="text-[10px] text-slate-500 mt-0.5">
-                          {PAYMENT_METHOD_LABEL[r.method]}
-                          {r.reason ? ` • ${r.reason}` : ""}
-                        </p>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-neutral-900">
+                        <span className="font-bold text-neutral-900 whitespace-nowrap shrink-0">
                           {formatRupiah(r.amount)}
                         </span>
-                        {canApproveRefund &&
-                          (r.status === "PENDING" ||
-                            r.status === "APPROVED") && (
-                            <div className="flex items-center gap-1">
-                              {r.status === "PENDING" && (
-                                <button
-                                  type="button"
-                                  disabled={updateRefundMutation.isPending}
-                                  onClick={() =>
-                                    updateRefundMutation.mutate({
-                                      refundId: r.id,
-                                      payload: { status: "APPROVED" },
-                                    })
-                                  }
-                                  className="px-2 py-1 rounded-md bg-blue-50 text-blue-700 text-[10px] font-semibold hover:bg-blue-100 cursor-pointer"
-                                >
-                                  Setujui
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                disabled={updateRefundMutation.isPending}
-                                onClick={() =>
-                                  updateRefundMutation.mutate({
-                                    refundId: r.id,
-                                    payload: { status: "COMPLETED" },
-                                  })
-                                }
-                                className="px-2 py-1 rounded-md bg-emerald-600 text-white text-[10px] font-semibold hover:bg-emerald-700 cursor-pointer"
-                              >
-                                Selesaikan
-                              </button>
-                              <button
-                                type="button"
-                                disabled={updateRefundMutation.isPending}
-                                onClick={() =>
-                                  updateRefundMutation.mutate({
-                                    refundId: r.id,
-                                    payload: { status: "REJECTED" },
-                                  })
-                                }
-                                className="px-2 py-1 rounded-md bg-rose-50 text-rose-700 text-[10px] font-semibold hover:bg-rose-100 cursor-pointer"
-                              >
-                                Tolak
-                              </button>
-                            </div>
-                          )}
                       </div>
+
+                      {canApproveRefund &&
+                        (r.status === "PENDING" || r.status === "APPROVED") && (
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                            {r.status === "PENDING" && (
+                              <button
+                                type="button"
+                                disabled={updateRefundMutation.isPending}
+                                onClick={() =>
+                                  updateRefundMutation.mutate({
+                                    refundId: r.id,
+                                    payload: { status: "APPROVED" },
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-semibold hover:bg-blue-100 disabled:opacity-50 cursor-pointer"
+                              >
+                                Setujui
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={updateRefundMutation.isPending}
+                              onClick={() =>
+                                updateRefundMutation.mutate({
+                                  refundId: r.id,
+                                  payload: { status: "COMPLETED" },
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                            >
+                              Selesaikan
+                            </button>
+                            <button
+                              type="button"
+                              disabled={updateRefundMutation.isPending}
+                              onClick={() =>
+                                updateRefundMutation.mutate({
+                                  refundId: r.id,
+                                  payload: { status: "REJECTED" },
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-semibold hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                            >
+                              Tolak
+                            </button>
+                          </div>
+                        )}
                     </div>
                   ))}
                 </div>
-              )}
-
-              {showRefundForm && canCreateRefund && (
-                <form
-                  onSubmit={handleCreateRefund}
-                  className="p-3 bg-slate-50 border-t border-slate-100 space-y-2"
-                >
-                  <p className="text-[11px] text-slate-500">
-                    Maksimal refund:{" "}
-                    <span className="font-bold text-neutral-900">
-                      {formatRupiah(maxRefundable)}
-                    </span>
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <CurrencyInput
-                      size="sm"
-                      required
-                      value={refundAmount}
-                      onChange={setRefundAmount}
-                      placeholder="0"
-                    />
-                    <select
-                      value={refundMethod}
-                      onChange={(e) =>
-                        setRefundMethod(e.target.value as RefundMethod)
-                      }
-                      className="px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
-                    >
-                      <option value="CASH">Tunai</option>
-                      <option value="QRIS">QRIS</option>
-                      <option value="TRANSFER">Transfer</option>
-                    </select>
-                  </div>
-                  <input
-                    type="text"
-                    value={refundReason}
-                    onChange={(e) => setRefundReason(e.target.value)}
-                    placeholder="Alasan refund..."
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
-                  />
-                  {canApproveRefund && (
-                    <label className="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={autoCompleteRefund}
-                        onChange={(e) =>
-                          setAutoCompleteRefund(e.target.checked)
-                        }
-                      />
-                      <span>Langsung selesaikan refund</span>
-                    </label>
-                  )}
-                  {refundExceeded && (
-                    <p className="text-[11px] text-rose-600 font-medium">
-                      Nominal melebihi batas maksimal refund.
-                    </p>
-                  )}
-                  <div className="flex justify-end gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowRefundForm(false)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 cursor-pointer"
-                    >
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={
-                        createRefundMutation.isPending ||
-                        refundExceeded ||
-                        Number(refundAmount) <= 0
-                      }
-                      className="px-3 py-1.5 rounded-lg bg-[#222222] text-white font-semibold cursor-pointer inline-flex items-center gap-1 disabled:opacity-40"
-                    >
-                      {createRefundMutation.isPending && (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      )}
-                      <span>Proses Refund</span>
-                    </button>
-                  </div>
-                </form>
               )}
             </div>
           )}
@@ -671,6 +571,16 @@ export default function TransactionDetailModal({
           </div>
         </div>
       )}
-    </BaseModal>
+      </BaseModal>
+
+      <RefundRequestModal
+        isOpen={Boolean(transactionId) && showRefundModal}
+        transaction={tx ?? null}
+        maxRefundable={maxRefundable}
+        reservedRefundAmount={reservedRefundAmount}
+        canApproveRefund={canApproveRefund}
+        onClose={() => setShowRefundModal(false)}
+      />
+    </>
   );
 }

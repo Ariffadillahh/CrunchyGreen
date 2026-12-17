@@ -38,13 +38,13 @@ export default function CurrencyInput({
 
   const sizeClasses =
     size === "sm"
-      ? "pl-9 pr-3 py-1.5 text-xs rounded-lg bg-white"
+      ? "h-9 pl-9 pr-3 py-2 text-xs rounded-lg bg-white"
       : "pl-10 pr-4 py-2.5 text-sm rounded-xl bg-slate-50 focus:bg-white";
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative flex items-center ${className}`}>
       <span
-        className={`absolute top-1/2 -translate-y-1/2 font-bold text-slate-400 pointer-events-none select-none ${
+        className={`absolute top-1/2 -translate-y-1/2 font-bold text-slate-400 pointer-events-none select-none leading-none ${
           size === "sm" ? "left-3 text-[11px]" : "left-3.5 text-xs"
         }`}
       >

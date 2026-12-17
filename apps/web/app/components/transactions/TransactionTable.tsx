@@ -9,14 +9,59 @@ import {
   FileSearch,
   Clock,
   Store,
+  RotateCcw,
 } from "lucide-react";
 import {
   PAYMENT_METHOD_LABEL,
+  RefundRecord,
   TRANSACTION_STATUS_META,
   TransactionListItem,
+  TransactionStatus,
   formatDateTime,
   formatRupiah,
 } from "@/types/transactionTypes";
+
+function getRefundIndicator(
+  refunds: RefundRecord[] | undefined,
+  txStatus: TransactionStatus,
+): { label: string; className: string } | null {
+  if (!refunds || refunds.length === 0) return null;
+
+  const pendingCount = refunds.filter((r) => r.status === "PENDING").length;
+  if (pendingCount > 0) {
+    return {
+      label:
+        pendingCount > 1
+          ? `Refund Menunggu (${pendingCount})`
+          : "Refund Menunggu",
+      className: "bg-amber-50 text-amber-700 border-amber-200",
+    };
+  }
+
+  const approvedCount = refunds.filter((r) => r.status === "APPROVED").length;
+  if (approvedCount > 0) {
+    return {
+      label:
+        approvedCount > 1
+          ? `Refund Disetujui (${approvedCount})`
+          : "Refund Disetujui",
+      className: "bg-blue-50 text-blue-700 border-blue-200",
+    };
+  }
+
+  if (
+    txStatus !== "REFUNDED" &&
+    txStatus !== "PARTIALLY_REFUNDED" &&
+    refunds.some((r) => r.status === "REJECTED")
+  ) {
+    return {
+      label: "Refund Ditolak",
+      className: "bg-rose-50 text-rose-700 border-rose-200",
+    };
+  }
+
+  return null;
+}
 
 interface TransactionTableProps {
   items: TransactionListItem[];
@@ -96,6 +141,7 @@ export default function TransactionTable({
       <div className="grid grid-cols-1 gap-3 md:hidden">
         {items.map((tx, idx) => {
           const statusMeta = TRANSACTION_STATUS_META[tx.status];
+          const refundBadge = getRefundIndicator(tx.refunds, tx.status);
           const uniqueMethods = Array.from(
             new Set(tx.payments.map((p) => p.method)),
           );
@@ -125,11 +171,21 @@ export default function TransactionTable({
                   </div>
                 </div>
 
-                <span
-                  className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-[10px] font-semibold whitespace-nowrap shrink-0 ${statusMeta.className}`}
-                >
-                  {statusMeta.label}
-                </span>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-[10px] font-semibold whitespace-nowrap ${statusMeta.className}`}
+                  >
+                    {statusMeta.label}
+                  </span>
+                  {refundBadge && (
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold whitespace-nowrap ${refundBadge.className}`}
+                    >
+                      <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                      <span>{refundBadge.label}</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Body Card */}
@@ -225,7 +281,22 @@ export default function TransactionTable({
                 className="hover:bg-slate-50/80 transition-colors duration-150 animate-in fade-in whitespace-nowrap"
               >
                 <td className="py-3.5 px-4 font-bold text-neutral-900">
-                  {tx.transactionNumber}
+                  <p>{tx.transactionNumber}</p>
+                  {(() => {
+                    const refundBadge = getRefundIndicator(
+                      tx.refunds,
+                      tx.status,
+                    );
+                    if (!refundBadge) return null;
+                    return (
+                      <span
+                        className={`mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${refundBadge.className}`}
+                      >
+                        <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                        <span>{refundBadge.label}</span>
+                      </span>
+                    );
+                  })()}
                 </td>
                 {showBranch && (
                   <td className="py-3.5 px-4 font-semibold text-neutral-800">
@@ -290,6 +361,7 @@ export default function TransactionTable({
           <tbody className="divide-y divide-slate-100 text-xs">
             {items.map((tx, idx) => {
               const statusMeta = TRANSACTION_STATUS_META[tx.status];
+              const refundBadge = getRefundIndicator(tx.refunds, tx.status);
               const uniqueMethods = Array.from(
                 new Set(tx.payments.map((p) => p.method)),
               );
@@ -369,11 +441,21 @@ export default function TransactionTable({
                     )}
                   </td>
                   <td className="py-3.5 px-4">
-                    <span
-                      className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusMeta.className}`}
-                    >
-                      {statusMeta.label}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                      <span
+                        className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-[11px] font-semibold ${statusMeta.className}`}
+                      >
+                        {statusMeta.label}
+                      </span>
+                      {refundBadge && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${refundBadge.className}`}
+                        >
+                          <RotateCcw className="w-2.5 h-2.5 shrink-0" />
+                          <span>{refundBadge.label}</span>
+                        </span>
+                      )}
+                    </div>
                   </td>
                   <td className="py-3.5 px-4">
                     <div className="flex items-center justify-end gap-1.5">

@@ -2,6 +2,7 @@ import { Response, NextFunction } from "express";
 import { AuthenticatedRequest } from "../middlewares/authMiddleware.js";
 import * as transactionService from "../services/transaction.service.js";
 import {
+  GetRefundsQueryDTO,
   GetSalesReportQueryDTO,
   GetTransactionsQueryDTO,
 } from "../schema/transaction.schema.js";
@@ -56,6 +57,20 @@ export const getTransactions = async (
   try {
     const query = req.query as unknown as GetTransactionsQueryDTO;
     const result = await transactionService.getTransactions(req.user, query);
+    res.json({ success: true, ...result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const getRefunds = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const query = req.query as unknown as GetRefundsQueryDTO;
+    const result = await transactionService.getRefunds(req.user, query);
     res.json({ success: true, ...result });
   } catch (err) {
     next(err);

@@ -586,6 +586,8 @@ export const transactionPaths = {
                     properties: {
                       date: { type: "string", nullable: true },
                       channel: { type: "string", maxLength: 50, nullable: true },
+                      salesChannelId: { type: "string", format: "uuid", nullable: true },
+                      salesChannelCode: { type: "string", maxLength: 50, nullable: true },
                       items: {
                         type: "array",
                         minItems: 1,
