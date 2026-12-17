@@ -354,6 +354,20 @@ export interface SalesReportData {
     quantity: number;
     revenue: number;
   }>;
+  byDiscount?: Array<{
+    name: string;
+    type: "DISCOUNT" | "VOUCHER";
+    discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+    discountValue?: number | null;
+    count: number;
+    totalAmount: number;
+  }>;
+  byTax?: Array<{
+    name: string;
+    rate: number;
+    count: number;
+    totalAmount: number;
+  }>;
 }
 
 export interface CreateTransactionPayload {

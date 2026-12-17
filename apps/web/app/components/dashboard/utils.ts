@@ -86,6 +86,8 @@ export const EMPTY_REPORT: SalesReportData = {
   byChannel: [],
   dailyTrend: [],
   topProducts: [],
+  byDiscount: [],
+  byTax: [],
 };
 
 interface JsPdfWithAutoTable {
@@ -104,6 +106,8 @@ export interface ExportContext {
     count: number;
     orderShare?: number;
     revenue: number;
+    refunded?: number;
+    netSales?: number;
     revenueShare?: number;
     averageOrderValue?: number;
   }>;
@@ -114,6 +118,20 @@ export interface ExportContext {
     quantity: number;
     revenue: number;
     share?: number;
+  }>;
+  byDiscount?: Array<{
+    name: string;
+    type: "DISCOUNT" | "VOUCHER";
+    discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+    discountValue?: number | null;
+    count: number;
+    totalAmount: number;
+  }>;
+  byTax?: Array<{
+    name: string;
+    rate: number;
+    count: number;
+    totalAmount: number;
   }>;
 }
 
@@ -133,9 +151,17 @@ function buildExportSheets(ctx: ExportContext) {
       ["Cabang", ctx.branchLabel],
       ["Kanal Pesanan", ctx.channelLabel],
       ["Total Penjualan Kotor", Number(ctx.summary?.grossSales ?? 0)],
+      ["Total Diskon", Number(ctx.summary?.totalDiscount ?? 0)],
       ["Total Pendapatan", Number(ctx.summary?.totalRevenue ?? 0)],
+      [
+        `Total Refund (${Number(ctx.summary?.refundedTransactions ?? 0)} trx)`,
+        Number(ctx.summary?.totalRefunded ?? 0),
+      ],
       ["Penjualan Bersih", Number(ctx.summary?.netSales ?? 0)],
       ["Total Transaksi", Number(ctx.summary?.totalTransactions ?? 0)],
+      ["Transaksi Selesai", Number(ctx.summary?.completedTransactions ?? 0)],
+      ["Transaksi Pending", Number(ctx.summary?.pendingTransactions ?? 0)],
+      ["Transaksi Dibatalkan", Number(ctx.summary?.cancelledTransactions ?? 0)],
       [
         "Rata-rata Nilai Order",
         Math.round(Number(ctx.summary?.averageOrderValue ?? 0)),
@@ -149,12 +175,16 @@ function buildExportSheets(ctx: ExportContext) {
         "Pesanan",
         "Porsi Pesanan %",
         "Pendapatan",
+        "Refund",
+        "Penjualan Bersih",
         "Porsi Pendapatan %",
         "Rata-rata Order",
       ],
       ...ctx.channels.map((ch) => {
         const count = Number(ch.count ?? 0);
         const revenue = Number(ch.revenue ?? 0);
+        const refunded = Number(ch.refunded ?? 0);
+        const netSales = Number(ch.netSales ?? revenue - refunded);
         const orderShare =
           typeof ch.orderShare === "number"
             ? ch.orderShare
@@ -180,6 +210,8 @@ function buildExportSheets(ctx: ExportContext) {
           count,
           Number(orderShare.toFixed(1)),
           revenue,
+          refunded,
+          netSales,
           Number(revenueShare.toFixed(1)),
           Math.round(aov),
         ];
@@ -195,6 +227,23 @@ function buildExportSheets(ctx: ExportContext) {
         Number(p.revenue ?? 0),
         Number(Number(p.share ?? 0).toFixed(1)),
       ]),
+    ],
+    diskon: [
+      ["Nama Diskon / Voucher", "Tipe", "Nilai Potongan", "Jumlah Pemakaian"],
+      ...(ctx.byDiscount ?? []).map((d) => {
+        const valueLabel =
+          d.discountValue != null && d.discountType
+            ? d.discountType === "PERCENTAGE"
+              ? `${d.discountValue}%`
+              : idr(d.discountValue)
+            : "-";
+        return [
+          d.name,
+          d.type === "VOUCHER" ? "Voucher" : "Diskon",
+          valueLabel,
+          Number(d.count ?? 0),
+        ];
+      }),
     ],
   };
 }
@@ -233,14 +282,54 @@ export async function exportDashboardPdf(ctx: ExportContext): Promise<void> {
     y = (finalY ?? y) + 8;
   };
 
+  const currencyRingkasanLabels = new Set([
+    "Total Penjualan Kotor",
+    "Total Diskon",
+    "Total Pendapatan",
+    "Penjualan Bersih",
+    "Rata-rata Nilai Order",
+  ]);
+
   appendTable(
     ["Metrik", "Nilai"],
-    sheets.ringkasan.map(([a, b]) => [
-      a,
-      typeof b === "number" ? nf.format(b) : b,
+    sheets.ringkasan.map(([a, b]) => {
+      if (typeof b !== "number") return [a, b];
+      const label = String(a);
+      const isCurrency =
+        currencyRingkasanLabels.has(label) || label.startsWith("Total Refund");
+      return [a, isCurrency ? idr(b) : nf.format(b)];
+    }),
+  );
+
+  appendTable(
+    sheets.kanal_pesanan[0],
+    sheets.kanal_pesanan.slice(1).map((row) => [
+      row[0],
+      row[1],
+      nf.format(Number(row[2] ?? 0)),
+      `${row[3]}%`,
+      idr(Number(row[4] ?? 0)),
+      idr(Number(row[5] ?? 0)),
+      idr(Number(row[6] ?? 0)),
+      `${row[7]}%`,
+      idr(Number(row[8] ?? 0)),
     ]),
   );
-  appendTable(sheets.kanal_pesanan[0], sheets.kanal_pesanan.slice(1));
-  appendTable(sheets.produk[0], sheets.produk.slice(1));
+
+  appendTable(
+    sheets.produk[0],
+    sheets.produk.slice(1).map((row) => [
+      row[0],
+      row[1],
+      row[2],
+      nf.format(Number(row[3] ?? 0)),
+      idr(Number(row[4] ?? 0)),
+      `${row[5]}%`,
+    ]),
+  );
+
+  if (sheets.diskon.length > 1) {
+    appendTable(sheets.diskon[0], sheets.diskon.slice(1));
+  }
   doc.save(`laporan-crunchygreen-${ctx.from}_${ctx.to}.pdf`);
 }

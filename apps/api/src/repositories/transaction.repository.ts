@@ -239,6 +239,8 @@ export const findTransactionsForReport = (
     include: {
       branch: { select: { id: true, name: true, code: true } },
       salesChannel: { select: { id: true, name: true, code: true } },
+      discount: { select: { type: true, value: true } },
+      voucher: { select: { type: true, value: true } },
       items: {
         select: {
           productId: true,

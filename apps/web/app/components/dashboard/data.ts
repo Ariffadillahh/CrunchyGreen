@@ -66,6 +66,22 @@ export interface TopProductItem {
   revenue: number;
 }
 
+export type DiscountReportItem = {
+  name: string;
+  type: "DISCOUNT" | "VOUCHER";
+  discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+  discountValue?: number | null;
+  count: number;
+  totalAmount: number;
+};
+
+export type TaxReportItem = {
+  name: string;
+  rate: number;
+  count: number;
+  totalAmount: number;
+};
+
 export interface SalesReportData {
   summary: {
     totalTransactions: number;
@@ -86,6 +102,8 @@ export interface SalesReportData {
   byChannel: ChannelReportItem[];
   dailyTrend: DailyTrendItem[];
   topProducts: TopProductItem[];
+  byDiscount: DiscountReportItem[];
+  byTax: TaxReportItem[];
 }
 
 export interface BranchOption {
@@ -127,6 +145,8 @@ interface RawSalesReportPayload {
   byChannel?: ChannelReportItem[];
   dailyTrend?: DailyTrendItem[];
   topProducts?: TopProductItem[];
+  byDiscount?: DiscountReportItem[];
+  byTax?: TaxReportItem[];
 }
 
 export const TODAY = new Date().toISOString().slice(0, 10);
@@ -195,6 +215,8 @@ export async function fetchDashboardReport(params?: {
     byChannel: Array.isArray(payload?.byChannel) ? payload.byChannel : [],
     dailyTrend: Array.isArray(payload?.dailyTrend) ? payload.dailyTrend : [],
     topProducts: Array.isArray(payload?.topProducts) ? payload.topProducts : [],
+    byDiscount: Array.isArray(payload?.byDiscount) ? payload.byDiscount : [],
+    byTax: Array.isArray(payload?.byTax) ? payload.byTax : [],
   };
 }
 
