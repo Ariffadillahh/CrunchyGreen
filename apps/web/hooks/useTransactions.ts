@@ -10,6 +10,7 @@ import {
   CreateTaxPayload,
   CreateTransactionPayload,
   CreateVoucherPayload,
+  GetRefundsParams,
   GetSalesReportParams,
   GetTransactionsParams,
   UpdatePaymentStatusPayload,
@@ -52,6 +53,14 @@ export const useTransactions = (
   return useQuery({
     queryKey: ["transactions", "list", params],
     queryFn: () => transactionService.getTransactions(params),
+    enabled,
+  });
+};
+
+export const useRefunds = (params: GetRefundsParams, enabled = true) => {
+  return useQuery({
+    queryKey: ["transactions", "refunds", params],
+    queryFn: () => transactionService.getRefunds(params),
     enabled,
   });
 };

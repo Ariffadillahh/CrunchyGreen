@@ -231,6 +231,63 @@ export const findRefundById = (organizationId: string, refundId: string) => {
   });
 };
 
+export const findRefundsPaginated = async (
+  where: Prisma.RefundWhereInput,
+  summaryWhere: Prisma.RefundWhereInput,
+  page: number,
+  limit: number,
+) => {
+  const skip = (page - 1) * limit;
+  const [total, items, statusCounts] = await prisma.$transaction([
+    prisma.refund.count({ where }),
+    prisma.refund.findMany({
+      where,
+      include: {
+        transaction: {
+          select: {
+            id: true,
+            transactionNumber: true,
+            status: true,
+            totalAmount: true,
+            createdAt: true,
+            branch: { select: { id: true, name: true, code: true } },
+            createdBy: { select: { id: true, name: true, email: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.refund.groupBy({
+      by: ["status"],
+      where: summaryWhere,
+      orderBy: { status: "asc" },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const summary = {
+    pending: 0,
+    approved: 0,
+    completed: 0,
+    rejected: 0,
+    total: 0,
+  };
+
+  for (const row of statusCounts) {
+    const count =
+      typeof row._count === "object" && row._count ? (row._count._all ?? 0) : 0;
+    summary.total += count;
+    if (row.status === "PENDING") summary.pending = count;
+    if (row.status === "APPROVED") summary.approved = count;
+    if (row.status === "COMPLETED") summary.completed = count;
+    if (row.status === "REJECTED") summary.rejected = count;
+  }
+
+  return { total, items, summary };
+};
+
 export const findTransactionsForReport = (
   where: Prisma.TransactionWhereInput,
 ) => {

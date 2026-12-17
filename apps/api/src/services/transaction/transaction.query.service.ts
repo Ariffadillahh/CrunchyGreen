@@ -1,7 +1,10 @@
 import { Prisma } from "@crunchygreen/database";
 import { AppError } from "../../middlewares/errorHandlerMiddleware.js";
 import * as transactionRepo from "../../repositories/transaction.repository.js";
-import { GetTransactionsQueryDTO } from "../../schema/transaction.schema.js";
+import {
+  GetRefundsQueryDTO,
+  GetTransactionsQueryDTO,
+} from "../../schema/transaction.schema.js";
 import {
   TransactionUserContext,
   buildDateRangeFilter,
@@ -86,6 +89,80 @@ export const getTransactions = async (
       limit,
       totalPages: Math.ceil(total / limit) || 1,
     },
+  };
+};
+
+export const getRefunds = async (
+  user: TransactionUserContext | undefined,
+  query: GetRefundsQueryDTO,
+) => {
+  const access = await resolveUserAccess(user);
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(100, Math.max(1, Number(query.limit) || 15));
+
+  const transactionFilter: Prisma.TransactionWhereInput = {
+    organizationId: access.organizationId,
+  };
+
+  if (access.isOrgAdminOrOwner) {
+    if (query.branchId) {
+      transactionFilter.branchId = query.branchId;
+    }
+  } else {
+    transactionFilter.branchId = await resolveBranchId(access, query.branchId);
+  }
+
+  const baseWhere: Prisma.RefundWhereInput = {
+    transaction: transactionFilter,
+  };
+
+  if (query.method) {
+    baseWhere.method = query.method;
+  }
+
+  const dateFilter = buildDateRangeFilter(query.startDate, query.endDate);
+  if (dateFilter) {
+    baseWhere.createdAt = dateFilter;
+  }
+
+  if (query.search && query.search.trim() !== "") {
+    const keyword = query.search.trim();
+    baseWhere.OR = [
+      { refundNumber: { contains: keyword, mode: "insensitive" } },
+      { reason: { contains: keyword, mode: "insensitive" } },
+      {
+        transaction: {
+          transactionNumber: { contains: keyword, mode: "insensitive" },
+        },
+      },
+      {
+        transaction: {
+          createdBy: { name: { contains: keyword, mode: "insensitive" } },
+        },
+      },
+    ];
+  }
+
+  const where: Prisma.RefundWhereInput = query.status
+    ? { ...baseWhere, status: query.status }
+    : baseWhere;
+
+  const { total, items, summary } = await transactionRepo.findRefundsPaginated(
+    where,
+    baseWhere,
+    page,
+    limit,
+  );
+
+  return {
+    data: items,
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit) || 1,
+    },
+    summary,
   };
 };
 

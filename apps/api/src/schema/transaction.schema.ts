@@ -82,6 +82,17 @@ export interface GetTransactionsQueryDTO {
   createdById?: string;
 }
 
+export interface GetRefundsQueryDTO {
+  page?: string;
+  limit?: string;
+  search?: string;
+  status?: RefundStatus;
+  method?: RefundMethod;
+  branchId?: string;
+  startDate?: string;
+  endDate?: string;
+}
+
 export interface GetSalesReportQueryDTO {
   branchId?: string;
   salesChannelId?: string;

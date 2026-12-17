@@ -149,6 +149,13 @@ transactionRouter.get(
   TransactionController.getSalesReport,
 );
 
+transactionRouter.get(
+  "/refunds",
+  authenticate,
+  requireBranchRole(BranchRole.BRANCH_MANAGER, BranchRole.CASHIER),
+  TransactionController.getRefunds,
+);
+
 transactionRouter.patch(
   "/refunds/:refundId",
   authenticate,
