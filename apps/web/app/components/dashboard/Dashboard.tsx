@@ -37,7 +37,13 @@ import {
   idr,
   nf,
 } from "./utils";
-import { Card, ChannelBadge, Kpi, Table } from "./DashboardWidgets";
+import {
+  Card,
+  ChannelBadge,
+  Kpi,
+  RollingNumber,
+  Table,
+} from "./DashboardWidgets";
 import {
   ChannelOrderChart,
   ChannelPieChart,
@@ -385,50 +391,65 @@ export default function Dashboard({
     <div key={0} className="space-y-5">
       <div className={`${grid} grid-cols-2 lg:grid-cols-4`}>
         <Kpi
-          l="Total Penjualan Kotor"
-          value={reportData.summary.grossSales}
-          formatter={idr}
-          loading={loading}
-        />
-        <Kpi
           l="Total Pendapatan"
           value={reportData.summary.totalRevenue}
           formatter={idr}
           loading={loading}
+          desc="Total tagihan setelah diskon, voucher, dan pajak (sebelum refund)"
         />
+
+        <Kpi
+          l="Total Penjualan Kotor"
+          value={reportData.summary.grossSales}
+          formatter={idr}
+          loading={loading}
+          desc="Total harga produk × kuantitas (selain CANCELLED)"
+        />
+
         <Kpi
           l="Penjualan Bersih"
           value={reportData.summary.netSales}
           formatter={idr}
           loading={loading}
+          desc="Total pendapatan setelah dikurangi refund"
         />
+
         <Kpi
           l="Total Transaksi"
           value={reportData.summary.totalTransactions}
           loading={loading}
+          desc="Jumlah seluruh transaksi dari semua status"
         />
+
         <Kpi
           l="Rata-rata Nilai Order"
           value={reportData.summary.averageOrderValue}
           formatter={idr}
           loading={loading}
+          desc="Rata-rata pendapatan per transaksi aktif (selain CANCELLED)"
         />
+
         <Kpi
           l="Produk Terjual"
           value={reportData.summary.totalItemsSold}
           loading={loading}
+          desc="Total kuantitas produk terjual (selain CANCELLED)"
         />
+
         <Kpi
           l={`Total Refund (${reportData.summary.refundedTransactions} trx)`}
           value={reportData.summary.totalRefunded}
           formatter={idr}
           loading={loading}
+          desc="Total dana yang dikembalikan kepada pelanggan (status COMPLETED)"
         />
+
         <Kpi
           l="Total Diskon"
           value={reportData.summary.totalDiscount}
           formatter={idr}
           loading={loading}
+          desc="Total potongan harga dari diskon produk dan voucher"
         />
       </div>
       <div className={`${grid} lg:grid-cols-12`}>
@@ -535,6 +556,7 @@ export default function Dashboard({
           l="Total Transaksi"
           value={reportData.summary.totalTransactions}
           loading={loading}
+          desc="Semua status transaksi"
         />
         <Kpi
           l="Selesai"
@@ -556,24 +578,28 @@ export default function Dashboard({
           value={reportData.summary.totalRefunded}
           formatter={idr}
           loading={loading}
+          desc="Total dana refund COMPLETED"
         />
         <Kpi
           l="Total Diskon"
           value={reportData.summary.totalDiscount}
           formatter={idr}
           loading={loading}
+          desc="Potongan diskon + voucher"
         />
         <Kpi
           l="Rata-rata Nilai Order"
           value={reportData.summary.averageOrderValue}
           formatter={idr}
           loading={loading}
+          desc="Total Pendapatan ÷ transaksi aktif"
         />
         <Kpi
           l="Penjualan Bersih"
           value={reportData.summary.netSales}
           formatter={idr}
           loading={loading}
+          desc="Total Pendapatan − Total Refund"
         />
       </div>
       <div className={`${grid} lg:grid-cols-12`}>
@@ -616,7 +642,8 @@ export default function Dashboard({
                 l: "Nilai Potongan",
                 n: true,
                 f: (_v, row) => {
-                  if (row.discountValue == null || !row.discountType) return "-";
+                  if (row.discountValue == null || !row.discountType)
+                    return "-";
                   return row.discountType === "PERCENTAGE"
                     ? `${Number(row.discountValue)}%`
                     : idr(Number(row.discountValue));
@@ -746,7 +773,15 @@ export default function Dashboard({
           </div>
           <p className="text-xs text-zinc-500">
             Pendapatan per channel dan analitik kanal pesanan langsung dari data
-            transaksi ({nf.format(reportData.summary.totalTransactions)}{" "}
+            transaksi (
+            {loading ? (
+              <span className="inline-block h-3 w-8 animate-pulse rounded bg-zinc-200 align-middle" />
+            ) : (
+              <RollingNumber
+                value={reportData.summary.totalTransactions}
+                formatter={(n) => nf.format(Math.round(n))}
+              />
+            )}{" "}
             transaksi).
           </p>
           {errorMsg && (
