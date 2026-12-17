@@ -175,8 +175,8 @@ export default function FinancialSummaryServiceView({
     const text = [
       `RINGKASAN KEUANGAN EKSEKUTIF (${metrics.period})`,
       `• Pendapatan: ${formatRupiah(metrics.total_revenue)}`,
-      `• Refund / Pengeluaran: ${formatRupiah(metrics.total_expense)}`,
-      `• Laba Bersih: ${formatRupiah(metrics.net_profit)}`,
+      `• Total Refund: ${formatRupiah(metrics.total_expense)}`,
+      `• Penjualan Bersih: ${formatRupiah(metrics.net_profit)}`,
       `• Produk Terlaris (${metrics.period}): ${metrics.best_selling_product}`,
       `• Metode Pembayaran Dominan: ${metrics.top_payment_method}`,
       "",
@@ -347,7 +347,7 @@ export default function FinancialSummaryServiceView({
               <div className="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200/70 space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-rose-700">
                   <TrendingDown className="w-3 h-3" />
-                  Refund / Beban
+                  Total Refund
                 </span>
                 <p className="text-xs font-bold text-neutral-900 truncate">
                   {formatRupiah(result.metrics.total_expense)}
@@ -357,7 +357,7 @@ export default function FinancialSummaryServiceView({
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-0.5">
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
                   <Wallet className="w-3 h-3" />
-                  Laba Bersih
+                  Penjualan Bersih
                 </span>
                 <p
                   className={`text-xs font-bold truncate ${
