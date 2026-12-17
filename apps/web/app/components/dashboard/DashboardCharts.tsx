@@ -323,3 +323,136 @@ export function DailyTransactionsLineChart({
     </ChartContainer>
   );
 }
+
+const STATUS_COLORS: Record<string, string> = {
+  Selesai: "#18181b",
+  Pending: "#a1a1aa",
+  Dibatalkan: "#e4e4e7",
+  Refund: "#ef4444",
+};
+
+export function TransactionStatusPieChart({
+  completed,
+  pending,
+  cancelled,
+  refunded,
+  loading,
+}: {
+  completed: number;
+  pending: number;
+  cancelled: number;
+  refunded: number;
+  loading: boolean;
+}) {
+  const statusData = [
+    { name: "Selesai", value: completed },
+    { name: "Pending", value: pending },
+    { name: "Dibatalkan", value: cancelled },
+    { name: "Refund", value: refunded },
+  ].filter((item) => item.value > 0);
+
+  if (!loading && statusData.length === 0) {
+    return (
+      <div className="flex h-[260px] items-center justify-center text-xs text-zinc-400">
+        Belum ada data status transaksi
+      </div>
+    );
+  }
+
+  return (
+    <ChartContainer loading={loading}>
+      <PieChart>
+        <Pie
+          data={statusData}
+          dataKey="value"
+          nameKey="name"
+          innerRadius={52}
+          outerRadius={82}
+          paddingAngle={2}
+        >
+          {statusData.map((entry) => (
+            <Cell
+              key={entry.name}
+              fill={STATUS_COLORS[entry.name] ?? "#71717a"}
+            />
+          ))}
+        </Pie>
+        <Tooltip
+          formatter={(v: ValueType | undefined) => `${nf.format(toNumber(v))} trx`}
+          contentStyle={tooltipStyle}
+        />
+        <Legend {...legend} />
+      </PieChart>
+    </ChartContainer>
+  );
+}
+
+export function DiscountUsageBarChart({
+  data,
+  loading,
+}: {
+  data: Array<{
+    name: string;
+    type: "DISCOUNT" | "VOUCHER";
+    discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+    discountValue?: number | null;
+    count: number;
+    totalAmount: number;
+  }>;
+  loading: boolean;
+}) {
+  const visibleData = data.slice(0, 6);
+
+  if (!loading && visibleData.length === 0) {
+    return (
+      <div className="flex h-[260px] items-center justify-center text-xs text-zinc-400">
+        Belum ada diskon atau voucher yang digunakan pada periode ini
+      </div>
+    );
+  }
+
+  return (
+    <ChartContainer loading={loading}>
+      <BarChart data={visibleData} layout="vertical" margin={{ left: 24 }}>
+        <CartesianGrid stroke="#f4f4f5" horizontal={false} />
+        <XAxis type="number" {...ax} tickFormatter={short} />
+        <YAxis type="category" dataKey="name" {...ax} width={115} />
+        <Tooltip
+          cursor={{ fill: "#f4f4f5" }}
+          formatter={(
+            v: ValueType | undefined,
+            _name: unknown,
+            item: {
+              payload?: {
+                count?: number;
+                discountType?: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+                discountValue?: number | null;
+              };
+            },
+          ) => {
+            const p = item?.payload;
+            const rateLabel =
+              p?.discountValue != null && p?.discountType
+                ? p.discountType === "PERCENTAGE"
+                  ? ` • ${p.discountValue}%`
+                  : ` • ${idr(p.discountValue)}`
+                : "";
+            return [
+              `${idr(toNumber(v))} (${p?.count ?? 0}x dipakai${rateLabel})`,
+              "Total Potongan",
+            ];
+          }}
+          contentStyle={tooltipStyle}
+        />
+        <Bar dataKey="totalAmount" name="Total Potongan" radius={[0, 6, 6, 0]}>
+          {visibleData.map((entry, idx) => (
+            <Cell
+              key={`${entry.type}-${entry.name}`}
+              fill={SOFT_PALETTE[idx % SOFT_PALETTE.length]}
+            />
+          ))}
+        </Bar>
+      </BarChart>
+    </ChartContainer>
+  );
+}

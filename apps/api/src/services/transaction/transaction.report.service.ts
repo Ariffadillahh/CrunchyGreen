@@ -102,6 +102,28 @@ export const getSalesReport = async (
     }
   >();
 
+  const discountMap = new Map<
+    string,
+    {
+      name: string;
+      type: "DISCOUNT" | "VOUCHER";
+      discountType: "PERCENTAGE" | "FIXED_AMOUNT" | null;
+      discountValue: number | null;
+      count: number;
+      totalAmount: number;
+    }
+  >();
+
+  const taxMap = new Map<
+    string,
+    {
+      name: string;
+      rate: number;
+      count: number;
+      totalAmount: number;
+    }
+  >();
+
   for (const tx of transactions) {
     if (tx.status === TransactionStatus.COMPLETED) completedTransactions++;
     else if (tx.status === TransactionStatus.PENDING) pendingTransactions++;
@@ -118,14 +140,74 @@ export const getSalesReport = async (
     }
 
     const txSubtotal = toNumber(tx.subtotal);
-    const txDiscount = roundMoney(
-      toNumber(tx.discountAmount) + toNumber(tx.voucherDiscountAmount),
-    );
+    const txDirectDiscount = toNumber(tx.discountAmount);
+    const txVoucherDiscount = toNumber(tx.voucherDiscountAmount);
+    const txDiscount = roundMoney(txDirectDiscount + txVoucherDiscount);
     const txTax = toNumber(tx.taxAmount);
     const txTotal = toNumber(tx.totalAmount);
     const txRefunded = tx.refunds
       .filter((r) => r.status === RefundStatus.COMPLETED)
       .reduce((sum, r) => roundMoney(sum + toNumber(r.amount)), 0);
+
+    if (txDirectDiscount > 0) {
+      const dName = tx.discountName?.trim() || "Diskon Manual";
+      const dKey = `DISCOUNT:${dName}`;
+      const prevD = discountMap.get(dKey);
+      if (prevD) {
+        prevD.count += 1;
+        prevD.totalAmount = roundMoney(prevD.totalAmount + txDirectDiscount);
+      } else {
+        discountMap.set(dKey, {
+          name: dName,
+          type: "DISCOUNT",
+          discountType: tx.discount?.type ?? null,
+          discountValue: tx.discount ? toNumber(tx.discount.value) : null,
+          count: 1,
+          totalAmount: txDirectDiscount,
+        });
+      }
+    }
+
+    if (txVoucherDiscount > 0) {
+      const vLabel = tx.voucherCode?.trim()
+        ? tx.voucherName?.trim()
+          ? `${tx.voucherCode.trim()} (${tx.voucherName.trim()})`
+          : tx.voucherCode.trim()
+        : tx.voucherName?.trim() || "Voucher";
+      const vKey = `VOUCHER:${vLabel}`;
+      const prevV = discountMap.get(vKey);
+      if (prevV) {
+        prevV.count += 1;
+        prevV.totalAmount = roundMoney(prevV.totalAmount + txVoucherDiscount);
+      } else {
+        discountMap.set(vKey, {
+          name: vLabel,
+          type: "VOUCHER",
+          discountType: tx.voucher?.type ?? null,
+          discountValue: tx.voucher ? toNumber(tx.voucher.value) : null,
+          count: 1,
+          totalAmount: txVoucherDiscount,
+        });
+      }
+    }
+
+    if (txTax > 0) {
+      const tName = tx.taxName?.trim() || "Pajak";
+      const tRate = toNumber(tx.taxRate);
+      const tKey = `${tName}:${tRate}`;
+      const prevT = taxMap.get(tKey);
+      if (prevT) {
+        prevT.count += 1;
+        prevT.totalAmount = roundMoney(prevT.totalAmount + txTax);
+      } else {
+        taxMap.set(tKey, {
+          name: tName,
+          rate: tRate,
+          count: 1,
+          totalAmount: txTax,
+        });
+      }
+    }
 
     grossSales = roundMoney(grossSales + txSubtotal);
     totalDiscount = roundMoney(totalDiscount + txDiscount);
@@ -232,5 +314,11 @@ export const getSalesReport = async (
     ),
     dailyTrend: Array.from(dailyMap.values()),
     topProducts,
+    byDiscount: Array.from(discountMap.values()).sort(
+      (a, b) => b.totalAmount - a.totalAmount,
+    ),
+    byTax: Array.from(taxMap.values()).sort(
+      (a, b) => b.totalAmount - a.totalAmount,
+    ),
   };
 };

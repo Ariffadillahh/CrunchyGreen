@@ -43,9 +43,11 @@ import {
   ChannelPieChart,
   ChannelRevenueChart,
   DailyTransactionsLineChart,
+  DiscountUsageBarChart,
   PaymentPieChart,
   SalesTrendChart,
   TopProductsBarChart,
+  TransactionStatusPieChart,
 } from "./DashboardCharts";
 
 const NAV = [
@@ -344,6 +346,8 @@ export default function Dashboard({
     summary: reportData.summary,
     channels,
     topProducts,
+    byDiscount: reportData.byDiscount,
+    byTax: reportData.byTax,
   });
 
   const handleXlsx = () => exportDashboardXlsx(getExportContext());
@@ -379,7 +383,7 @@ export default function Dashboard({
   const grid = "grid gap-5";
   const sections = [
     <div key={0} className="space-y-5">
-      <div className={`${grid} grid-cols-2 xl:grid-cols-3`}>
+      <div className={`${grid} grid-cols-2 lg:grid-cols-4`}>
         <Kpi
           l="Total Penjualan Kotor"
           value={reportData.summary.grossSales}
@@ -412,6 +416,18 @@ export default function Dashboard({
         <Kpi
           l="Produk Terjual"
           value={reportData.summary.totalItemsSold}
+          loading={loading}
+        />
+        <Kpi
+          l={`Total Refund (${reportData.summary.refundedTransactions} trx)`}
+          value={reportData.summary.totalRefunded}
+          formatter={idr}
+          loading={loading}
+        />
+        <Kpi
+          l="Total Diskon"
+          value={reportData.summary.totalDiscount}
+          formatter={idr}
           loading={loading}
         />
       </div>
@@ -498,6 +514,8 @@ export default function Dashboard({
               f: (v) => `${Number(v || 0).toFixed(1)}%`,
             },
             { k: "revenue", l: "Pendapatan", n: true, f: m$ },
+            { k: "refunded", l: "Refund", n: true, f: m$ },
+            { k: "netSales", l: "Penjualan Bersih", n: true, f: m$ },
             {
               k: "revenueShare",
               l: "Porsi Pendapatan",
@@ -512,10 +530,37 @@ export default function Dashboard({
     </div>,
 
     <div key={3} className="space-y-5">
-      <div className={`${grid} grid-cols-2 lg:grid-cols-3`}>
+      <div className={`${grid} grid-cols-2 lg:grid-cols-4`}>
         <Kpi
           l="Total Transaksi"
           value={reportData.summary.totalTransactions}
+          loading={loading}
+        />
+        <Kpi
+          l="Selesai"
+          value={reportData.summary.completedTransactions}
+          loading={loading}
+        />
+        <Kpi
+          l="Pending"
+          value={reportData.summary.pendingTransactions}
+          loading={loading}
+        />
+        <Kpi
+          l="Dibatalkan"
+          value={reportData.summary.cancelledTransactions}
+          loading={loading}
+        />
+        <Kpi
+          l={`Total Refund (${reportData.summary.refundedTransactions} trx)`}
+          value={reportData.summary.totalRefunded}
+          formatter={idr}
+          loading={loading}
+        />
+        <Kpi
+          l="Total Diskon"
+          value={reportData.summary.totalDiscount}
+          formatter={idr}
           loading={loading}
         />
         <Kpi
@@ -525,18 +570,62 @@ export default function Dashboard({
           loading={loading}
         />
         <Kpi
-          l="Total Pendapatan"
-          value={reportData.summary.totalRevenue}
+          l="Penjualan Bersih"
+          value={reportData.summary.netSales}
           formatter={idr}
           loading={loading}
         />
       </div>
       <div className={`${grid} lg:grid-cols-12`}>
-        <Card t="Tren transaksi harian" cls="lg:col-span-8">
+        <Card t="Tren transaksi harian" cls="lg:col-span-6">
           <DailyTransactionsLineChart data={dailyRows} loading={loading} />
         </Card>
-        <Card t="Metode pembayaran" cls="lg:col-span-4">
+        <Card t="Distribusi status transaksi" cls="lg:col-span-3">
+          <TransactionStatusPieChart
+            completed={reportData.summary.completedTransactions}
+            pending={reportData.summary.pendingTransactions}
+            cancelled={reportData.summary.cancelledTransactions}
+            refunded={reportData.summary.refundedTransactions}
+            loading={loading}
+          />
+        </Card>
+        <Card t="Metode pembayaran" cls="lg:col-span-3">
           <PaymentPieChart data={paymentRows} loading={loading} />
+        </Card>
+      </div>
+      <div className={`${grid} lg:grid-cols-12`}>
+        <Card t="Pemakaian diskon & voucher" cls="lg:col-span-5">
+          <DiscountUsageBarChart
+            data={reportData.byDiscount}
+            loading={loading}
+          />
+        </Card>
+        <Card t="Rincian pemakaian diskon & voucher" cls="lg:col-span-7">
+          <Table
+            loading={loading}
+            size={6}
+            cols={[
+              { k: "name", l: "Nama Diskon / Voucher" },
+              {
+                k: "type",
+                l: "Tipe",
+                f: (v) => (v === "VOUCHER" ? "Voucher" : "Diskon"),
+              },
+              {
+                k: "discountValue",
+                l: "Nilai Potongan",
+                n: true,
+                f: (_v, row) => {
+                  if (row.discountValue == null || !row.discountType) return "-";
+                  return row.discountType === "PERCENTAGE"
+                    ? `${Number(row.discountValue)}%`
+                    : idr(Number(row.discountValue));
+                },
+              },
+              { k: "count", l: "Dipakai (trx)", n: true },
+            ]}
+            rows={reportData.byDiscount}
+          />
         </Card>
       </div>
       <Card t="Laporan penjualan harian">
@@ -547,6 +636,8 @@ export default function Dashboard({
             { k: "d", l: "Tanggal" },
             { k: "transactions", l: "Transaksi", n: true },
             { k: "revenue", l: "Pendapatan", n: true, f: m$ },
+            { k: "refunded", l: "Refund", n: true, f: m$ },
+            { k: "netSales", l: "Penjualan Bersih", n: true, f: m$ },
             { k: "aov", l: "Rata-rata Order", n: true, f: m$ },
           ]}
           rows={[...dailyRows].reverse()}
