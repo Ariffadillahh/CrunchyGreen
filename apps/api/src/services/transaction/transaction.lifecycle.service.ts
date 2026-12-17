@@ -21,6 +21,7 @@ import {
   roundMoney,
   toNumber,
 } from "./transaction.helpers.js";
+import { publishBranchEvent } from "../../lib/mqtt.js";
 
 export const cancelTransaction = async (
   user: TransactionUserContext | undefined,
@@ -220,7 +221,7 @@ export const createRefund = async (
   const canAutoComplete = Boolean(dto.autoComplete) && access.isManagerOrHigher;
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const refundNumber = await generateRefundNumber(tx, existing.branch.code);
 
     const refund = await tx.refund.create({
@@ -249,6 +250,24 @@ export const createRefund = async (
       transaction: updatedTransaction,
     };
   });
+
+  await publishBranchEvent(existing.branchId, "notifications", {
+    event: "REFUND_CREATED",
+    data: {
+      id: `refund:${result.refund.id}`,
+      branchId: existing.branchId,
+      transactionId: existing.id,
+      refundId: result.refund.id,
+      refundNumber: result.refund.refundNumber,
+      amount: requestedAmount,
+      method: result.refund.method,
+      status: result.refund.status,
+      reason: result.refund.reason,
+      createdAt: result.refund.createdAt,
+    },
+  });
+
+  return result;
 };
 
 export const updateRefundStatus = async (

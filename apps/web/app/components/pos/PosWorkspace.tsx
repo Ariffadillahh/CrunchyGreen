@@ -1,7 +1,13 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import { ShoppingBag, ChevronLeft } from "lucide-react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
+import {
+  ShoppingBag,
+  ChevronLeft,
+  PackageX,
+  AlertTriangle,
+  X,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { UserState } from "@/types/navigationTypes";
 import { useInfiniteProducts } from "@/hooks/useProducts";
@@ -10,6 +16,8 @@ import { useCreateTransaction, usePosOptions } from "@/hooks/useTransactions";
 import { CartItem, PosProduct, formatRupiah } from "@/types/posTypes";
 import { CreateTransactionPayload } from "@/types/transactionTypes";
 import { ProductItem } from "@/types/productTypes";
+import { useMqtt } from "@/providers/MqttProvider";
+import { StockUpdatedPayload } from "@/types/mqttTypes";
 import ProductCatalog, { PosCategoryTab } from "./ProductCatalog";
 import OrderSummaryPanel from "./OrderSummaryPanel";
 import OrderSummaryDrawer from "./OrderSummaryDrawer";
@@ -35,17 +43,39 @@ function getStoredUser(): UserState | null {
 }
 
 export default function PosWorkspace() {
-  const [user] = useState<UserState | null>(() => getStoredUser());
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(
-    () =>
-      user?.branches?.[0]?.branch?.id ||
-      user?.branchMemberships?.[0]?.branch?.id ||
-      "",
-  );
+  const { subscribe } = useMqtt();
+  const recentlyCheckedOutIdsRef = useRef<Set<string>>(new Set());
+
+  const [user, setUser] = useState<UserState | null>(null);
+  const [selectedBranchId, setSelectedBranchId] = useState<string>("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const stored = getStoredUser();
+      if (!stored) return;
+
+      setUser(stored);
+      const branchId =
+        stored.branches?.[0]?.branch?.id ||
+        stored.branchMemberships?.[0]?.branch?.id ||
+        "";
+      if (branchId) {
+        setSelectedBranchId(branchId);
+      }
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const cartRef = useRef<CartItem[]>([]);
+
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [receiptTransactionId, setReceiptTransactionId] = useState<
@@ -106,6 +136,158 @@ export default function PosWorkspace() {
   });
 
   const createTransactionMutation = useCreateTransaction();
+
+  useEffect(() => {
+    if (!effectiveBranchId) return;
+
+    const topic = `branches/${effectiveBranchId}/stock`;
+
+    return subscribe(topic, (_, rawPayload) => {
+      const payload = rawPayload as StockUpdatedPayload;
+      if (payload.event !== "STOCK_UPDATED") return;
+
+      void refetchProducts();
+
+      if (recentlyCheckedOutIdsRef.current.has(payload.productId)) {
+        return;
+      }
+
+      const targetItem = cartRef.current.find(
+        (item) => item.product.id === payload.productId,
+      );
+      if (!targetItem) return;
+
+      // Kasus A: Produk habis dibeli kasir lain
+      if (payload.currentStock <= 0) {
+        toast.custom(
+          (t) => (
+            <div
+              className={`${
+                t.visible ? "animate-enter" : "animate-leave"
+              } max-w-sm w-full bg-white border border-slate-200/90 shadow-lg rounded-2xl pointer-events-auto flex items-start gap-3 p-3.5`}
+            >
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-rose-50 text-rose-600 border border-rose-200/70">
+                <PackageX className="w-4 h-4" />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-bold text-neutral-900 truncate">
+                    Stok Habis
+                  </p>
+                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-md shrink-0 bg-rose-100 text-rose-700">
+                    Dihapus
+                  </span>
+                </div>
+
+                <p className="text-[11px] font-medium text-neutral-800 truncate mt-0.5">
+                  {targetItem.product.name}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  Baru saja dibeli kasir lain dan dihapus dari keranjang.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => toast.dismiss(t.id)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-neutral-900 transition-colors cursor-pointer shrink-0"
+                aria-label="Tutup notifikasi"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ),
+          {
+            id: `stock-out-${payload.productId}`,
+            duration: 5000,
+          },
+        );
+
+        setCart((prevCart) =>
+          prevCart.filter((item) => item.product.id !== payload.productId),
+        );
+        return;
+      }
+
+      // Kasus B: Stok berkurang & qty di keranjang melebihi sisa stok
+      if (targetItem.quantity > payload.currentStock) {
+        toast.custom(
+          (t) => (
+            <div
+              className={`${
+                t.visible ? "animate-enter" : "animate-leave"
+              } max-w-sm w-full bg-white border border-slate-200/90 shadow-lg rounded-2xl pointer-events-auto flex items-start gap-3 p-3.5`}
+            >
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-amber-50 text-amber-600 border border-amber-200/70">
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-xs font-bold text-neutral-900 truncate">
+                    Stok Berubah
+                  </p>
+                  <span className="px-1.5 py-0.5 text-[10px] font-semibold rounded-md shrink-0 bg-amber-100 text-amber-700">
+                    Sisa {payload.currentStock}
+                  </span>
+                </div>
+
+                <p className="text-[11px] font-medium text-neutral-800 truncate mt-0.5">
+                  {targetItem.product.name}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                  Jumlah di keranjang otomatis disesuaikan menjadi{" "}
+                  <span className="font-semibold text-neutral-900">
+                    {payload.currentStock}
+                  </span>
+                  .
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => toast.dismiss(t.id)}
+                className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-neutral-900 transition-colors cursor-pointer shrink-0"
+                aria-label="Tutup notifikasi"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ),
+          {
+            id: `stock-clamp-${payload.productId}`,
+            duration: 5000,
+          },
+        );
+
+        setCart((prevCart) =>
+          prevCart.map((item) =>
+            item.product.id === payload.productId
+              ? {
+                  ...item,
+                  quantity: payload.currentStock,
+                  product: { ...item.product, stock: payload.currentStock },
+                }
+              : item,
+          ),
+        );
+        return;
+      }
+
+      // Kasus C: Stok berkurang tapi masih cukup -> update angka stok di cart
+      setCart((prevCart) =>
+        prevCart.map((item) =>
+          item.product.id === payload.productId
+            ? {
+                ...item,
+                product: { ...item.product, stock: payload.currentStock },
+              }
+            : item,
+        ),
+      );
+    });
+  }, [effectiveBranchId, subscribe, refetchProducts]);
 
   const catalogProducts = useMemo<PosProduct[]>(() => {
     const rawList: ProductItem[] =
@@ -252,6 +434,9 @@ export default function PosWorkspace() {
   ) => {
     if (cart.length === 0) return;
 
+    const checkedOutIds = cart.map((item) => item.product.id);
+    checkedOutIds.forEach((id) => recentlyCheckedOutIdsRef.current.add(id));
+
     try {
       const created = await createTransactionMutation.mutateAsync({
         branchId: effectiveBranchId || undefined,
@@ -266,7 +451,17 @@ export default function PosWorkspace() {
       setIsPaymentModalOpen(false);
       setIsMobileDrawerOpen(false);
       setReceiptTransactionId(created.id);
+
+      setTimeout(() => {
+        checkedOutIds.forEach((id) =>
+          recentlyCheckedOutIdsRef.current.delete(id),
+        );
+      }, 5000);
     } catch {
+      checkedOutIds.forEach((id) =>
+        recentlyCheckedOutIdsRef.current.delete(id),
+      );
+      void refetchProducts();
       return;
     }
   };

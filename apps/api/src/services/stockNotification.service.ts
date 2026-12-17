@@ -1,5 +1,6 @@
 import { redis } from "../lib/redis.js";
 import { prisma } from "../lib/prisma.js";
+import { publishBranchEvent } from "../lib/mqtt.js";
 import { enqueueLowStockEmail } from "../queues/email.queue.js";
 
 const LOW_STOCK_THRESHOLD = 10;
@@ -40,15 +41,24 @@ export const handleBranchProductStockChange = async (
   productId: string,
   currentStock: number,
 ): Promise<void> => {
+  publishBranchEvent(branchId, "stock", {
+    event: "STOCK_UPDATED",
+    branchId,
+    productId,
+    currentStock,
+    updatedAt: new Date().toISOString(),
+  });
+
   const notifKey = getNotifKey(branchId, productId);
   const stateKey = getStateKey(branchId, productId);
 
   if (currentStock >= LOW_STOCK_THRESHOLD) {
     await redis.del(notifKey, stateKey);
-    await redis.publish(
-      `realtime:branch:${branchId}`,
-      JSON.stringify({ event: "LOW_STOCK_RESOLVED", branchId, productId }),
-    );
+    publishBranchEvent(branchId, "notifications", {
+      event: "LOW_STOCK_RESOLVED",
+      branchId,
+      productId,
+    });
     return;
   }
 
@@ -62,7 +72,12 @@ export const handleBranchProductStockChange = async (
         lastKnownStock: currentStock,
       };
 
-  if (rawState && currentStock > state.lastKnownStock) {
+  // Reset state jika stok naik (restock) ATAU baru saja habis menjadi 0
+  if (
+    rawState &&
+    (currentStock > state.lastKnownStock ||
+      (currentStock === 0 && state.lastKnownStock > 0))
+  ) {
     state = {
       emailCount: 0,
       acknowledged: false,
@@ -114,10 +129,11 @@ export const handleBranchProductStockChange = async (
   };
 
   await redis.set(notifKey, JSON.stringify(payload), "EX", NOTIF_TTL_SECONDS);
-  await redis.publish(
-    `realtime:branch:${branchId}`,
-    JSON.stringify({ event: "LOW_STOCK_ALERT", data: payload }),
-  );
+
+  publishBranchEvent(branchId, "notifications", {
+    event: "LOW_STOCK_ALERT",
+    data: payload,
+  });
 
   const now = Date.now();
   const isCooldownExpired = now - state.lastEmailSentAt >= EMAIL_COOLDOWN_MS;
@@ -164,32 +180,37 @@ export const markNotificationAsRead = async (
   branchId: string,
   productId: string,
 ): Promise<void> => {
-  const notifKey = getNotifKey(branchId, productId);
-  const stateKey = getStateKey(branchId, productId);
+  const cleanProductId = productId.includes(":")
+    ? productId.split(":").pop()!
+    : productId;
 
-  const [rawNotif, notifTtl, rawState] = await Promise.all([
-    redis.get(notifKey),
-    redis.ttl(notifKey),
+  const notifKey = getNotifKey(branchId, cleanProductId);
+  const stateKey = getStateKey(branchId, cleanProductId);
+
+  const [, rawState] = await Promise.all([
+    redis.del(notifKey),
     redis.get(stateKey),
   ]);
-
-  if (rawNotif && notifTtl > 0) {
-    const parsed = JSON.parse(rawNotif) as LowStockNotificationPayload;
-    parsed.isRead = true;
-    await redis.set(notifKey, JSON.stringify(parsed), "EX", notifTtl);
-  }
 
   if (rawState) {
     const state = JSON.parse(rawState) as StockAlertState;
     state.acknowledged = true;
     await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
   }
+
+  publishBranchEvent(branchId, "notifications", {
+    event: "LOW_STOCK_RESOLVED",
+    branchId,
+    productId: cleanProductId,
+  });
 };
 
 export const markAllNotificationsAsRead = async (
   branchId: string,
 ): Promise<void> => {
   const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
+  if (keys.length === 0) return;
+
   for (const key of keys) {
     const productId = key.split(":").pop();
     if (productId) {

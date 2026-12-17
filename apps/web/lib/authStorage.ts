@@ -24,3 +24,33 @@ export function readUser<T>(): T | null {
     return null;
   }
 }
+
+type BranchItem = {
+  id?: string;
+  branchId?: string;
+  branch?: { id?: string };
+};
+
+type UserWithBranch = {
+  branchId?: string;
+  branchMemberships?: BranchItem[];
+  branches?: BranchItem[];
+};
+
+export function readBranchId(): string | undefined {
+  const user = readUser<UserWithBranch>();
+  if (!user) return undefined;
+
+  if (user.branchId) return user.branchId;
+
+  const membership = user.branchMemberships?.[0];
+  if (membership?.branchId) return membership.branchId;
+  if (membership?.branch?.id) return membership.branch.id;
+
+  const branch = user.branches?.[0];
+  if (branch?.branchId) return branch.branchId;
+  if (branch?.branch?.id) return branch.branch.id;
+  if (branch?.id) return branch.id;
+
+  return undefined;
+}
