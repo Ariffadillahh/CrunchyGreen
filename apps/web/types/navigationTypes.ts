@@ -35,4 +35,5 @@ export interface NotificationItem {
   description: string;
   time: string;
   isUnread: boolean;
+  branchName?: string;
 }

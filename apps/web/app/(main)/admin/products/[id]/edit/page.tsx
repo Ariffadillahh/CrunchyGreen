@@ -1,49 +1,19 @@
 "use client";
 
-import React, { Suspense, useState, useEffect, useMemo } from "react";
+import React, { Suspense, useSyncExternalStore } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import ProductForm from "@/app/components/products/ProductForm";
 import { useProductDetail, useUpdateProduct } from "@/hooks/useProducts";
 import { UpsertProductFormPayload } from "@/types/productTypes";
-import { UserState } from "@/types/navigationTypes";
 import { productService } from "@/services/productService";
-
-interface OrgMembershipItem {
-  organizationId?: string;
-  id?: string;
-  organization?: {
-    id?: string;
-  };
-}
+import { readOrganizationId } from "@/lib/authStorage";
 
 interface ProductWithOrg {
   organizationId?: string;
 }
 
-function getStoredUser(): UserState | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const raw =
-      localStorage.getItem("user") ||
-      sessionStorage.getItem("user") ||
-      localStorage.getItem("currentUser") ||
-      localStorage.getItem("auth_user");
-    return raw ? (JSON.parse(raw) as UserState) : null;
-  } catch {
-    return null;
-  }
-}
-
-function extractOrganizationId(user: UserState | null): string | undefined {
-  if (!user) return undefined;
-  const orgs =
-    (user.organizations as OrgMembershipItem[] | undefined) ??
-    (user.organizationMemberships as OrgMembershipItem[] | undefined) ??
-    [];
-  const first = orgs[0];
-  return first?.organizationId || first?.organization?.id || first?.id;
-}
+const emptySubscribe = () => () => {};
 
 function EditProductSkeleton() {
   return (
@@ -60,32 +30,18 @@ function EditProductContent() {
   const queryClient = useQueryClient();
   const productId = params.id;
 
-  const [currentUser, setCurrentUser] = useState<UserState | null>(null);
-
-  useEffect(() => {
-    const syncUser = () => {
-      setCurrentUser(getStoredUser());
-    };
-    const timer = window.setTimeout(syncUser, 0);
-    window.addEventListener("storage", syncUser);
-    window.addEventListener("user-state-change", syncUser);
-
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener("storage", syncUser);
-      window.removeEventListener("user-state-change", syncUser);
-    };
-  }, []);
+  const storedOrganizationId = useSyncExternalStore(
+    emptySubscribe,
+    () => readOrganizationId() ?? "",
+    () => "",
+  );
 
   const { data: product, isLoading } = useProductDetail(productId);
   const { mutateAsync: updateProduct, isPending } = useUpdateProduct();
 
-  const organizationId = useMemo(
-    () =>
-      extractOrganizationId(currentUser) ??
-      (product as ProductWithOrg | undefined)?.organizationId,
-    [currentUser, product],
-  );
+  const organizationId =
+    storedOrganizationId ||
+    (product as ProductWithOrg | undefined)?.organizationId;
 
   const handleUpdate = async (payload: UpsertProductFormPayload) => {
     await updateProduct({

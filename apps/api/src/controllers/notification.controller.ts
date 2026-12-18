@@ -8,17 +8,48 @@ import {
 } from "../services/stockNotification.service.js";
 import { AuthorizedBranchRequest } from "../middlewares/authMiddleware.js";
 
-const resolveVerifiedBranchId = async (
+const getRequestedBranchId = (
   req: AuthorizedBranchRequest,
-): Promise<string | null> => {
-  if (!req.user) return null;
+): string | undefined =>
+  (typeof req.query.branchId === "string" ? req.query.branchId : undefined) ||
+  req.branchMember?.branchId ||
+  req.user?.activeBranchId;
 
-  const requestedBranchId =
-    (typeof req.query.branchId === "string" ? req.query.branchId : undefined) ||
-    req.branchMember?.branchId ||
-    req.user.activeBranchId;
+const resolveAccessibleBranchIds = async (
+  req: AuthorizedBranchRequest,
+): Promise<string[]> => {
+  if (!req.user) return [];
 
-  if (!requestedBranchId) return null;
+  const requestedBranchId = getRequestedBranchId(req);
+  const isOrgAdminOrOwner =
+    req.user.organizationRole === "OWNER" ||
+    req.user.organizationRole === "ADMIN";
+
+  if (isOrgAdminOrOwner && req.user.activeOrganizationId) {
+    if (requestedBranchId) {
+      const branch = await prisma.branch.findFirst({
+        where: {
+          id: requestedBranchId,
+          organizationId: req.user.activeOrganizationId,
+          deletedAt: null,
+        },
+        select: { id: true },
+      });
+      return branch ? [branch.id] : [];
+    }
+
+    const branches = await prisma.branch.findMany({
+      where: {
+        organizationId: req.user.activeOrganizationId,
+        deletedAt: null,
+      },
+      select: { id: true },
+    });
+
+    return branches.map((b) => b.id);
+  }
+
+  if (!requestedBranchId) return [];
 
   const membership = await prisma.branchMember.findUnique({
     where: {
@@ -31,10 +62,10 @@ const resolveVerifiedBranchId = async (
   });
 
   if (!membership || membership.role !== "BRANCH_MANAGER") {
-    return null;
+    return [];
   }
 
-  return membership.branchId;
+  return [membership.branchId];
 };
 
 export const getNotifications = async (
@@ -43,9 +74,9 @@ export const getNotifications = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const branchId = await resolveVerifiedBranchId(req);
+    const branchIds = await resolveAccessibleBranchIds(req);
 
-    if (!branchId) {
+    if (branchIds.length === 0) {
       res.status(403).json({
         status: "error",
         message: "Anda tidak memiliki akses notifikasi untuk cabang ini",
@@ -53,7 +84,13 @@ export const getNotifications = async (
       return;
     }
 
-    const notifications = await getBranchNotifications(branchId);
+    const results = await Promise.all(
+      branchIds.map((branchId) => getBranchNotifications(branchId)),
+    );
+
+    const notifications = results
+      .flat()
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 
     res.status(200).json({
       status: "success",
@@ -70,10 +107,22 @@ export const readNotification = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const branchId = await resolveVerifiedBranchId(req);
     const { productId } = req.params;
+    const rawId = productId as string;
 
-    if (!branchId || !productId) {
+    // Jika id dari frontend berformat "branchId:productId", ambil branchId-nya
+    const branchIdFromParam = rawId?.includes(":")
+      ? rawId.split(":")[0]
+      : undefined;
+
+    if (branchIdFromParam && !req.query.branchId) {
+      req.query.branchId = branchIdFromParam;
+    }
+
+    const branchIds = await resolveAccessibleBranchIds(req);
+    const targetBranchId = branchIds[0];
+
+    if (!targetBranchId || !rawId) {
       res.status(403).json({
         status: "error",
         message: "Akses cabang atau Product ID tidak valid",
@@ -81,7 +130,7 @@ export const readNotification = async (
       return;
     }
 
-    await markNotificationAsRead(branchId, productId as string);
+    await markNotificationAsRead(targetBranchId, rawId);
 
     res.status(200).json({
       status: "success",
@@ -98,9 +147,9 @@ export const readAllNotifications = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const branchId = await resolveVerifiedBranchId(req);
+    const branchIds = await resolveAccessibleBranchIds(req);
 
-    if (!branchId) {
+    if (branchIds.length === 0) {
       res.status(403).json({
         status: "error",
         message: "Anda tidak memiliki akses notifikasi untuk cabang ini",
@@ -108,7 +157,9 @@ export const readAllNotifications = async (
       return;
     }
 
-    await markAllNotificationsAsRead(branchId);
+    await Promise.all(
+      branchIds.map((branchId) => markAllNotificationsAsRead(branchId)),
+    );
 
     res.status(200).json({
       status: "success",
@@ -123,9 +174,9 @@ export const streamNotifications = async (
   req: AuthorizedBranchRequest,
   res: Response,
 ): Promise<void> => {
-  const branchId = await resolveVerifiedBranchId(req);
+  const branchIds = await resolveAccessibleBranchIds(req);
 
-  if (!branchId) {
+  if (branchIds.length === 0) {
     res.status(403).json({
       status: "error",
       message: "Anda tidak memiliki akses stream untuk cabang ini",
@@ -139,15 +190,16 @@ export const streamNotifications = async (
   res.flushHeaders();
 
   const subscriber = redis.duplicate();
-  const channel = `realtime:branch:${branchId}`;
+  const channels = branchIds.map((id) => `realtime:branch:${id}`);
+  const allowedSet = new Set(branchIds);
 
-  await subscriber.subscribe(channel);
+  await subscriber.subscribe(...channels);
 
   subscriber.on("message", (_ch, message) => {
     try {
       const parsed = JSON.parse(message);
       const payloadBranchId = parsed?.data?.branchId || parsed?.branchId;
-      if (payloadBranchId && payloadBranchId !== branchId) return;
+      if (payloadBranchId && !allowedSet.has(payloadBranchId)) return;
     } catch {
       return;
     }
@@ -161,7 +213,7 @@ export const streamNotifications = async (
 
   req.on("close", async () => {
     clearInterval(heartbeat);
-    await subscriber.unsubscribe(channel);
+    await subscriber.unsubscribe(...channels);
     subscriber.disconnect();
   });
 };

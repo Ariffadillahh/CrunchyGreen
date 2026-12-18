@@ -24,3 +24,63 @@ export function readUser<T>(): T | null {
     return null;
   }
 }
+
+type BranchItem = {
+  id?: string;
+  branchId?: string;
+  branch?: { id?: string };
+};
+
+type UserWithBranch = {
+  branchId?: string;
+  branchMemberships?: BranchItem[];
+  branches?: BranchItem[];
+};
+
+export function readBranchId(): string | undefined {
+  const user = readUser<UserWithBranch>();
+  if (!user) return undefined;
+
+  if (user.branchId) return user.branchId;
+
+  const membership = user.branchMemberships?.[0];
+  if (membership?.branchId) return membership.branchId;
+  if (membership?.branch?.id) return membership.branch.id;
+
+  const branch = user.branches?.[0];
+  if (branch?.branchId) return branch.branchId;
+  if (branch?.branch?.id) return branch.branch.id;
+  if (branch?.id) return branch.id;
+
+  return undefined;
+}
+
+type OrgItem = {
+  id?: string;
+  organizationId?: string;
+  organization?: { id?: string };
+};
+
+type UserWithOrg = {
+  organizationId?: string;
+  organizationMemberships?: OrgItem[];
+  organizations?: OrgItem[];
+};
+
+export function readOrganizationId(): string | undefined {
+  const user = readUser<UserWithOrg>();
+  if (!user) return undefined;
+
+  if (user.organizationId) return user.organizationId;
+
+  const membership = user.organizationMemberships?.[0];
+  if (membership?.organizationId) return membership.organizationId;
+  if (membership?.organization?.id) return membership.organization.id;
+
+  const org = user.organizations?.[0];
+  if (org?.organizationId) return org.organizationId;
+  if (org?.organization?.id) return org.organization.id;
+  if (org?.id) return org.id;
+
+  return undefined;
+}

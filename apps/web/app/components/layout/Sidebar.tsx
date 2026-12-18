@@ -10,6 +10,7 @@ import { UserState } from "@/types/navigationTypes";
 import Header from "./Header";
 import NotificationDrawer from "./NotificationDrawer";
 import { useNotifications } from "@/hooks/useNotifications";
+import { readBranchId, readOrganizationId, readUser } from "@/lib/authStorage";
 
 const SIDEBAR_STORAGE_KEY = "sidebar:collapsed";
 
@@ -19,17 +20,6 @@ function getStoredCollapsed(): boolean {
     return localStorage.getItem(SIDEBAR_STORAGE_KEY) === "true";
   } catch {
     return false;
-  }
-}
-
-function getStoredUser(): UserState | null {
-  if (typeof window === "undefined") return null;
-
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    return raw ? (JSON.parse(raw) as UserState) : null;
-  } catch {
-    return null;
   }
 }
 
@@ -59,7 +49,7 @@ export default function Sidebar() {
 
   useEffect(() => {
     const sync = () => {
-      setUser(getStoredUser());
+      setUser(readUser<UserState>());
       const savedCollapsed = getStoredCollapsed();
       setIsCollapsed(isPosRoute || savedCollapsed);
       setIsReady(true);
@@ -169,6 +159,12 @@ export default function Sidebar() {
     user?.branches?.[0]?.role || user?.branchMemberships?.[0]?.role;
   const displayRole = orgRole || branchRole || "USER";
 
+  const organizationId = readOrganizationId();
+  const branchId = readBranchId();
+
+  const isOrgRole = orgRole === "OWNER" || orgRole === "ADMIN";
+  const isNotifEnabled = isOrgRole || branchRole === "BRANCH_MANAGER";
+
   const filteredMenu = useMemo(() => {
     return SIDEBAR_MENU.filter((item) => {
       if (orgRole && item.roles.includes(orgRole)) return true;
@@ -208,7 +204,11 @@ export default function Sidebar() {
     unreadCount,
     handleMarkAllAsRead,
     handleMarkSingleAsRead,
-  } = useNotifications(branchRole === "BRANCH_MANAGER");
+  } = useNotifications(
+    isNotifEnabled,
+    branchRole === "BRANCH_MANAGER" ? branchId : undefined,
+    isOrgRole ? organizationId : undefined,
+  );
 
   const renderDesktopSidebarContent = (collapsed: boolean) => (
     <div className="flex flex-col h-full bg-white text-slate-600 border-r border-slate-200/70 select-none">
@@ -301,7 +301,7 @@ export default function Sidebar() {
     <>
       {/* =========================================================
           1. DESKTOP & TABLET SIDEBAR (>= 768px)
-         ========================================================= */}
+          ========================================================= */}
       <aside
         className={`relative hidden md:flex flex-col h-full shrink-0 transition-all duration-300 ease-in-out ${
           isCollapsed ? "w-20" : "w-60"

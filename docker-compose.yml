@@ -1,4 +1,22 @@
 services:
+  realtime:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: crunchygreen-realtime
+    restart: unless-stopped
+    env_file:
+      - .env
+      - apps/realtime/.env
+    environment:
+      NODE_ENV: production
+      MQTT_TCP_PORT: 1883
+      MQTT_WS_PORT: 8888
+    ports:
+      - "1884:1883"
+      - "8888:8888"
+    command: ["tsx", "apps/realtime/src/index.ts"]
+
   api:
     build:
       context: .
@@ -14,6 +32,8 @@ services:
     ports:
       - "5002:5002"
     command: ["tsx", "apps/api/src/app.ts"]
+    depends_on:
+      - realtime
 
   worker:
     build:
@@ -29,3 +49,4 @@ services:
     command: ["tsx", "apps/worker/src/index.ts"]
     depends_on:
       - api
+      - realtime

@@ -1,11 +1,12 @@
 import { redis } from "../lib/redis.js";
 import { prisma } from "../lib/prisma.js";
 import { enqueueLowStockEmail } from "../queues/email.queue.js";
+import { publishBranchEvent, publishOrgEvent } from "../lib/mqtt.js";
 
 const LOW_STOCK_THRESHOLD = 10;
 const MAX_EMAIL_REMINDERS = 3;
 const EMAIL_COOLDOWN_MS = 60 * 60 * 1000;
-const NOTIF_TTL_SECONDS = 60 * 60;
+const NOTIF_TTL_SECONDS = 7 * 24 * 60 * 60;
 const STATE_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 export interface LowStockNotificationPayload {
@@ -40,15 +41,38 @@ export const handleBranchProductStockChange = async (
   productId: string,
   currentStock: number,
 ): Promise<void> => {
+  publishBranchEvent(branchId, "stock", {
+    event: "STOCK_UPDATED",
+    branchId,
+    productId,
+    currentStock,
+    updatedAt: new Date().toISOString(),
+  });
+
   const notifKey = getNotifKey(branchId, productId);
   const stateKey = getStateKey(branchId, productId);
 
   if (currentStock >= LOW_STOCK_THRESHOLD) {
     await redis.del(notifKey, stateKey);
-    await redis.publish(
-      `realtime:branch:${branchId}`,
-      JSON.stringify({ event: "LOW_STOCK_RESOLVED", branchId, productId }),
-    );
+
+    publishBranchEvent(branchId, "notifications", {
+      event: "LOW_STOCK_RESOLVED",
+      branchId,
+      productId,
+    });
+
+    const branch = await prisma.branch.findUnique({
+      where: { id: branchId },
+      select: { organizationId: true },
+    });
+
+    if (branch) {
+      publishOrgEvent(branch.organizationId, "notifications", {
+        event: "LOW_STOCK_RESOLVED",
+        branchId,
+        productId,
+      });
+    }
     return;
   }
 
@@ -62,7 +86,12 @@ export const handleBranchProductStockChange = async (
         lastKnownStock: currentStock,
       };
 
-  if (rawState && currentStock > state.lastKnownStock) {
+  const isRestocked = currentStock > state.lastKnownStock;
+  const isStockDropped =
+    rawState !== null && currentStock < state.lastKnownStock;
+  const isFirstTimeLow = rawState === null;
+
+  if (rawState && isRestocked) {
     state = {
       emailCount: 0,
       acknowledged: false,
@@ -73,11 +102,6 @@ export const handleBranchProductStockChange = async (
     state.lastKnownStock = currentStock;
   }
 
-  if (state.acknowledged) {
-    await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
-    return;
-  }
-
   const branchProduct = await prisma.branchProduct.findUnique({
     where: { branchId_productId: { branchId, productId } },
     include: {
@@ -85,6 +109,7 @@ export const handleBranchProductStockChange = async (
       branch: {
         select: {
           name: true,
+          organizationId: true,
           members: {
             where: {
               role: "BRANCH_MANAGER",
@@ -99,40 +124,67 @@ export const handleBranchProductStockChange = async (
 
   if (!branchProduct) return;
 
-  const payload: LowStockNotificationPayload = {
-    id: `${branchId}:${productId}`,
-    type: "LOW_STOCK",
-    branchId,
-    branchName: branchProduct.branch.name,
-    productId,
-    productName: branchProduct.product.name,
-    sku: branchProduct.product.sku,
-    currentStock,
-    threshold: LOW_STOCK_THRESHOLD,
-    isRead: false,
-    updatedAt: new Date().toISOString(),
-  };
+  // 1. NOTIFIKASI IN-APP (Lonceng + MQTT) - Hanya saat stok === 0
+  if (currentStock === 0 && !state.acknowledged) {
+    const payload: LowStockNotificationPayload = {
+      id: `${branchId}:${productId}`,
+      type: "LOW_STOCK",
+      branchId,
+      branchName: branchProduct.branch.name,
+      productId,
+      productName: branchProduct.product.name,
+      sku: branchProduct.product.sku,
+      currentStock,
+      threshold: LOW_STOCK_THRESHOLD,
+      isRead: false,
+      updatedAt: new Date().toISOString(),
+    };
 
-  await redis.set(notifKey, JSON.stringify(payload), "EX", NOTIF_TTL_SECONDS);
-  await redis.publish(
-    `realtime:branch:${branchId}`,
-    JSON.stringify({ event: "LOW_STOCK_ALERT", data: payload }),
-  );
+    await redis.set(notifKey, JSON.stringify(payload), "EX", NOTIF_TTL_SECONDS);
+
+    publishBranchEvent(branchId, "notifications", {
+      event: "LOW_STOCK_ALERT",
+      data: payload,
+    });
+
+    publishOrgEvent(branchProduct.branch.organizationId, "notifications", {
+      event: "LOW_STOCK_ALERT",
+      data: payload,
+    });
+  }
 
   const now = Date.now();
   const isCooldownExpired = now - state.lastEmailSentAt >= EMAIL_COOLDOWN_MS;
+  const shouldSendEmail =
+    !state.acknowledged &&
+    state.emailCount < MAX_EMAIL_REMINDERS &&
+    (isFirstTimeLow || isStockDropped || isCooldownExpired);
 
-  if (state.emailCount < MAX_EMAIL_REMINDERS && isCooldownExpired) {
+  if (shouldSendEmail) {
     const nextEmailNumber = state.emailCount + 1;
     state.emailCount = nextEmailNumber;
     state.lastEmailSentAt = now;
 
-    const managers = branchProduct.branch.members.map((m) => m.user);
+    const orgAdmins = await prisma.organizationMember.findMany({
+      where: {
+        organizationId: branchProduct.branch.organizationId,
+        role: { in: ["OWNER", "ADMIN"] },
+        user: { isActive: true, deletedAt: null },
+      },
+      select: { user: { select: { email: true, name: true } } },
+    });
 
-    for (const manager of managers) {
+    const branchManagers = branchProduct.branch.members.map((m) => m.user);
+    const allRecipients = [...branchManagers, ...orgAdmins.map((o) => o.user)];
+
+    const uniqueRecipients = Array.from(
+      new Map(allRecipients.map((u) => [u.email, u])).values(),
+    );
+
+    for (const recipient of uniqueRecipients) {
       await enqueueLowStockEmail({
-        email: manager.email,
-        name: manager.name,
+        email: recipient.email,
+        name: recipient.name,
         branchName: branchProduct.branch.name,
         productName: branchProduct.product.name,
         sku: branchProduct.product.sku,
@@ -164,25 +216,41 @@ export const markNotificationAsRead = async (
   branchId: string,
   productId: string,
 ): Promise<void> => {
-  const notifKey = getNotifKey(branchId, productId);
-  const stateKey = getStateKey(branchId, productId);
+  const cleanProductId = productId.includes(":")
+    ? productId.split(":").pop()!
+    : productId;
 
-  const [rawNotif, notifTtl, rawState] = await Promise.all([
-    redis.get(notifKey),
-    redis.ttl(notifKey),
+  const notifKey = getNotifKey(branchId, cleanProductId);
+  const stateKey = getStateKey(branchId, cleanProductId);
+
+  const [, rawState] = await Promise.all([
+    redis.del(notifKey),
     redis.get(stateKey),
   ]);
-
-  if (rawNotif && notifTtl > 0) {
-    const parsed = JSON.parse(rawNotif) as LowStockNotificationPayload;
-    parsed.isRead = true;
-    await redis.set(notifKey, JSON.stringify(parsed), "EX", notifTtl);
-  }
 
   if (rawState) {
     const state = JSON.parse(rawState) as StockAlertState;
     state.acknowledged = true;
     await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
+  }
+
+  publishBranchEvent(branchId, "notifications", {
+    event: "LOW_STOCK_RESOLVED",
+    branchId,
+    productId: cleanProductId,
+  });
+
+  const branch = await prisma.branch.findUnique({
+    where: { id: branchId },
+    select: { organizationId: true },
+  });
+
+  if (branch) {
+    publishOrgEvent(branch.organizationId, "notifications", {
+      event: "LOW_STOCK_RESOLVED",
+      branchId,
+      productId: cleanProductId,
+    });
   }
 };
 
@@ -190,6 +258,8 @@ export const markAllNotificationsAsRead = async (
   branchId: string,
 ): Promise<void> => {
   const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
+  if (keys.length === 0) return;
+
   for (const key of keys) {
     const productId = key.split(":").pop();
     if (productId) {

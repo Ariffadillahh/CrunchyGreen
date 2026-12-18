@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Bell, X, CheckCheck, Clock } from "lucide-react";
+import { Bell, X, CheckCheck, Clock, Store } from "lucide-react";
 import { NotificationItem } from "@/types/navigationTypes";
 
 interface NotificationDrawerProps {
@@ -143,9 +143,18 @@ export default function NotificationDrawer({
                   {notif.description}
                 </p>
 
-                <div className="flex items-center gap-1 text-[11px] text-slate-400 mt-2.5">
-                  <Clock className="w-3 h-3" />
-                  <span>{notif.time}</span>
+                <div className="flex items-center justify-between gap-2 mt-2.5">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                    <Clock className="w-3 h-3 shrink-0" />
+                    <span>{notif.time}</span>
+                  </div>
+
+                  {notif.branchName && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold truncate max-w-[160px]">
+                      <Store className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{notif.branchName}</span>
+                    </span>
+                  )}
                 </div>
               </div>
             ))

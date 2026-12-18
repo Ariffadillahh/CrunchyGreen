@@ -33,6 +33,7 @@ import { UserState } from "@/types/navigationTypes";
 import { BaseModal } from "@/app/components/ui/BaseModal";
 import CurrencyInput from "@/app/components/ui/CurrencyInput";
 import { downloadProductBarcodePng } from "@/lib/downloadBarcode";
+import { readBranchId, readUser } from "@/lib/authStorage";
 
 function formatRupiah(amount: number) {
   return new Intl.NumberFormat("id-ID", {
@@ -43,20 +44,17 @@ function formatRupiah(amount: number) {
 }
 
 const emptySubscribe = () => () => {};
-let cachedUserRaw: string | null = null;
+let cachedUserKey: string | null = null;
 let cachedUserSnapshot: UserState | null = null;
 
 function getStoredUserSnapshot(): UserState | null {
   if (typeof window === "undefined") return null;
-  try {
-    const raw = localStorage.getItem("user") || sessionStorage.getItem("user");
-    if (raw === cachedUserRaw) return cachedUserSnapshot;
-    cachedUserRaw = raw;
-    cachedUserSnapshot = raw ? (JSON.parse(raw) as UserState) : null;
-    return cachedUserSnapshot;
-  } catch {
-    return null;
-  }
+  const user = readUser<UserState>();
+  const key = user ? JSON.stringify(user) : null;
+  if (key === cachedUserKey) return cachedUserSnapshot;
+  cachedUserKey = key;
+  cachedUserSnapshot = user;
+  return cachedUserSnapshot;
 }
 
 export default function ManagerProductsPage() {
@@ -64,6 +62,11 @@ export default function ManagerProductsPage() {
     emptySubscribe,
     getStoredUserSnapshot,
     () => null,
+  );
+  const storedBranchId = useSyncExternalStore(
+    emptySubscribe,
+    () => readBranchId() ?? "",
+    () => "",
   );
   const isHydrated = useSyncExternalStore(
     emptySubscribe,
@@ -104,7 +107,7 @@ export default function ManagerProductsPage() {
 
   const userBranchMembership =
     currentUser?.branchMemberships?.[0] || currentUser?.branches?.[0];
-  const managerBranchId = userBranchMembership?.branch?.id;
+  const managerBranchId = storedBranchId || userBranchMembership?.branch?.id;
   const managerBranchName = userBranchMembership?.branch?.name || "Cabang Anda";
 
   const { data: categories = [] } = useCategories();
