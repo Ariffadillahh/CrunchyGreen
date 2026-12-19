@@ -253,7 +253,11 @@ export const generateFinancialSummary = async (
   const txWhere = {
     organizationId,
     status: {
-      in: [TransactionStatus.COMPLETED, TransactionStatus.PARTIALLY_REFUNDED],
+      in: [
+        TransactionStatus.COMPLETED,
+        TransactionStatus.PARTIALLY_REFUNDED,
+        TransactionStatus.REFUNDED,
+      ],
     },
     createdAt: {
       gte: startDate,
@@ -270,8 +274,7 @@ export const generateFinancialSummary = async (
       prisma.refund.aggregate({
         where: {
           status: RefundStatus.COMPLETED,
-          createdAt: { gte: startDate, lt: endDate },
-          transaction: { organizationId },
+          transaction: txWhere,
         },
         _sum: { amount: true },
       }),
@@ -292,7 +295,13 @@ export const generateFinancialSummary = async (
       prisma.payment.groupBy({
         by: ["method"],
         where: {
-          status: PaymentStatus.SUCCESS,
+          status: {
+            in: [
+              PaymentStatus.SUCCESS,
+              PaymentStatus.PARTIALLY_REFUNDED,
+              PaymentStatus.REFUNDED,
+            ],
+          },
           transaction: txWhere,
         },
         _count: { method: true },
