@@ -50,20 +50,26 @@ app.use(cookieParser());
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
-app.use("/api/auth", authRoutes);
-app.use("/api", apiLimiter);
-app.use("/api/products", productRoutes);
-app.use("/api/categories", categoryRoutes);
-app.use("/api/transactions", transactionRoutes);
-app.use("/api/branches", branchRouter);
-app.use("/api/notifications", notificationRoutes);
-app.use("/api/ai", aiRoutes);
+const apiRouter = express.Router();
+
+apiRouter.use("/auth", authRoutes);
+apiRouter.use(apiLimiter);
+apiRouter.use("/products", productRoutes);
+apiRouter.use("/categories", categoryRoutes);
+apiRouter.use("/transactions", transactionRoutes);
+apiRouter.use("/branches", branchRouter);
+apiRouter.use("/notifications", notificationRoutes);
+apiRouter.use("/ai", aiRoutes);
+
+app.use("/api/v1", apiRouter);
 
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({
     status: "OK",
     message: "Server CrunchyGreen API berjalan",
-    docs: {
+    endpoints: {
+      "/health": "Cek status kesehatan server dan koneksi Redis",
+      "/api/v1": "Base URL REST API CrunchyGreen (v1)",
       "/api-docs":
         "Dokumentasi interaktif Swagger UI untuk mencoba endpoint API",
       "/api-docs.json": "Spesifikasi skema OpenAPI dalam format raw JSON",

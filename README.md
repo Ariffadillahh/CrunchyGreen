@@ -1,6 +1,8 @@
 # CrunchyGreen
 
-Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorepo menggunakan Next.js, Express.js, BullMQ Worker, FastAPI AI Service, Prisma, PostgreSQL (Supabase), dan Redis (Upstash).
+Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorepo menggunakan Next.js, Express.js, BullMQ Worker, **Realtime MQTT Broker (Aedes)**, FastAPI AI Service, Prisma, PostgreSQL (Supabase), dan Redis (Upstash).
+
+🌐 **Live Aplication:** https://crunchy-green-two.vercel.app
 
 ---
 
@@ -11,6 +13,7 @@ Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorep
 | Next.js | Frontend framework (App Router) |
 | React | UI library |
 | Express.js | Backend REST API & SSE realtime stream |
+| Aedes & `aedes-server-factory` | Self-hosted MQTT Broker (`apps/realtime`) — TCP (`1883`) untuk `api-server` & WebSocket (`8888`) untuk `pos-client` |
 | BullMQ | Background job queue untuk email notifikasi |
 | FastAPI (Python 3.11+) | AI Microservice (`apps/ai-service`) |
 | Scikit-Learn & Pandas | Klasifikasi transaksi & pemrosesan CSV |
@@ -26,14 +29,42 @@ Aplikasi Point of Sale (POS) multi-cabang berbasis web dengan arsitektur monorep
 
 ## Deployment & Hosting Architecture
 
-| Service / Component | Workspace | Hosting Platform | Notes |
+| Service / Component | Workspace | Hosting Platform | URL / Notes |
 |---|---|---|---|
-| **Frontend Web** | `apps/web` | **Vercel** | Next.js production deployment |
+| **Frontend Web** | `apps/web` | **Vercel** | [https://crunchy-green-two.vercel.app](https://crunchy-green-two.vercel.app) |
 | **Backend REST API** | `apps/api` | **VPS (Docker)** | Containerized Express API + Nginx & SSL |
 | **Background Worker** | `apps/worker` | **VPS (Docker)** | Containerized BullMQ consumer |
-| **AI Microservice** | `apps/ai-service` | **Railway** | Python FastAPI service |
+| **Realtime MQTT Broker** | `apps/realtime` | **VPS (Docker)** | Aedes MQTT TCP (`1883`) & WebSocket (`8888`) broker |
+| **AI Microservice** | `apps/ai-service` | **Railway** | [https://aiservicecg.up.railway.app](https://aiservicecg.up.railway.app) |
 | **Database** | `@crunchygreen/database` | **Supabase** | Managed PostgreSQL |
 | **Cache & Queue** | `@crunchygreen/redis` | **Upstash** | Managed Serverless Redis |
+
+---
+
+## API & AI Service Documentation
+
+### 1. Backend REST API (`apps/api`)
+* **Base Path:** `/api/v1` (dengan alias kompatibilitas di `/api`)
+* **Health Check:** `GET /health`
+* **Autentikasi & Otorisasi:** JWT + Redis token blacklist dengan Role-Based Access Control (`OWNER`, `ADMIN`, `BRANCH_MANAGER`, `CASHIER`).
+* **Modul Utama:**
+  * Auth & Manajemen Member/Organisasi
+  * Produk, Kategori, & Stok per Cabang
+  * Transaksi POS, Opsi POS (channel, diskon, pajak), & Pengajuan Refund
+  * Transfer Stok & Laporan Penjualan
+  * Proxy/Integrasi ke AI Service
+
+### 2. AI Microservice (`apps/ai-service`)
+* **Production Base URL:** [https://aiservicecg.up.railway.app](https://aiservicecg.up.railway.app)
+* **Interactive Docs (Swagger UI):** [https://aiservicecg.up.railway.app/docs](https://aiservicecg.up.railway.app/docs)
+* **Local Docs (Swagger UI):** [http://localhost:7860/docs](http://localhost:7860/docs)
+* **Health Check:** `GET /health`
+* **Fitur & Layanan Utama:**
+  * **Auto-Categorizer:** Klasifikasi tipe & kategori transaksi otomatis dari catatan kasir (`TfidfVectorizer` + `LinearSVC`).
+  * **Smart CSV/XLSX Import:** Normalisasi dan pemetaan kolom laporan POS `.csv` / `.xlsx` menggunakan Pandas + Google Gemini API.
+  * **Executive Financial Summary:** Analisis performa penjualan dan rekomendasi bisnis menggunakan Google Gemini API (dengan fallback OpenRouter).
+
+> **Catatan Kontrak API:** Dokumen detail arsitektur & kontrak API AI Service tersimpan di `apps/ai-service/dokumen/`.
 
 ---
 
@@ -61,7 +92,7 @@ python --version
 ### 2. Clone Repository
 
 ```bash
-git clone [https://github.com/Ariffadillahh/CrunchyGreen.git](https://github.com/Ariffadillahh/CrunchyGreen.git)
+git clone https://github.com/Ariffadillahh/CrunchyGreen.git
 cd CrunchyGreen
 
 ```
@@ -95,12 +126,13 @@ Setiap workspace dan root monorepo sudah dilengkapi file `.env.example` sebagai 
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
 cp apps/worker/.env.example apps/worker/.env
+cp apps/realtime/.env.example apps/realtime/.env
 cp apps/web/.env.example apps/web/.env
 cp apps/ai-service/.env.example apps/ai-service/.env
 
 ```
 
-> **Catatan:** Pastikan seluruh file `.env` sudah terisi dan disimpan sebelum menjalankan perintah database maupun server.
+> **Catatan:** Pastikan seluruh file `.env` sudah terisi dan disimpan (termasuk `MQTT_TCP_PORT`, `MQTT_WS_PORT`, dan `MQTT_SERVER_SECRET` pada `apps/realtime/.env`) sebelum menjalankan perintah database maupun server.
 
 ### 5. Database Setup
 
@@ -125,16 +157,19 @@ pnpm dev
 
 ```
 
-Frontend (`web`), Backend API (`api`), Background Worker (`worker`), dan shared packages akan berjalan secara bersamaan melalui Turborepo.
+Frontend (`web`), Backend API (`api`), Background Worker (`worker`), Realtime MQTT Broker (`realtime`), dan shared packages akan berjalan secara bersamaan melalui Turborepo.
 
 ### Local Development URLs
 
 | Application | URL |
 | --- | --- |
 | Frontend | http://localhost:3000 |
-| Backend API | http://localhost:5000/api |
-| Backend Health Check | http://localhost:5000/health |
-| AI Service | http://localhost:7860 |
+| Backend API | http://localhost:5002/api/v1 |
+| Backend Health Check | http://localhost:5002/health |
+| Backend Docs (Swagger) | http://localhost:5002/api-docs |
+| Realtime MQTT (TCP) | `mqtt://localhost:1883` (`api-server`) |
+| Realtime MQTT (WebSocket) | `ws://localhost:8888` (`pos-client`) |
+| AI Service | http://localhost:7860/api/v1/ai/ |
 | AI Service Health Check | http://localhost:7860/health |
 | AI Service Docs (Swagger) | http://localhost:7860/docs |
 
@@ -149,32 +184,14 @@ CrunchyGreen/
 │   │   └── .env.example
 │   ├── api/                        # Express.js REST API & SSE stream (VPS Docker)
 │   │   ├── src/
-│   │   │   ├── config/
-│   │   │   ├── controllers/
-│   │   │   ├── lib/
-│   │   │   ├── middlewares/
-│   │   │   ├── queues/
-│   │   │   ├── repositories/
-│   │   │   ├── routes/
-│   │   │   ├── schema/
-│   │   │   ├── services/
-│   │   │   ├── utils/
-│   │   │   └── app.ts
 │   │   └── .env.example
 │   ├── worker/                     # BullMQ background worker (VPS Docker)
 │   │   ├── src/
-│   │   │   ├── lib/
-│   │   │   ├── workers/
-│   │   │   └── index.ts
+│   │   └── .env.example
+│   ├── realtime/                   # Aedes MQTT TCP & WebSocket broker (VPS Docker)
+│   │   ├── src/
 │   │   └── .env.example
 │   └── ai-service/                 # Python FastAPI AI microservice (Railway)
-│       ├── app/                    # FastAPI app, config, preprocessing, services
-│       ├── dataset/                # Dataset referensi Excel
-│       ├── dokumen/                # Dokumen arsitektur & kontrak API
-│       ├── experiments/            # Notebook training (Colab-ready)
-│       ├── models/                 # Model terlatih (.joblib)
-│       ├── task/                   # Task breakdown pengembangan
-│       ├── tests/                  # Unit & integration tests (pytest)
 │       └── .env.example
 │
 ├── packages/
@@ -214,11 +231,11 @@ Evaluasi model klasifikasi teks lokal pada `apps/ai-service/experiments/model_co
 Eksperimen pada `apps/ai-service/experiments/model_comparison_1000rows.ipynb` menggunakan gabungan sheet `Transaksi_Harian` (1.000 baris) dan `Sample_Catatan_AE` (1.000 baris) dari `Dummy_Dataset_Crunchy_Green_1000rows_Asah2026.xlsx` (total **2.000 baris**, 1.973 teks unik, 8 kategori transaksi — termasuk variasi typo dan singkatan kasir), diproses dengan `clean_text()`, lalu dibagi **80% Train (1.600 baris) / 20% Test (400 baris)** (`stratify=y`, `random_state=42`).
 
 | Model | Pipeline | Accuracy | Macro F1-Score | Inference Time (ms) — 400 Test Samples | Inference Time (ms/sample) | Status |
-|---|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- | --- |
 | Baseline | `TfidfVectorizer()` + `MultinomialNB()` | 0.9750 (97.50%) | 0.9867 | 1.3814 ms | 0.0035 ms | - |
 | Kandidat Utama | `TfidfVectorizer()` + `LinearSVC(random_state=42)` | **0.9925 (99.25%)** | **0.9957** | 1.3968 ms | 0.0035 ms | Terpilih (`models/categorizer_model_1000rows.joblib`) |
 
-- **Alasan Pemilihan:** Pada dataset yang jauh lebih bervariasi dan mengandung typo/singkatan nyata, `LinearSVC` tetap unggul di seluruh kategori (**99.25% Accuracy**, **0.9957 Macro F1**) dibanding `MultinomialNB` (**97.50% Accuracy**, **0.9867 Macro F1**), khususnya dalam membedakan kanal penjualan (`Penjualan Shopee`, `Penjualan Grab`, `Penjualan Offline`) dengan waktu inferensi tetap ~`0.0035 ms` per transaksi. Model dataset lama (`models/categorizer_model.joblib`) tetap dipertahankan terpisah.
+* **Alasan Pemilihan:** Pada dataset yang jauh lebih bervariasi dan mengandung typo/singkatan nyata, `LinearSVC` tetap unggul di seluruh kategori (**99.25% Accuracy**, **0.9957 Macro F1**) dibanding `MultinomialNB` (**97.50% Accuracy**, **0.9867 Macro F1**), khususnya dalam membedakan kanal penjualan (`Penjualan Shopee`, `Penjualan Grab`, `Penjualan Offline`) dengan waktu inferensi tetap ~`0.0035 ms` per transaksi. Model dataset lama (`models/categorizer_model.joblib`) tetap dipertahankan terpisah.
 
 ---
 
@@ -226,7 +243,7 @@ Eksperimen pada `apps/ai-service/experiments/model_comparison_1000rows.ipynb` me
 
 | Command | Description |
 | --- | --- |
-| `pnpm dev` | Menjalankan seluruh aplikasi (`web`, `api`, `worker`) |
+| `pnpm dev` | Menjalankan seluruh aplikasi (`web`, `api`, `worker`, `realtime`) |
 | `pnpm build` | Build seluruh aplikasi dan shared packages |
 | `pnpm lint` | Menjalankan linting di seluruh workspace |
 | `pnpm check-types` | Memeriksa TypeScript di seluruh workspace |
@@ -241,7 +258,7 @@ Eksperimen pada `apps/ai-service/experiments/model_comparison_1000rows.ipynb` me
 ## Security Notes
 
 * Jangan commit file `.env` di root maupun di dalam folder `apps/*`.
-* Jangan membagikan credentials database, Redis, SMTP, Cloudinary, maupun secret JWT.
+* Jangan membagikan credentials database, Redis, `MQTT_SERVER_SECRET`, SMTP, Cloudinary, maupun secret JWT.
 * Pastikan seluruh environment variables sudah dikonfigurasi dengan benar sebelum menjalankan aplikasi.
 
 ---
