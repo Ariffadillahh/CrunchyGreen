@@ -81,8 +81,18 @@ export const authenticate = async (
   }
 
   try {
-    const tokenHash = getTokenHash(token);
-    const isRevoked = await redis.get(`blacklist:access:${tokenHash}`);
+    let isRevoked: string | null = null;
+
+    // Fallback: jika Redis penuh/down, jangan bikin semua API error 500
+    try {
+      const tokenHash = getTokenHash(token);
+      isRevoked = await redis.get(`blacklist:access:${tokenHash}`);
+    } catch (redisError) {
+      console.warn(
+        "[AuthMiddleware] Redis gagal saat cek blacklist token, fallback ke validasi JWT:",
+        redisError instanceof Error ? redisError.message : redisError,
+      );
+    }
 
     if (isRevoked) {
       return next(

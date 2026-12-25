@@ -115,30 +115,41 @@ const generateUniqueEan13Barcode = async (
 };
 
 const deleteKeysByPattern = async (pattern: string): Promise<void> => {
-  const stream = redis.scanStream({
-    match: pattern,
-    count: 100,
-  });
+  try {
+    const stream = redis.scanStream({
+      match: pattern,
+      count: 100,
+    });
 
-  const keysToDelete: string[] = [];
-  for await (const keys of stream) {
-    if (Array.isArray(keys) && keys.length > 0) {
-      keysToDelete.push(...keys);
+    const keysToDelete: string[] = [];
+    for await (const keys of stream) {
+      if (Array.isArray(keys) && keys.length > 0) {
+        keysToDelete.push(...keys);
+      }
     }
-  }
 
-  if (keysToDelete.length > 0) {
-    await redis.del(...keysToDelete);
+    if (keysToDelete.length > 0) {
+      await redis.del(...keysToDelete);
+    }
+  } catch (err) {
+    console.warn(
+      `[ProductService] Gagal hapus cache pattern (${pattern}), dilewati:`,
+      err instanceof Error ? err.message : err,
+    );
   }
 };
 
 const invalidateCache = async (organizationId: string): Promise<void> => {
-  await Promise.all([
-    deleteKeysByPattern(`org:${organizationId}:products*`),
-    deleteKeysByPattern(`org:${organizationId}:categories*`),
-    deleteKeysByPattern(`org:${organizationId}:branches*`),
-    deleteKeysByPattern(`org:${organizationId}:stock-transfers*`),
-  ]);
+  try {
+    await Promise.all([
+      deleteKeysByPattern(`org:${organizationId}:products*`),
+      deleteKeysByPattern(`org:${organizationId}:categories*`),
+      deleteKeysByPattern(`org:${organizationId}:branches*`),
+      deleteKeysByPattern(`org:${organizationId}:stock-transfers*`),
+    ]);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
 };
 
 export const createProduct = async (
@@ -250,8 +261,15 @@ export const getProducts = async (
     branchId: targetBranchId || "",
   })}`;
 
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      "[ProductService] Redis GET gagal (getProducts), fallback ke DB:",
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const where: Prisma.ProductWhereInput = {
     organizationId,
@@ -285,7 +303,12 @@ export const getProducts = async (
     },
   };
 
-  await redis.set(cacheKey, JSON.stringify(result), "EX", CACHE_TTL);
+  try {
+    await redis.set(cacheKey, JSON.stringify(result), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return result;
 };
 
@@ -295,8 +318,16 @@ export const getProductDetail = async (
 ) => {
   const organizationId = await resolveOrganizationId(user);
   const cacheKey = `org:${organizationId}:products:detail:${identifier}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      `[ProductService] Redis GET gagal (getProductDetail: ${identifier}), fallback ke DB:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const product = await productRepo.findProductDetailByIdentifier(
     organizationId,
@@ -304,7 +335,12 @@ export const getProductDetail = async (
   );
   if (!product) throw new AppError("Produk tidak ditemukan", 404);
 
-  await redis.set(cacheKey, JSON.stringify(product), "EX", CACHE_TTL);
+  try {
+    await redis.set(cacheKey, JSON.stringify(product), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return product;
 };
 
@@ -598,11 +634,24 @@ export const getStockTransfers = async (
   const organizationId = await resolveOrganizationId(user);
   const cacheKey = `org:${organizationId}:stock-transfers:list`;
 
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      "[ProductService] Redis GET gagal (getStockTransfers), fallback ke DB:",
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const transfers = await productRepo.findStockTransfers(organizationId);
-  await redis.set(cacheKey, JSON.stringify(transfers), "EX", CACHE_TTL);
+
+  try {
+    await redis.set(cacheKey, JSON.stringify(transfers), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return transfers;
 };
 

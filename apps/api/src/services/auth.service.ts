@@ -289,12 +289,19 @@ export const logout = async (refreshToken?: string, accessToken?: string) => {
     if (decoded?.exp) {
       const ttl = decoded.exp - Math.floor(Date.now() / 1000);
       if (ttl > 0) {
-        await redis.set(
-          `blacklist:access:${hashToken(accessToken)}`,
-          "1",
-          "EX",
-          ttl,
-        );
+        try {
+          await redis.set(
+            `blacklist:access:${hashToken(accessToken)}`,
+            "1",
+            "EX",
+            ttl,
+          );
+        } catch (err) {
+          console.warn(
+            "[AuthService] Redis gagal saat blacklist access token, dilewati:",
+            err instanceof Error ? err.message : err,
+          );
+        }
       }
     }
   }

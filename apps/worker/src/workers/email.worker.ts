@@ -1,4 +1,4 @@
-import { Worker, Queue, Job } from "bullmq";
+import { Worker, Job } from "bullmq";
 import { createBullMQConnection } from "@crunchygreen/redis";
 import { prisma } from "@crunchygreen/database";
 import {
@@ -8,15 +8,15 @@ import {
   sendDailySalesRecapEmail,
 } from "../lib/mailer.js";
 
-const EMAIL_QUEUE_NAME = "email-notifications";
+export const EMAIL_QUEUE_NAME = "email-notifications";
 
-interface ForgotPasswordEmailJobData {
+export interface ForgotPasswordEmailJobData {
   email: string;
   name: string;
   resetToken: string;
 }
 
-interface MemberCredentialsEmailJobData {
+export interface MemberCredentialsEmailJobData {
   email: string;
   name: string;
   temporaryPassword: string;
@@ -24,7 +24,7 @@ interface MemberCredentialsEmailJobData {
   branchName?: string;
 }
 
-interface LowStockEmailJobData {
+export interface LowStockEmailJobData {
   email: string;
   name: string;
   branchName: string;
@@ -36,9 +36,9 @@ interface LowStockEmailJobData {
   maxReminders: number;
 }
 
-type DailySalesRecapJobData = Record<string, never>;
+export type DailySalesRecapJobData = Record<string, never>;
 
-type EmailJobData =
+export type EmailJobData =
   | ForgotPasswordEmailJobData
   | MemberCredentialsEmailJobData
   | LowStockEmailJobData
@@ -68,10 +68,10 @@ const getTodayRangeWIB = () => {
     timeZone: "Asia/Jakarta",
   }).format(now);
 
-  return { start: startOfDayWib, end: now, dateLabel };
+  return { start: startOfDayWib, end: now, dateLabel, wibNow };
 };
 
-const processDailyRecapForAllOrgs = async (): Promise<void> => {
+export const processDailyRecapForAllOrgs = async (): Promise<void> => {
   const { start, end, dateLabel } = getTodayRangeWIB();
 
   const organizations = await prisma.organization.findMany({
@@ -171,113 +171,190 @@ const processDailyRecapForAllOrgs = async (): Promise<void> => {
   }
 };
 
-export const startEmailWorker = async () => {
-  const connection = createBullMQConnection();
-  const queue = new Queue<EmailJobData>(EMAIL_QUEUE_NAME, { connection });
+/**
+ * Fungsi eksekusi email terpisah.
+ * Dipanggil oleh BullMQ Worker, atau bisa dipanggil langsung sebagai fallback
+ * saat Redis Upstash down / limit habis.
+ */
+export const executeEmailJob = async (
+  jobName: string,
+  data: EmailJobData,
+): Promise<void> => {
+  const frontendUrl = (
+    process.env.FRONTEND_URL || "http://localhost:3000"
+  ).replace(/\/$/, "");
 
+  if (jobName === "send-forgot-password") {
+    const { email, name, resetToken } = data as ForgotPasswordEmailJobData;
+    const resetUrl = `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(resetToken)}`;
+
+    await sendResetPasswordEmail({
+      to: email,
+      name,
+      resetUrl,
+    });
+  } else if (jobName === "send-member-credentials") {
+    const { email, name, temporaryPassword, roleLabel, branchName } =
+      data as MemberCredentialsEmailJobData;
+
+    await sendMemberCredentialsEmail({
+      to: email,
+      name,
+      email,
+      temporaryPassword,
+      roleLabel,
+      branchName,
+      loginUrl: `${frontendUrl}/auth/sign-in`,
+    });
+  } else if (jobName === "send-low-stock-email") {
+    const {
+      email,
+      name,
+      branchName,
+      productName,
+      sku,
+      currentStock,
+      threshold,
+      reminderCount,
+      maxReminders,
+    } = data as LowStockEmailJobData;
+
+    await sendLowStockEmail({
+      to: email,
+      name,
+      branchName,
+      productName,
+      sku,
+      currentStock,
+      threshold,
+      reminderCount,
+      maxReminders,
+    });
+  } else if (jobName === "send-daily-sales-recap") {
+    await processDailyRecapForAllOrgs();
+  } else {
+    throw new Error(`Nama job email tidak dikenal: ${jobName}`);
+  }
+};
+
+/**
+ * Scheduler lokal tanpa memakan kuota Redis BullMQ.
+ * Membaca langsung dari DAILY_RECAP_CRON (format: "menit jam * * *", contoh: "0 21 * * *").
+ */
+let lastRecapDate = "";
+const startLocalDailyRecapScheduler = () => {
   const cronPattern = process.env.DAILY_RECAP_CRON || "0 21 * * *";
+  const [minuteStr = "0", hourStr = "21"] = cronPattern.trim().split(/\s+/);
+  const targetMinute = Number(minuteStr);
+  const targetHour = Number(hourStr);
 
-  await queue.upsertJobScheduler(
-    "daily-sales-recap-scheduler",
-    {
-      pattern: cronPattern,
-      tz: "Asia/Jakarta",
-    },
-    {
-      name: "send-daily-sales-recap",
-      data: {},
-    },
-  );
-
-  await queue.close();
-
-  console.log("[EmailWorker] Menjalankan worker pada queue:", EMAIL_QUEUE_NAME);
   console.log(
-    `[EmailWorker] Jadwal rekap harian aktif: "${cronPattern}" (Asia/Jakarta)`,
+    `[EmailWorker] Jadwal rekap harian lokal aktif: "${cronPattern}" (${String(targetHour).padStart(2, "0")}:${String(targetMinute).padStart(2, "0")} WIB)`,
   );
 
-  const worker = new Worker<EmailJobData>(
-    EMAIL_QUEUE_NAME,
-    async (job: Job<EmailJobData>) => {
-      console.log(`[EmailWorker] Memproses job ${job.id} (${job.name})...`);
-      const frontendUrl = (
-        process.env.FRONTEND_URL || "http://localhost:3000"
-      ).replace(/\/$/, "");
+  setInterval(async () => {
+    try {
+      const { wibNow } = getTodayRangeWIB();
+      const todayKey = `${wibNow.getUTCFullYear()}-${wibNow.getUTCMonth() + 1}-${wibNow.getUTCDate()}`;
 
-      if (job.name === "send-forgot-password") {
-        const { email, name, resetToken } =
-          job.data as ForgotPasswordEmailJobData;
-        const resetUrl = `${frontendUrl}/auth/reset-password?token=${encodeURIComponent(resetToken)}`;
-
-        await sendResetPasswordEmail({
-          to: email,
-          name,
-          resetUrl,
-        });
-      } else if (job.name === "send-member-credentials") {
-        const { email, name, temporaryPassword, roleLabel, branchName } =
-          job.data as MemberCredentialsEmailJobData;
-
-        await sendMemberCredentialsEmail({
-          to: email,
-          name,
-          email,
-          temporaryPassword,
-          roleLabel,
-          branchName,
-          loginUrl: `${frontendUrl}/auth/sign-in`,
-        });
-      } else if (job.name === "send-low-stock-email") {
-        const {
-          email,
-          name,
-          branchName,
-          productName,
-          sku,
-          currentStock,
-          threshold,
-          reminderCount,
-          maxReminders,
-        } = job.data as LowStockEmailJobData;
-
-        await sendLowStockEmail({
-          to: email,
-          name,
-          branchName,
-          productName,
-          sku,
-          currentStock,
-          threshold,
-          reminderCount,
-          maxReminders,
-        });
-      } else if (job.name === "send-daily-sales-recap") {
+      if (
+        wibNow.getUTCHours() === targetHour &&
+        wibNow.getUTCMinutes() === targetMinute &&
+        lastRecapDate !== todayKey
+      ) {
+        lastRecapDate = todayKey;
+        console.log("[EmailWorker] Menjalankan rekap harian...");
         await processDailyRecapForAllOrgs();
-      } else {
-        throw new Error(`Nama job email tidak dikenal: ${job.name}`);
+        console.log("[EmailWorker] Rekap harian selesai.");
       }
-    },
-    {
-      connection,
-      concurrency: 5,
-    },
-  );
+    } catch (err) {
+      console.error("[EmailWorker] Gagal menjalankan rekap harian:", err);
+    }
+  }, 30 * 1000); // cek setiap 30 detik di RAM (0 Redis command)
+};
 
-  worker.on("ready", () => {
-    console.log("[EmailWorker] Terhubung ke Redis dan siap mengirim email");
-  });
+export const startEmailWorker = async () => {
+  // 1. Jalankan scheduler rekap harian lokal (0 Redis command)
+  startLocalDailyRecapScheduler();
 
-  worker.on("completed", (job) => {
-    console.log(`[EmailWorker] Job ${job.id} (${job.name}) selesai dikirim`);
-  });
+  // 2. Opsional: matikan Redis worker lewat env jika ingin full non-Redis sementara
+  if (process.env.DISABLE_REDIS_WORKER === "true") {
+    console.log(
+      "[EmailWorker] Redis worker dinonaktifkan via env. Hanya scheduler lokal yang aktif.",
+    );
+    return null;
+  }
 
-  worker.on("failed", (job, err) => {
-    console.error(`[EmailWorker] Job ${job?.id} (${job?.name}) gagal:`, err);
-  });
+  // 3. Jalankan BullMQ Worker dengan interval hemat kuota Upstash
+  try {
+    const connection = createBullMQConnection();
 
-  worker.on("error", (err) => {
-    console.error("[EmailWorker] Koneksi Redis error:", err);
-  });
+    console.log(
+      "[EmailWorker] Menjalankan worker hemat kuota pada queue:",
+      EMAIL_QUEUE_NAME,
+    );
 
-  return worker;
+    const worker = new Worker<EmailJobData>(
+      EMAIL_QUEUE_NAME,
+      async (job: Job<EmailJobData>) => {
+        console.log(`[EmailWorker] Memproses job ${job.id} (${job.name})...`);
+        await executeEmailJob(job.name, job.data);
+      },
+      {
+        connection,
+        concurrency: 2,
+        drainDelay: 60, // 1 menit - email forgot password tetap cepat, kuota tetap irit
+        stalledInterval: 300_000, // 5 menit
+        lockDuration: 120_000, // 2 menit
+        maxStalledCount: 1,
+        removeOnComplete: { count: 10 },
+        removeOnFail: { count: 20 },
+      },
+    );
+
+    worker.on("ready", () => {
+      console.log("[EmailWorker] Terhubung ke Redis dan siap mengirim email");
+    });
+
+    worker.on("completed", (job) => {
+      console.log(`[EmailWorker] Job ${job.id} (${job.name}) selesai dikirim`);
+    });
+
+    worker.on("failed", (job, err) => {
+      console.error(`[EmailWorker] Job ${job?.id} (${job?.name}) gagal:`, err);
+    });
+
+    let lastRedisErrorLog = 0;
+    let isRedisLimitReached = false;
+
+    worker.on("error", async (err) => {
+      const msg = err.message || "";
+
+      // Kalau kuota Upstash habis, matikan BullMQ worker agar tidak spam log
+      if (msg.includes("max requests limit exceeded")) {
+        if (!isRedisLimitReached) {
+          isRedisLimitReached = true;
+          console.error(
+            "[EmailWorker] Kuota Upstash Redis habis (500K). BullMQ Worker dimatikan sementara; scheduler rekap harian lokal tetap aktif.",
+          );
+          await worker.close().catch(() => {});
+        }
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastRedisErrorLog > 5 * 60 * 1000) {
+        lastRedisErrorLog = now;
+        console.error("[EmailWorker] Koneksi Redis error:", msg);
+      }
+    });
+
+    return worker;
+  } catch (err) {
+    console.error(
+      "[EmailWorker] Gagal inisialisasi BullMQ worker (Redis mungkin down/limit):",
+      err,
+    );
+    return null;
+  }
 };

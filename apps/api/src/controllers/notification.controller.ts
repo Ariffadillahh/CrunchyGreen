@@ -189,31 +189,84 @@ export const streamNotifications = async (
   res.setHeader("Connection", "keep-alive");
   res.flushHeaders();
 
-  const subscriber = redis.duplicate();
   const channels = branchIds.map((id) => `realtime:branch:${id}`);
   const allowedSet = new Set(branchIds);
 
-  await subscriber.subscribe(...channels);
-
-  subscriber.on("message", (_ch, message) => {
-    try {
-      const parsed = JSON.parse(message);
-      const payloadBranchId = parsed?.data?.branchId || parsed?.branchId;
-      if (payloadBranchId && !allowedSet.has(payloadBranchId)) return;
-    } catch {
-      return;
-    }
-
-    res.write(`data: ${message}\n\n`);
-  });
+  let subscriber: ReturnType<typeof redis.duplicate> | null = null;
+  let isUsingRedis = false;
 
   const heartbeat = setInterval(() => {
     res.write(": ping\n\n");
   }, 25000);
 
+  try {
+    subscriber = redis.duplicate();
+
+    // Cegah Unhandled Error event bikin server crash saat Redis penuh/down
+    subscriber.on("error", (err) => {
+      console.warn(
+        "[NotificationStream] Redis subscriber error, fallback ke mode DB:",
+        err.message,
+      );
+    });
+
+    await subscriber.subscribe(...channels);
+    isUsingRedis = true;
+
+    subscriber.on("message", (_ch, message) => {
+      try {
+        const parsed = JSON.parse(message);
+        const payloadBranchId = parsed?.data?.branchId || parsed?.branchId;
+        if (payloadBranchId && !allowedSet.has(payloadBranchId)) return;
+      } catch {
+        return;
+      }
+
+      res.write(`data: ${message}\n\n`);
+    });
+  } catch (err) {
+    console.warn(
+      "[NotificationStream] Gagal subscribe ke Redis (mungkin penuh/limit). Stream beralih ke fallback DB.",
+      err instanceof Error ? err.message : err,
+    );
+
+    // Kirim notifikasi awal langsung dari DB sebagai fallback
+    try {
+      const results = await Promise.all(
+        branchIds.map((branchId) => getBranchNotifications(branchId)),
+      );
+      const notifications = results
+        .flat()
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+
+      res.write(
+        `data: ${JSON.stringify({ type: "FALLBACK_SYNC", data: notifications })}\n\n`,
+      );
+    } catch (dbErr) {
+      console.error(
+        "[NotificationStream] Gagal ambil fallback dari DB:",
+        dbErr,
+      );
+    }
+  }
+
   req.on("close", async () => {
     clearInterval(heartbeat);
-    await subscriber.unsubscribe(...channels);
-    subscriber.disconnect();
+
+    if (subscriber) {
+      try {
+        if (isUsingRedis) {
+          await subscriber.unsubscribe(...channels);
+        }
+      } catch {
+        // abaikan jika Redis sedang down
+      } finally {
+        try {
+          subscriber.disconnect();
+        } catch {
+          // abaikan
+        }
+      }
+    }
   });
 };

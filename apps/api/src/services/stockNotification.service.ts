@@ -53,7 +53,11 @@ export const handleBranchProductStockChange = async (
   const stateKey = getStateKey(branchId, productId);
 
   if (currentStock >= LOW_STOCK_THRESHOLD) {
-    await redis.del(notifKey, stateKey);
+    try {
+      await redis.del(notifKey, stateKey);
+    } catch {
+      // abaikan jika Redis penuh/down
+    }
 
     publishBranchEvent(branchId, "notifications", {
       event: "LOW_STOCK_RESOLVED",
@@ -76,7 +80,16 @@ export const handleBranchProductStockChange = async (
     return;
   }
 
-  const rawState = await redis.get(stateKey);
+  let rawState: string | null = null;
+  try {
+    rawState = await redis.get(stateKey);
+  } catch (err) {
+    console.warn(
+      "[StockNotification] Redis GET state gagal, lanjut dengan state default:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
   let state: StockAlertState = rawState
     ? (JSON.parse(rawState) as StockAlertState)
     : {
@@ -140,7 +153,16 @@ export const handleBranchProductStockChange = async (
       updatedAt: new Date().toISOString(),
     };
 
-    await redis.set(notifKey, JSON.stringify(payload), "EX", NOTIF_TTL_SECONDS);
+    try {
+      await redis.set(
+        notifKey,
+        JSON.stringify(payload),
+        "EX",
+        NOTIF_TTL_SECONDS,
+      );
+    } catch {
+      // abaikan jika Redis penuh/down
+    }
 
     publishBranchEvent(branchId, "notifications", {
       event: "LOW_STOCK_ALERT",
@@ -182,34 +204,80 @@ export const handleBranchProductStockChange = async (
     );
 
     for (const recipient of uniqueRecipients) {
-      await enqueueLowStockEmail({
-        email: recipient.email,
-        name: recipient.name,
-        branchName: branchProduct.branch.name,
-        productName: branchProduct.product.name,
-        sku: branchProduct.product.sku,
-        currentStock,
-        threshold: LOW_STOCK_THRESHOLD,
-        reminderCount: nextEmailNumber,
-        maxReminders: MAX_EMAIL_REMINDERS,
-      });
+      try {
+        await enqueueLowStockEmail({
+          email: recipient.email,
+          name: recipient.name,
+          branchName: branchProduct.branch.name,
+          productName: branchProduct.product.name,
+          sku: branchProduct.product.sku,
+          currentStock,
+          threshold: LOW_STOCK_THRESHOLD,
+          reminderCount: nextEmailNumber,
+          maxReminders: MAX_EMAIL_REMINDERS,
+        });
+      } catch (err) {
+        console.warn(
+          `[StockNotification] Gagal enqueue email low-stock ke ${recipient.email}:`,
+          err instanceof Error ? err.message : err,
+        );
+      }
     }
   }
 
-  await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
+  try {
+    await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
 };
 
 export const getBranchNotifications = async (
   branchId: string,
 ): Promise<LowStockNotificationPayload[]> => {
-  const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
-  if (keys.length === 0) return [];
+  try {
+    const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
+    if (keys.length === 0) return [];
 
-  const values = await redis.mget(...keys);
-  return values
-    .filter((v): v is string => v !== null)
-    .map((v) => JSON.parse(v) as LowStockNotificationPayload)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const values = await redis.mget(...keys);
+    return values
+      .filter((v): v is string => v !== null)
+      .map((v) => JSON.parse(v) as LowStockNotificationPayload)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  } catch (err) {
+    console.warn(
+      `[StockNotification] Redis gagal (getBranchNotifications: ${branchId}), fallback ke DB:`,
+      err instanceof Error ? err.message : err,
+    );
+
+    // Fallback langsung ke PostgreSQL: ambil produk dengan stok 0 di cabang ini
+    const outOfStockItems = await prisma.branchProduct.findMany({
+      where: {
+        branchId,
+        stock: 0,
+        product: { deletedAt: null },
+      },
+      include: {
+        product: { select: { name: true, sku: true } },
+        branch: { select: { name: true } },
+      },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    return outOfStockItems.map((bp) => ({
+      id: `${bp.branchId}:${bp.productId}`,
+      type: "LOW_STOCK",
+      branchId: bp.branchId,
+      branchName: bp.branch.name,
+      productId: bp.productId,
+      productName: bp.product.name,
+      sku: bp.product.sku,
+      currentStock: bp.stock,
+      threshold: LOW_STOCK_THRESHOLD,
+      isRead: false,
+      updatedAt: bp.updatedAt.toISOString(),
+    }));
+  }
 };
 
 export const markNotificationAsRead = async (
@@ -223,15 +291,22 @@ export const markNotificationAsRead = async (
   const notifKey = getNotifKey(branchId, cleanProductId);
   const stateKey = getStateKey(branchId, cleanProductId);
 
-  const [, rawState] = await Promise.all([
-    redis.del(notifKey),
-    redis.get(stateKey),
-  ]);
+  try {
+    const [, rawState] = await Promise.all([
+      redis.del(notifKey),
+      redis.get(stateKey),
+    ]);
 
-  if (rawState) {
-    const state = JSON.parse(rawState) as StockAlertState;
-    state.acknowledged = true;
-    await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
+    if (rawState) {
+      const state = JSON.parse(rawState) as StockAlertState;
+      state.acknowledged = true;
+      await redis.set(stateKey, JSON.stringify(state), "EX", STATE_TTL_SECONDS);
+    }
+  } catch (err) {
+    console.warn(
+      `[StockNotification] Redis gagal saat markNotificationAsRead (${branchId}:${cleanProductId}), dilewati:`,
+      err instanceof Error ? err.message : err,
+    );
   }
 
   publishBranchEvent(branchId, "notifications", {
@@ -257,13 +332,20 @@ export const markNotificationAsRead = async (
 export const markAllNotificationsAsRead = async (
   branchId: string,
 ): Promise<void> => {
-  const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
-  if (keys.length === 0) return;
+  try {
+    const keys = await redis.keys(`notif:branch:${branchId}:low_stock:*`);
+    if (keys.length === 0) return;
 
-  for (const key of keys) {
-    const productId = key.split(":").pop();
-    if (productId) {
-      await markNotificationAsRead(branchId, productId);
+    for (const key of keys) {
+      const productId = key.split(":").pop();
+      if (productId) {
+        await markNotificationAsRead(branchId, productId);
+      }
     }
+  } catch (err) {
+    console.warn(
+      `[StockNotification] Redis gagal saat markAllNotificationsAsRead (${branchId}), dilewati:`,
+      err instanceof Error ? err.message : err,
+    );
   }
 };

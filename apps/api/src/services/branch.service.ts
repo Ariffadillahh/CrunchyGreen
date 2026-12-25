@@ -34,13 +34,20 @@ const resolveOrganizationId = async (
 };
 
 const invalidateBranchCache = async (organizationId: string): Promise<void> => {
-  const [branchKeys, productKeys] = await Promise.all([
-    redis.keys(`org:${organizationId}:branches*`),
-    redis.keys(`org:${organizationId}:products*`),
-  ]);
-  const allKeys = [...branchKeys, ...productKeys];
-  if (allKeys.length > 0) {
-    await redis.del(...allKeys);
+  try {
+    const [branchKeys, productKeys] = await Promise.all([
+      redis.keys(`org:${organizationId}:branches*`),
+      redis.keys(`org:${organizationId}:products*`),
+    ]);
+    const allKeys = [...branchKeys, ...productKeys];
+    if (allKeys.length > 0) {
+      await redis.del(...allKeys);
+    }
+  } catch (err) {
+    console.warn(
+      "[BranchService] Gagal invalidate cache Redis (mungkin penuh/down), dilewati:",
+      err instanceof Error ? err.message : err,
+    );
   }
 };
 
@@ -51,15 +58,27 @@ export const getBranches = async (
   const organizationId = await resolveOrganizationId(user);
   const cacheKey = `org:${organizationId}:branches:list:${includeInactive ? "all" : "active"}`;
 
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      `[BranchService] Redis GET gagal (${cacheKey}), fallback ke DB:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const branches = await branchRepo.findBranchesByOrganization(
     organizationId,
     includeInactive,
   );
 
-  await redis.set(cacheKey, JSON.stringify(branches), "EX", CACHE_TTL);
+  try {
+    await redis.set(cacheKey, JSON.stringify(branches), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return branches;
 };
 
@@ -70,13 +89,25 @@ export const getBranchById = async (
   const organizationId = await resolveOrganizationId(user);
   const cacheKey = `org:${organizationId}:branches:detail:${branchId}`;
 
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      `[BranchService] Redis GET gagal (${cacheKey}), fallback ke DB:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const branch = await branchRepo.findBranchById(organizationId, branchId);
   if (!branch) throw new AppError("Cabang tidak ditemukan", 404);
 
-  await redis.set(cacheKey, JSON.stringify(branch), "EX", CACHE_TTL);
+  try {
+    await redis.set(cacheKey, JSON.stringify(branch), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return branch;
 };
 

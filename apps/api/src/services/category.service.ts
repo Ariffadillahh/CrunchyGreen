@@ -19,13 +19,20 @@ class AppError extends Error {
 const invalidateCategoryAndProductCache = async (
   organizationId: string,
 ): Promise<void> => {
-  const [catKeys, prodKeys] = await Promise.all([
-    redis.keys(`org:${organizationId}:categories*`),
-    redis.keys(`org:${organizationId}:products:*`),
-  ]);
-  const allKeys = [...catKeys, ...prodKeys];
-  if (allKeys.length > 0) {
-    await redis.del(...allKeys);
+  try {
+    const [catKeys, prodKeys] = await Promise.all([
+      redis.keys(`org:${organizationId}:categories*`),
+      redis.keys(`org:${organizationId}:products:*`),
+    ]);
+    const allKeys = [...catKeys, ...prodKeys];
+    if (allKeys.length > 0) {
+      await redis.del(...allKeys);
+    }
+  } catch (err) {
+    console.warn(
+      "[CategoryService] Gagal invalidate cache Redis (mungkin penuh/down), dilewati:",
+      err instanceof Error ? err.message : err,
+    );
   }
 };
 
@@ -47,11 +54,25 @@ export const getCategories = async (
   query: GetCategoriesQueryDTO,
 ) => {
   const cacheKey = `org:${organizationId}:categories:${query.search || "all"}`;
-  const cached = await redis.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+
+  try {
+    const cached = await redis.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+  } catch (err) {
+    console.warn(
+      `[CategoryService] Redis GET gagal (${cacheKey}), fallback ke DB:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
 
   const categories = await categoryRepo.findAll(organizationId, query.search);
-  await redis.set(cacheKey, JSON.stringify(categories), "EX", CACHE_TTL);
+
+  try {
+    await redis.set(cacheKey, JSON.stringify(categories), "EX", CACHE_TTL);
+  } catch {
+    // abaikan jika Redis penuh/down
+  }
+
   return categories;
 };
 
