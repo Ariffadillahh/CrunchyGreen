@@ -206,11 +206,15 @@ export const forgotPassword = async (data: ForgotPasswordDTO) => {
 
   await authRepo.setResetToken(user.id, hashedResetToken, expiry);
 
-  await enqueueForgotPasswordEmail({
-    email: user.email,
-    name: user.name,
-    resetToken: rawResetToken,
-  });
+  try {
+    await enqueueForgotPasswordEmail({
+      email: user.email,
+      name: user.name,
+      resetToken: rawResetToken,
+    });
+  } catch (err) {
+    console.error("[forgotPassword] Gagal enqueue email reset password:", err);
+  }
 
   return {
     message: "Jika email terdaftar, instruksi reset password telah dikirim",

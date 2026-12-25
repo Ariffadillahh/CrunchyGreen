@@ -33,6 +33,7 @@ export type EmailJobData =
   | LowStockEmailJobData;
 
 export const EMAIL_QUEUE_NAME = "email-notifications";
+const ENQUEUE_TIMEOUT_MS = 3000;
 
 const sanitizeJobIdPart = (val: string) => val.replace(/[^a-zA-Z0-9_-]/g, "_");
 
@@ -49,17 +50,44 @@ export const emailQueue = new Queue<EmailJobData>(EMAIL_QUEUE_NAME, {
   },
 });
 
+emailQueue.on("error", (err) => {
+  console.error("[EmailQueue] Redis error:", err.message);
+});
+
+const addWithTimeout = async (
+  name: string,
+  data: EmailJobData,
+  opts?: Parameters<typeof emailQueue.add>[2],
+): Promise<void> => {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      emailQueue.add(name, data, opts),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(new Error(`Enqueue timeout after ${ENQUEUE_TIMEOUT_MS}ms`)),
+          ENQUEUE_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+};
+
 export const enqueueForgotPasswordEmail = async (
   data: ForgotPasswordEmailJobData,
 ): Promise<void> => {
-  await emailQueue.add("send-forgot-password", data, {
+  await addWithTimeout("send-forgot-password", data, {
     jobId: `forgot-pwd-${sanitizeJobIdPart(data.email)}-${Date.now()}`,
   });
 };
+
 export const enqueueMemberCredentialsEmail = async (
   data: MemberCredentialsEmailJobData,
 ): Promise<void> => {
-  await emailQueue.add("send-member-credentials", data, {
+  await addWithTimeout("send-member-credentials", data, {
     jobId: `member-cred-${sanitizeJobIdPart(data.email)}-${Date.now()}`,
   });
 };
@@ -67,7 +95,7 @@ export const enqueueMemberCredentialsEmail = async (
 export const enqueueLowStockEmail = async (
   data: LowStockEmailJobData,
 ): Promise<void> => {
-  await emailQueue.add("send-low-stock-email", data, {
+  await addWithTimeout("send-low-stock-email", data, {
     attempts: 3,
     backoff: {
       type: "exponential",
